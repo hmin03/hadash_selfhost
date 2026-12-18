@@ -106,7 +106,7 @@ export function FrameDashboard(props: ThemeProps) {
       </section>
 
       <section class="fr-right">
-        {home && <RadarMap lat={home.lat} lon={home.lon} />}
+        {home && <RadarMap lat={home.lat} lon={home.lon} hasCartoKey={config.hasCartoKey} />}
         {weather && (
           <div class="fr-weather">
             <div class="fr-now wxfx-host">

@@ -48,6 +48,7 @@ export class ConfigStore {
     if (next.connections.ha.token === SECRET_MASK) next.connections.ha.token = prev.ha.token;
     if (next.connections.vikunja.token === SECRET_MASK)
       next.connections.vikunja.token = prev.vikunja.token;
+    if (next.connections.carto.apiKey === SECRET_MASK) next.connections.carto.apiKey = prev.carto.apiKey;
     this.config = next;
     await this.persist();
     for (const fn of this.listeners) fn(next);
@@ -69,6 +70,7 @@ export class ConfigStore {
       immichKioskUrl: c.immichKiosk.url,
       hasVikunja: Boolean(c.vikunja.url && c.vikunja.token),
       hasGo2rtc: Boolean(c.go2rtc.url),
+      hasCartoKey: Boolean(c.carto.apiKey),
     };
   }
 
@@ -83,5 +85,6 @@ export function maskSecrets(config: AppConfig): AppConfig {
   const copy: AppConfig = structuredClone(config);
   if (copy.connections.ha.token) copy.connections.ha.token = SECRET_MASK;
   if (copy.connections.vikunja.token) copy.connections.vikunja.token = SECRET_MASK;
+  if (copy.connections.carto.apiKey) copy.connections.carto.apiKey = SECRET_MASK;
   return copy;
 }

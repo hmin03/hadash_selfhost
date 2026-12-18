@@ -32,6 +32,7 @@ You can add more displays from the admin page.
   - **Vikunja**, for the kids' tasks.
   - **Frigate with go2rtc**, for the doorbell camera. go2rtc's API is on port 1984, so publish that port in Frigate's compose file (`"1984:1984"`).
   - **Immich Kiosk**, for the Frame TV photos.
+  - **A CARTO basemaps API key**, for the street map under the Frame TV rain radar. It is free for non-commercial use (up to 5M tiles a month): sign up at [carto.com/basemaps/apikey](https://carto.com/basemaps/apikey). Since September 2026 CARTO shows "API KEY REQUIRED" tiles without one.
 
 ### 2. Get the code and create the data folder
 
@@ -77,6 +78,7 @@ Open `http://<host>:8080/admin`.
    - **Vikunja:** URL and an API token with the permissions listed below.
    - **go2rtc:** Frigate's go2rtc URL, for example `http://192.168.1.10:1984`.
    - **Immich Kiosk:** the full kiosk URL the Frame TV should show, including any query options you use.
+   - **CARTO basemaps:** your CARTO API key. Like the tokens, it stays on the server and shows as "Saved" once stored.
 3. Under **Displays**, set each display's dashboard title (blank keeps the theme's default), HA area, room-control entities, calendars and how far ahead they look, weather and weather alerts entities, Vikunja project and task look-ahead by due date, doorbell settings and theme schedule.
 4. Under **Alerts**, add smart home alert rules, for example "Roborock error is not `none`", and tick which displays show each one.
 5. Press **Save**. Displays pick up the changes within a minute, without a reload.
@@ -133,7 +135,7 @@ Doorbell: enable it per display under **Displays**, pick Frigate's person sensor
 
 Kid themes: `cats` (cartoon cats, the default for kidS), `rpg` (pixel-art RPG) and `beetle`. An existing install keeps whatever theme a display already has, so switch kidS to `cats` under **Displays** to try it.
 
-Frame TV: set the display's theme to `frame` and add the Immich Kiosk URL under **Connections**. The radar uses RainViewer's free API (personal use only) and CARTO base map tiles, so the TV's browser needs internet access to `api.rainviewer.com`, `tilecache.rainviewer.com` and `basemaps.cartocdn.com`. The map centres on the home location set in HA.
+Frame TV: set the display's theme to `frame` and add the Immich Kiosk URL under **Connections**. The radar uses RainViewer's free API (personal use only) and CARTO base map tiles. The TV's browser needs internet access to `api.rainviewer.com` and `tilecache.rainviewer.com`. The base map tiles go through the HADash server, which adds your CARTO API key, so the server needs internet access to `basemaps.cartocdn.com` and keeps recent tiles in memory. The map centres on the home location set in HA.
 
 Backups: settings live in `./data/config.json` (mode 600). Back up that folder.
 

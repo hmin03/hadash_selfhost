@@ -100,6 +100,18 @@ export function ConnectionsTab(props: {
         </label>
         <p class="muted">Shown full-screen behind the Frame TV overlays. Include any query options you want, for example ?duration=60.</p>
       </section>
+
+      <section class="card">
+        <h2>CARTO basemaps</h2>
+        <label>
+          API key
+          <SecretInput value={c.carto.apiKey} placeholder="carto.com/basemaps/apikey" onChange={(apiKey) => set("carto", { apiKey })} />
+        </label>
+        <p class="muted">
+          The street map under the Frame TV rain radar. CARTO needs a free key for this (non-commercial use, up to 5M tiles a month). Get one at{" "}
+          <a href="https://carto.com/basemaps/apikey" target="_blank" rel="noreferrer">carto.com/basemaps/apikey</a>. The server adds the key to tile requests, so it never reaches the TV.
+        </p>
+      </section>
     </div>
   );
 }
