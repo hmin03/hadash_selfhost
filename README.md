@@ -16,19 +16,103 @@ The dashboards are standalone web pages. They don't use HA's Lovelace dashboards
 
 You can add more displays from the admin page.
 
-## Run it
+## Install
+
+### 1. What you need first
+
+- A Linux host with Docker Engine and the Docker Compose plugin. It can be the same host that runs Home Assistant.
+- Home Assistant, reachable from that host. You also need a long-lived access token: in HA, open your **profile > Security > Long-lived access tokens > Create token**. Use an admin user's token, because the admin page reads HA's area, device and entity registries to fill its pickers.
+- The HA integrations whose entities you want on the displays:
+  - **Weather:** any weather integration (for example Met.no or NWS) for the forecast.
+  - **Weather alerts:** the **NWS Alerts** custom integration from HACS, which provides the alerts sensor.
+  - **Calendars:** the Google Calendar integration, with the shared family calendar added.
+  - **Doorbell:** the Frigate integration, which provides the person sensor that opens the pop-up.
+  - **Smart home alerts:** any entity you want to watch, such as a Roborock vacuum's error sensor.
+- Optional services:
+  - **Vikunja**, for the kids' tasks.
+  - **Frigate with go2rtc**, for the doorbell camera. go2rtc's API is on port 1984, so publish that port in Frigate's compose file (`"1984:1984"`).
+  - **Immich Kiosk**, for the Frame TV photos.
+
+### 2. Get the code and create the data folder
+
+```sh
+git clone https://github.com/hmin03/hadash_selfhost.git
+cd hadash_selfhost
+mkdir -p data
+sudo chown 1000:1000 data   # the container runs as the "node" user (uid 1000)
+```
+
+`./data` holds `config.json`, which includes your tokens (mode 600). Keep it out of git and back it up.
+
+### 3. Check docker-compose.yml
+
+The defaults work for most setups:
+
+- **Port:** the container listens on 8080. Change the left side of `"8080:8080"` to use another host port.
+- **`TZ`:** set this to your time zone. It decides what "today" means for calendars and tasks.
+- **`ADMIN_PASSWORD`:** optional. Without it, the admin page asks you to choose a password on your first visit.
+- **`SECURE_COOKIES: "true"`:** set this only if you serve the site over HTTPS behind a reverse proxy.
+- **Reaching HA from the container:** if HA runs with `network_mode: host`, use the host's LAN IP in the admin page (for example `http://192.168.1.10:8123`). Don't use `localhost`, because inside the container that means the container itself. To use a name instead, add this under the `hadash` service and use `http://host.docker.internal:8123`:
+
+  ```yaml
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  ```
+
+### 4. Build and start
 
 ```sh
 docker compose up -d --build
+docker compose ps        # should show "healthy" after about 10 seconds
+docker compose logs -f   # optional: watch the logs
 ```
 
-Then open `http://<host>:8080/admin`:
+### 5. Configure it in the admin page
 
-1. Choose an admin password on the first visit, or set `ADMIN_PASSWORD` in `docker-compose.yml`.
-2. Under **Connections**, add your Home Assistant URL and a long-lived access token, then press **Test connection**. Add Vikunja, go2rtc and Immich Kiosk the same way.
-3. Under **Displays**, choose each display's HA area, room-control entities, calendars, weather entities, Vikunja project and doorbell settings.
-4. Under **Alerts**, add smart home alert rules and tick which displays show each one.
-5. Point each tablet's kiosk browser at its `/d/<id>` URL.
+Open `http://<host>:8080/admin`.
+
+1. Choose an admin password, unless you set `ADMIN_PASSWORD`.
+2. Under **Connections**, add each service and press **Test connection** after each one:
+   - **Home Assistant:** URL (for example `http://192.168.1.10:8123`) and the long-lived token.
+   - **Vikunja:** URL and an API token with the permissions listed below.
+   - **go2rtc:** Frigate's go2rtc URL, for example `http://192.168.1.10:1984`.
+   - **Immich Kiosk:** the full kiosk URL the Frame TV should show, including any query options you use.
+3. Under **Displays**, set each display's HA area, room-control entities, calendars, weather and weather alerts entities, Vikunja project, doorbell settings and theme schedule.
+4. Under **Alerts**, add smart home alert rules, for example "Roborock error is not `none`", and tick which displays show each one.
+5. Press **Save**. Displays pick up the changes within a minute, without a reload.
+
+### 6. Set up the tablets
+
+Install a kiosk browser on each Samsung tablet. Fully Kiosk Browser is a common choice. Set it up like this:
+
+- **Start URL:** that display's URL, for example `http://<host>:8080/d/kidS`. The URL for each display is in the table above.
+- **Keep the screen on:** turn this on, and set the browser to start when the tablet boots.
+
+To try a display from any browser first, open its URL. Add `?doorbell=test` to preview the doorbell pop-up.
+
+### 7. Set up the Frame TV (Raspberry Pi 5 with TouchKio)
+
+On the Pi, as a normal user (not root):
+
+```sh
+bash <(wget -qO- https://raw.githubusercontent.com/leukipp/touchkio/main/install.sh)
+```
+
+When setup asks for the web URL, enter `http://<host>:8080/d/frame`. To change it later, run `touchkio --setup` again, or edit `web_url` in `~/.config/touchkio/Arguments.json`. The TV has no touchscreen, so you can add `--app-disable=web_touch`. The Pi's browser also needs internet access for the radar map (details below).
+
+### Updating
+
+```sh
+cd hadash_selfhost
+git pull
+docker compose up -d --build
+```
+
+Your settings in `./data` are kept. Reload each tablet afterwards so it gets the new version.
+
+### Behind a reverse proxy (optional)
+
+Proxy everything to port 8080, and make sure WebSocket upgrades are passed through, because `/api/ha/ws` and `/api/go2rtc/ws` need them. If the site is served over HTTPS, set `SECURE_COOKIES: "true"`. Don't expose the admin page to the internet.
 
 ### Vikunja API token
 
@@ -49,7 +133,7 @@ Doorbell: enable it per display under **Displays**, pick Frigate's person sensor
 
 Frame TV: set the display's theme to `frame` and add the Immich Kiosk URL under **Connections**. The radar uses RainViewer's free API (personal use only) and CARTO base map tiles, so the TV's browser needs internet access to `api.rainviewer.com`, `tilecache.rainviewer.com` and `basemaps.cartocdn.com`. The map centres on the home location set in HA.
 
-Settings live in `./data/config.json` (mode 600). Back up that folder.
+Backups: settings live in `./data/config.json` (mode 600). Back up that folder.
 
 ## How the HA proxy protects your token
 
