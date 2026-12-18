@@ -71,7 +71,7 @@ export interface DisplayConfig {
   id: string;
   name: string;
   kind: DisplayKind;
-  /** Theme id, e.g. "rpg", "beetle", "material". */
+  /** Theme id, e.g. "cats", "rpg", "beetle", "material". */
   theme: string;
   /** HA area id this display lives in. */
   areaId: string;
@@ -198,7 +198,7 @@ export function defaultConfig(): AppConfig {
       immichKiosk: { url: "" },
     },
     displays: [
-      defaultDisplay("kidS", "kidS", "kid", "rpg"),
+      defaultDisplay("kidS", "kidS", "kid", "cats"),
       defaultDisplay("kidL", "kidL", "kid", "beetle"),
       defaultDisplay("parentS", "ParentS", "parent", "material"),
       defaultDisplay("parentH", "ParentH", "parent", "material"),
