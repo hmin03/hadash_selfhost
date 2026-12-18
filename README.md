@@ -77,7 +77,7 @@ Open `http://<host>:8080/admin`.
    - **Vikunja:** URL and an API token with the permissions listed below.
    - **go2rtc:** Frigate's go2rtc URL, for example `http://192.168.1.10:1984`.
    - **Immich Kiosk:** the full kiosk URL the Frame TV should show, including any query options you use.
-3. Under **Displays**, set each display's HA area, room-control entities, calendars and how far ahead they look, weather and weather alerts entities, Vikunja project and task look-ahead by due date, doorbell settings and theme schedule.
+3. Under **Displays**, set each display's dashboard title (blank keeps the theme's default), HA area, room-control entities, calendars and how far ahead they look, weather and weather alerts entities, Vikunja project and task look-ahead by due date, doorbell settings and theme schedule.
 4. Under **Alerts**, add smart home alert rules, for example "Roborock error is not `none`", and tick which displays show each one.
 5. Press **Save**. Displays pick up the changes within a minute, without a reload.
 

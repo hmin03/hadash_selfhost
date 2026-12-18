@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { normalizeConfig } from "../server/src/config/normalize.js";
 import { ConfigStore } from "../server/src/config/store.js";
-import { SECRET_MASK } from "../shared/types.js";
+import { dashboardTitle, SECRET_MASK } from "../shared/types.js";
 
 describe("normalizeConfig", () => {
   it("seeds the five planned displays when there is no config", () => {
@@ -114,5 +114,25 @@ describe("ConfigStore", () => {
 
     const pub = store.publicDisplay("kidS");
     expect(JSON.stringify(pub)).not.toContain("secret-token");
+  });
+});
+
+describe("dashboard title", () => {
+  it("defaults to blank and keeps a trimmed, single-line, capped title", () => {
+    expect(normalizeConfig(undefined).displays.every((d) => d.title === "")).toBe(true);
+    const c = normalizeConfig({
+      displays: [
+        { id: "kidS", kind: "kid", title: "  Mia's\n  Kitty   Board " },
+        { id: "kidL", kind: "kid", title: "x".repeat(200) },
+        { id: "frame", kind: "frame", title: 42 },
+      ],
+    });
+    expect(c.displays.map((d) => d.title)).toEqual(["Mia's Kitty Board", "x".repeat(60), ""]);
+  });
+
+  it("falls back to the theme's default when blank", () => {
+    const d = normalizeConfig({ displays: [{ id: "kidL", kind: "kid" }] }).displays[0]!;
+    expect(dashboardTitle(d, "kidL's Field Journal")).toBe("kidL's Field Journal");
+    expect(dashboardTitle({ ...d, title: "Bug Lab" }, "kidL's Field Journal")).toBe("Bug Lab");
   });
 });

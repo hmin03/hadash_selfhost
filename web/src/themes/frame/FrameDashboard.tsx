@@ -1,5 +1,6 @@
 import type { Connection } from "home-assistant-js-websocket";
 import { useEffect, useState } from "preact/hooks";
+import { dashboardTitle } from "../../../../shared/types.js";
 import { agendaDayLabel } from "../../../../shared/calendar.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
 import { EventLabel } from "../../display/EventDetails.js";
@@ -45,6 +46,8 @@ export function FrameDashboard(props: ThemeProps) {
   // Events after today, each tagged with its day ("Tomorrow", "Fri", "Dec 28").
   const later = (agenda ?? []).slice(1).flatMap((d) => d.events.map((e) => ({ e, day: agendaDayLabel(d.date, now, "short") })));
   const { doorbell } = config.display;
+  // The Frame TV shows no title unless one is set in admin.
+  const title = dashboardTitle(config.display, "");
   const showCamera = doorbell.persistent && Boolean(doorbell.stream) && config.hasGo2rtc;
   const personHere = Boolean(doorbell.personEntity) && entities[doorbell.personEntity]?.state === "on";
   const upcoming = today.filter((e) => e.allDay || e.start.getTime() > now.getTime() - 30 * 60_000);
@@ -80,6 +83,7 @@ export function FrameDashboard(props: ThemeProps) {
       )}
 
       <section class="fr-left">
+        {title && <div class="fr-title">{title}</div>}
         <div class="fr-clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>
         <div class="fr-date">{now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>
         {calendars.length > 0 && (upcoming.length > 0 || later.length > 0) && (

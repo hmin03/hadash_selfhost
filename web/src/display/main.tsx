@@ -1,6 +1,7 @@
 import { render } from "preact";
-import { useMemo } from "preact/hooks";
+import { useEffect, useMemo } from "preact/hooks";
 import { evaluateAlerts } from "../../../shared/alerts.js";
+import { dashboardTitle } from "../../../shared/types.js";
 import { displayIdFromPath } from "../lib/ha.js";
 import { BeetleDashboard } from "../themes/beetle/BeetleDashboard.js";
 import { CatsDashboard } from "../themes/cats/CatsDashboard.js";
@@ -38,6 +39,12 @@ function Display({ id }: { id: string }) {
 
   const doorbell = useDoorbell(config?.display, ha.entities);
 
+  // Name the browser tab after the admin-set title, when there is one.
+  const customTitle = config?.display.title;
+  useEffect(() => {
+    document.title = customTitle ? `${customTitle} · HADash` : `HADash · ${id}`;
+  }, [customTitle, id]);
+
   if (config) {
     const Theme = THEMES[config.display.theme];
     if (Theme) {
@@ -57,7 +64,7 @@ function Display({ id }: { id: string }) {
       <main class="hd-shell">
         <div class="hd-clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>
         <div class="hd-date">{now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>
-        <h1>{config?.display.name ?? id}</h1>
+        <h1>{config ? dashboardTitle(config.display, config.display.name) : id}</h1>
         {error && <p class="hd-error">{error}</p>}
         <p class={`hd-status hd-status--${status.state}`}>
           {status.state === "connected"
