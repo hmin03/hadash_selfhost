@@ -51,7 +51,7 @@
 /* Beetle of the day */
 .bt-specimen { align-items: center; text-align: center; }
 .bt-pin { flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; }
-.bt-beetle-art { height: 100%; max-height: 15em; width: auto; filter: drop-shadow(3px 4px 2px rgb(43 33 24 / 0.25)); }
+.bt-beetle-art { height: 100%; max-height: 15em; width: 100%; max-width: 26em; filter: drop-shadow(3px 4px 2px rgb(43 33 24 / 0.25)); }
 .bt-label { border: 1.5px solid var(--ink); background: #fffaf0; padding: 0.3rem 0.9rem; transform: rotate(-1deg); }
 .bt-name { font-weight: 600; font-size: 1.1em; }
 .bt-latin { font-style: italic; color: var(--ink-2); font-size: 0.9em; }
@@ -118,13 +118,3 @@
   .bt-tags { flex-wrap: wrap; }
 }
 
-/* ---------- Doodle look ---------- */
-/* Colour layer: fills only, nudged off the lines like crayon. */
-.bt-dd-color * { stroke: none; }
-/* Main pencil line: outlines only, a bit heavier. */
-.bt-dd-ink * { fill: none !important; stroke-linecap: round; stroke-linejoin: round; }
-.bt-dd-ink [stroke="#2b2118"] { stroke-width: 2.4px; }
-/* Second, lighter pencil pass. */
-.bt-dd-sketch * { fill: none !important; stroke: #2b2118 !important; stroke-width: 0.9px !important; opacity: 0.45; }
-/* Line icons and check boxes get the same wobble. */
-.bt-wx-icon, .bt-fc-icon, .bt-tag-icon, .bt-box { filter: url(#bt-wobble-sm); }
