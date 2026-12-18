@@ -84,6 +84,8 @@ export interface DisplayConfig {
   entityNames: Record<string, string>;
   /** calendar.* entities shown on this display. */
   calendars: string[];
+  /** Show each event's location under its title in the calendar list. */
+  showEventLocation: boolean;
   /** weather.* entity. */
   weatherEntity: string;
   /** Sensor holding weather alerts (e.g. NWS alerts integration). */
@@ -170,6 +172,7 @@ export function defaultDisplay(
     entities: [],
     entityNames: {},
     calendars: [],
+    showEventLocation: false,
     weatherEntity: "",
     weatherAlertsEntity: "",
     vikunjaProjectId: null,

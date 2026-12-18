@@ -82,6 +82,7 @@ function normalizeDisplay(v: unknown): DisplayConfig | null {
     entities,
     entityNames: entityNames(v.entityNames, entities),
     calendars: entityList(v.calendars).filter((e) => e.startsWith("calendar.")),
+    showEventLocation: bool(v.showEventLocation, base.showEventLocation),
     weatherEntity: entity(v.weatherEntity),
     weatherAlertsEntity: entity(v.weatherAlertsEntity),
     vikunjaProjectId:

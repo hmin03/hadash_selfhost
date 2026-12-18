@@ -1,6 +1,7 @@
 import type { Connection } from "home-assistant-js-websocket";
 import { useEffect, useState } from "preact/hooks";
 import { CONDITION_LABEL, parseWeatherAlerts, weatherIcon } from "../../../../shared/weather.js";
+import { EventLabel } from "../../display/EventDetails.js";
 import { useAgenda, useForecast, useNow } from "../../display/data.js";
 import { DoorbellVideo } from "../../display/Doorbell.js";
 import { WeatherGlyph } from "../../display/icons.js";
@@ -82,13 +83,13 @@ export function FrameDashboard(props: ThemeProps) {
             {upcoming.slice(0, 4).map((e) => (
               <li key={`t-${e.title}-${e.start.getTime()}`}>
                 <span class="fr-when">{e.allDay ? "Today" : e.start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>
-                <span>{e.title}</span>
+                <EventLabel event={e} showLocation={config.display.showEventLocation} />
               </li>
             ))}
             {tomorrow.slice(0, Math.max(1, 4 - upcoming.length)).map((e) => (
               <li key={`m-${e.title}-${e.start.getTime()}`} class="is-tomorrow">
                 <span class="fr-when">Tomorrow</span>
-                <span>{e.title}</span>
+                <EventLabel event={e} showLocation={config.display.showEventLocation} />
               </li>
             ))}
           </ul>

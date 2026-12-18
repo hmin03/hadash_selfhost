@@ -4,6 +4,7 @@ import type { AgendaDay } from "../../../../shared/calendar.js";
 import type { PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, parseWeatherAlerts, weatherIcon, type ForecastDay } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
+import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { useAgenda, useForecast, useNow, useTasks, type Task } from "../../display/data.js";
 import type { ThemeProps } from "../../display/theme.js";
 import { Bursts, DarkWorld, LevelUp, type Burst } from "./effects.js";
@@ -161,7 +162,13 @@ function dayLabel(d: Date, now: Date) {
   return d.toLocaleDateString([], { weekday: "long" }).toUpperCase();
 }
 
-function ScheduleBox(props: { agenda: AgendaDay[] | null; hasCalendars: boolean; now: Date }) {
+function ScheduleBox(props: {
+  agenda: AgendaDay[] | null;
+  hasCalendars: boolean;
+  now: Date;
+  showLocation: boolean;
+  tap: EventTap;
+}) {
   const days = (props.agenda ?? []).filter((d, i) => i === 0 || d.events.length > 0).slice(0, 4);
   return (
     <Box title="SCHEDULE" class="rpg-schedule">
@@ -178,11 +185,11 @@ function ScheduleBox(props: { agenda: AgendaDay[] | null; hasCalendars: boolean;
             ) : (
               <ul>
                 {d.events.slice(0, 5).map((e) => (
-                  <li key={`${e.title}-${e.start.getTime()}`}>
+                  <li key={`${e.title}-${e.start.getTime()}`} {...props.tap(e)} class="ev-tap">
                     <span class="rpg-when">
                       {e.allDay ? "ALL DAY" : e.start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                     </span>
-                    <span>{e.title}</span>
+                    <EventLabel event={e} showLocation={props.showLocation} />
                   </li>
                 ))}
               </ul>
@@ -234,6 +241,7 @@ export function RpgDashboard(props: ThemeProps) {
   const { config, conn, entities, status, epoch } = props;
   const now = useNow();
   const agenda = useAgenda(conn, config.display.calendars, 7, epoch);
+  const eventDetails = useEventDetails();
   const tiles = config.display.entities.map((e) => toTile(e, entities[e], config.display.entityNames[e]));
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [shake, setShake] = useState(0);
@@ -285,7 +293,13 @@ export function RpgDashboard(props: ThemeProps) {
       <main class="rpg-main">
         <WeatherBox config={config} conn={conn} entities={entities} />
         <QuestBox id={props.id} config={config} onComplete={onComplete} />
-        <ScheduleBox agenda={agenda} hasCalendars={config.display.calendars.length > 0} now={now} />
+        <ScheduleBox
+          agenda={agenda}
+          hasCalendars={config.display.calendars.length > 0}
+          now={now}
+          showLocation={config.display.showEventLocation}
+          tap={eventDetails.tap}
+        />
       </main>
 
       {tiles.length > 0 && (
@@ -296,6 +310,7 @@ export function RpgDashboard(props: ThemeProps) {
         </nav>
       )}
 
+      {eventDetails.open && <EventDetails event={eventDetails.open} entities={entities} onClose={eventDetails.close} />}
       <Bursts bursts={bursts} />
       {levelUp && <LevelUp onDone={() => setLevelUp(false)} />}
 

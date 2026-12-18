@@ -140,7 +140,7 @@
 }
 
 /* ---------- Dark-world animations (all original) ---------- */
-.rpg > :not(.rpg-world, .rpg-conn, .rpg-bursts, .rpg-levelup) { position: relative; z-index: 1; }
+.rpg > :not(.rpg-world, .rpg-conn, .rpg-bursts, .rpg-levelup, .ev-backdrop) { position: relative; z-index: 1; }
 .rpg-conn { z-index: 2; }
 .rpg > .rpg-world { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .rpg-box, .rpg-alert, .rpg-ctl { background: #000; }
@@ -264,3 +264,14 @@
   .rpg *, .rpg { animation: none !important; }
   .rpg-bursts, .rpg-levelup, .rpg-shoot { display: none; }
 }
+
+/* Event details: a dialog box */
+.rpg .ev-tap:active { color: var(--rpg-yellow); transform: none; }
+.rpg .ev-loc { color: var(--rpg-dim); opacity: 1; }
+.rpg .ev-backdrop { background: rgb(0 0 0 / 0.7); animation: none; }
+.rpg .ev-sheet { background: #000; color: var(--rpg-white); border: var(--rpg-border) solid var(--rpg-white); border-radius: 0; box-shadow: none; animation: none; }
+.rpg .ev-sheet-title { color: var(--rpg-yellow); font-size: 1.4em; letter-spacing: 0.04em; }
+.rpg .ev-sheet-title::before { content: "* "; }
+.rpg .ev-facts dt { color: var(--rpg-dim); opacity: 1; text-transform: uppercase; }
+.rpg .ev-notes { opacity: 1; }
+.rpg .ev-close { opacity: 1; }
