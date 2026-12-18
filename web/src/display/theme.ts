@@ -1,0 +1,15 @@
+import type { Connection, HassEntities } from "home-assistant-js-websocket";
+import type { ActiveAlert } from "../../../shared/alerts.js";
+import type { PublicDisplayConfig } from "../../../shared/types.js";
+import type { ConnectionStatus } from "../lib/ha.js";
+
+/** Everything a theme's dashboard gets from the display shell. */
+export interface ThemeProps {
+  id: string;
+  config: PublicDisplayConfig;
+  conn: Connection | null;
+  entities: HassEntities;
+  status: ConnectionStatus;
+  epoch: number;
+  alerts: ActiveAlert[];
+}

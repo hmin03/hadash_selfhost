@@ -1,0 +1,81 @@
+import { mkdtemp } from "node:fs/promises";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import WebSocket, { WebSocketServer } from "ws";
+import { buildApp } from "../server/src/app.js";
+import { ConfigStore } from "../server/src/config/store.js";
+
+let app: FastifyInstance;
+let base: string;
+let go2rtc: WebSocketServer;
+const upstreamRequests: string[] = [];
+const upstreamMessages: string[] = [];
+
+beforeAll(async () => {
+  // Fake go2rtc: HTTP snapshot + WebSocket MSE endpoint on one port.
+  const { createServer } = await import("node:http");
+  const http = createServer((req, res) => {
+    upstreamRequests.push(req.url ?? "");
+    res.writeHead(200, { "content-type": "image/jpeg" });
+    res.end(Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+  });
+  go2rtc = new WebSocketServer({ server: http });
+  go2rtc.on("connection", (ws, req) => {
+    upstreamRequests.push(req.url ?? "");
+    ws.on("message", (d) => {
+      upstreamMessages.push(d.toString());
+      ws.send(JSON.stringify({ type: "mse", value: 'video/mp4; codecs="avc1.640029"' }));
+      ws.send(Buffer.from([1, 2, 3]), { binary: true });
+    });
+  });
+  await new Promise<void>((r) => http.listen(0, "127.0.0.1", () => r()));
+
+  const dir = await mkdtemp(path.join(tmpdir(), "hadash-db-"));
+  const store = await ConfigStore.open(dir);
+  const cfg = store.get();
+  cfg.connections.go2rtc = { url: `http://127.0.0.1:${(http.address() as AddressInfo).port}` };
+  cfg.displays.find((d) => d.id === "parentS")!.doorbell = { enabled: true, stream: "front_door", personEntity: "binary_sensor.person", timeoutSec: 30 };
+  await store.update(cfg);
+  app = await buildApp({ dataDir: dir });
+  await app.listen({ port: 0, host: "127.0.0.1" });
+  base = `127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+  return () => http.close();
+});
+
+afterAll(async () => {
+  await app.close();
+  go2rtc.close();
+});
+
+describe("doorbell proxy", () => {
+  it("serves the configured stream's snapshot, and nothing for displays without a doorbell", async () => {
+    const res = await fetch(`http://${base}/api/displays/parentS/doorbell.jpg`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/jpeg");
+    expect(upstreamRequests).toContain("/api/frame.jpeg?src=front_door");
+    expect((await fetch(`http://${base}/api/displays/kidS/doorbell.jpg`)).status).toBe(404);
+  });
+
+  it("relays MSE for the configured stream only and drops other client messages", async () => {
+    const ws = new WebSocket(`ws://${base}/api/go2rtc/ws?display=parentS&src=other_camera`);
+    const got: (string | Buffer)[] = [];
+    await new Promise<void>((resolve) => {
+      ws.on("open", () => {
+        ws.send(JSON.stringify({ type: "webrtc/offer", value: "x" }));
+        ws.send(JSON.stringify({ type: "mse", value: "avc1.640029" }));
+      });
+      ws.on("message", (d, isBinary) => {
+        got.push(isBinary ? (d as Buffer) : d.toString());
+        if (got.length === 2) resolve();
+      });
+    });
+    expect(upstreamRequests).toContain("/api/ws?src=front_door");
+    expect(upstreamMessages).toEqual([JSON.stringify({ type: "mse", value: "avc1.640029" })]);
+    expect(String(got[0])).toContain("video/mp4");
+    expect(Buffer.isBuffer(got[1])).toBe(true);
+    ws.close();
+  });
+});

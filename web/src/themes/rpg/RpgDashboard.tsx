@@ -1,26 +1,16 @@
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { ActiveAlert } from "../../../../shared/alerts.js";
 import type { AgendaDay } from "../../../../shared/calendar.js";
 import type { PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, parseWeatherAlerts, weatherIcon, type ForecastDay } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
 import { useAgenda, useForecast, useNow, useTasks, type Task } from "../../display/data.js";
-import type { ConnectionStatus } from "../../lib/ha.js";
+import type { ThemeProps } from "../../display/theme.js";
 import { ControlSprite, HEART, Pixel, WeatherSprite } from "./pixels.js";
 import "@fontsource/pixelify-sans/400.css";
 import "@fontsource/pixelify-sans/700.css";
 import "./rpg.css";
 
-export interface ThemeProps {
-  id: string;
-  config: PublicDisplayConfig;
-  conn: Connection | null;
-  entities: HassEntities;
-  status: ConnectionStatus;
-  epoch: number;
-  alerts: ActiveAlert[];
-}
 
 /** Reveal text one character at a time whenever it changes. */
 function useTypewriter(text: string, cps = 40) {

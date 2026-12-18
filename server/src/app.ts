@@ -10,6 +10,7 @@ import { ConfigStore } from "./config/store.js";
 import { fetchCatalog, haCommands, HaError } from "./ha/client.js";
 import { relayToHa } from "./ha/proxy.js";
 import { listGo2rtcStreams } from "./integrations/go2rtc.js";
+import { go2rtcWsUrl, relayToGo2rtc } from "./integrations/go2rtc-proxy.js";
 import { listProjectTasks, listVikunjaProjects, setTaskDone } from "./integrations/vikunja.js";
 
 export interface AppOptions {
@@ -81,6 +82,42 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       }
     },
   );
+
+  // Doorbell camera for a display, from Frigate's go2rtc. The stream name is
+  // taken from config so a tablet can't open other cameras.
+  const doorbellStream = (id: string) => {
+    const cfg = store.get();
+    const display = cfg.displays.find((d) => d.id === id);
+    const url = cfg.connections.go2rtc.url;
+    if (!display?.doorbell.enabled || !display.doorbell.stream || !url) return null;
+    return { url, stream: display.doorbell.stream };
+  };
+
+  app.get<{ Querystring: { display?: string } }>("/api/go2rtc/ws", { websocket: true }, (socket, req) => {
+    const target = doorbellStream(req.query.display ?? "");
+    if (!target) {
+      socket.close(4004, "no doorbell stream");
+      return;
+    }
+    relayToGo2rtc(socket, go2rtcWsUrl(target.url, target.stream), (m) => app.log.info(m));
+  });
+
+  app.get<{ Params: { id: string } }>("/api/displays/:id/doorbell.jpg", async (req, reply) => {
+    const target = doorbellStream(req.params.id);
+    if (!target) return reply.code(404).send({ error: "No doorbell stream for this display" });
+    try {
+      const res = await fetch(`${target.url}/api/frame.jpeg?src=${encodeURIComponent(target.stream)}`, {
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) return reply.code(502).send({ error: `go2rtc returned HTTP ${res.status}` });
+      return reply
+        .header("Content-Type", "image/jpeg")
+        .header("Cache-Control", "no-store")
+        .send(Buffer.from(await res.arrayBuffer()));
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message });
+    }
+  });
 
   app.get<{ Querystring: { display?: string } }>(
     "/api/ha/ws",

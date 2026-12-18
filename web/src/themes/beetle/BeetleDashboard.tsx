@@ -1,0 +1,269 @@
+import type { Connection, HassEntities } from "home-assistant-js-websocket";
+import { useMemo, useState } from "preact/hooks";
+import type { AgendaDay } from "../../../../shared/calendar.js";
+import type { PublicDisplayConfig } from "../../../../shared/types.js";
+import { CONDITION_LABEL, parseWeatherAlerts, weatherIcon } from "../../../../shared/weather.js";
+import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
+import { useAgenda, useForecast, useNow, useTasks } from "../../display/data.js";
+import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
+import type { ThemeProps } from "../../display/theme.js";
+import { BeetleArt, StageArt, stageFor } from "./art.js";
+import { beetleOfTheDay, type BeetleFact } from "./facts.js";
+import "@fontsource/caveat/600.css";
+import "@fontsource/caveat/700.css";
+import "@fontsource/lora/400.css";
+import "@fontsource/lora/400-italic.css";
+import "@fontsource/lora/600.css";
+import "./beetle.css";
+
+const round = (n: unknown) => (typeof n === "number" ? Math.round(n) : null);
+
+function Page(props: { title: string; class?: string; children: preact.ComponentChildren }) {
+  return (
+    <section class={`bt-page ${props.class ?? ""}`}>
+      <h2 class="bt-h">{props.title}</h2>
+      {props.children}
+    </section>
+  );
+}
+
+function BeetleOfTheDay({ beetle }: { beetle: BeetleFact }) {
+  return (
+    <Page title="Beetle of the day" class="bt-specimen">
+      <div class="bt-pin">
+        <BeetleArt beetle={beetle} class="bt-beetle-art" />
+      </div>
+      <div class="bt-label">
+        <div class="bt-name">{beetle.name}</div>
+        <div class="bt-latin">{beetle.latin}</div>
+      </div>
+      <dl class="bt-notes">
+        <dt>Size</dt>
+        <dd>{beetle.size}</dd>
+        <dt>Lives in</dt>
+        <dd>{beetle.home}</dd>
+      </dl>
+      <p class="bt-fact">{beetle.fact}</p>
+    </Page>
+  );
+}
+
+function Specimens(props: { id: string; config: PublicDisplayConfig; beetle: BeetleFact }) {
+  const enabled = props.config.hasVikunja && props.config.display.vikunjaProjectId !== null;
+  const { tasks, error, toggle } = useTasks(props.id, enabled);
+  const sorted = useMemo(() => [...(tasks ?? [])].sort((a, b) => Number(a.done) - Number(b.done)), [tasks]);
+  const done = sorted.filter((t) => t.done).length;
+  const stage = stageFor(done, sorted.length);
+  const left = sorted.length - done;
+  const stageText =
+    stage === "egg"
+      ? "A new egg! Finish a task to help it hatch."
+      : stage === "larva"
+        ? `Your grub is growing! ${left} more to go.`
+        : stage === "pupa"
+          ? `It's a pupa now. Just ${left} more!`
+          : `Your ${props.beetle.name} hatched! All done today.`;
+
+  return (
+    <Page title="Today's tasks" class="bt-tasks">
+      {!enabled ? (
+        <p class="bt-muted">No task list yet. Choose a Vikunja project in /admin.</p>
+      ) : tasks === null ? (
+        <p class="bt-muted">{error || "Looking for tasks…"}</p>
+      ) : sorted.length === 0 ? (
+        <p class="bt-muted">No tasks today. Go explore!</p>
+      ) : (
+        <>
+          <div class="bt-growth">
+            {stage === "adult" ? <BeetleArt beetle={props.beetle} class="bt-stage-art" /> : <StageArt stage={stage} class="bt-stage-art" />}
+            <div>
+              <div class="bt-stage-name">{stage === "adult" ? "Adult" : stage[0]!.toUpperCase() + stage.slice(1)}</div>
+              <p>{stageText}</p>
+              <div class="bt-steps">
+                {(["egg", "larva", "pupa", "adult"] as const).map((s) => (
+                  <span key={s} class={`bt-step ${s === stage ? "is-now" : ""}`} />
+                ))}
+              </div>
+            </div>
+          </div>
+          <ul class="bt-checklist">
+            {sorted.map((t) => (
+              <li key={t.id}>
+                <button type="button" class={t.done ? "is-done" : ""} onClick={() => toggle(t)}>
+                  <span class="bt-box">{t.done ? "✓" : ""}</span>
+                  <span class="bt-task">{t.title}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Page>
+  );
+}
+
+function FieldConditions(props: { conn: Connection | null; entities: HassEntities; config: PublicDisplayConfig }) {
+  const { weatherEntity, weatherAlertsEntity } = props.config.display;
+  const entity = weatherEntity ? props.entities[weatherEntity] : undefined;
+  const forecast = useForecast(props.conn, weatherEntity);
+  const alerts = parseWeatherAlerts(weatherAlertsEntity ? props.entities[weatherAlertsEntity] : undefined);
+  const today = forecast[0];
+  return (
+    <Page title="Field conditions" class="bt-weather">
+      {!weatherEntity ? (
+        <p class="bt-muted">Choose a weather entity in /admin.</p>
+      ) : (
+        <>
+          <div class="bt-wx-now">
+            <WeatherGlyph icon={weatherIcon(entity?.state)} class="bt-wx-icon" />
+            <div>
+              <div class="bt-wx-temp">{round(entity?.attributes.temperature) ?? "--"}°</div>
+              <div class="bt-wx-cond">{CONDITION_LABEL[entity?.state ?? ""] ?? entity?.state}</div>
+            </div>
+            {today && (
+              <div class="bt-wx-hilo">
+                <span>high {round(today.temperature) ?? "-"}°</span>
+                <span>low {round(today.templow) ?? "-"}°</span>
+              </div>
+            )}
+          </div>
+          {alerts.map((a) => (
+            <p key={a.title} class={`bt-alert bt-alert--${a.severity}`}>⚠ {a.title}</p>
+          ))}
+          <div class="bt-forecast">
+            {forecast.slice(1, 5).map((d) => (
+              <div key={d.datetime}>
+                <span>{new Date(d.datetime).toLocaleDateString([], { weekday: "short" })}</span>
+                <WeatherGlyph icon={weatherIcon(d.condition)} class="bt-fc-icon" />
+                <span>
+                  {round(d.temperature) ?? "-"}°/{round(d.templow) ?? "-"}°
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </Page>
+  );
+}
+
+function Expeditions(props: { agenda: AgendaDay[] | null; hasCalendars: boolean; now: Date }) {
+  const days = (props.agenda ?? []).filter((d, i) => i === 0 || d.events.length > 0).slice(0, 3);
+  const label = (d: Date) => {
+    const diff = Math.round((d.getTime() - new Date(props.now.getFullYear(), props.now.getMonth(), props.now.getDate()).getTime()) / 86_400_000);
+    return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : d.toLocaleDateString([], { weekday: "long" });
+  };
+  return (
+    <Page title="Expeditions" class="bt-cal">
+      {!props.hasCalendars ? (
+        <p class="bt-muted">Choose calendars in /admin.</p>
+      ) : props.agenda === null ? (
+        <p class="bt-muted">Checking the calendar…</p>
+      ) : (
+        days.map((d) => (
+          <div key={d.date.getTime()} class="bt-day">
+            <h3>{label(d.date)}</h3>
+            {d.events.length === 0 ? (
+              <p class="bt-muted">Nothing planned</p>
+            ) : (
+              <ul>
+                {d.events.slice(0, 4).map((e) => (
+                  <li key={`${e.title}-${e.start.getTime()}`}>
+                    <span class="bt-when">{e.allDay ? "all day" : e.start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>
+                    <span>{e.title}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))
+      )}
+    </Page>
+  );
+}
+
+function Tag(props: { tile: Tile; conn: Connection | null }) {
+  const { tile, conn } = props;
+  const [busy, setBusy] = useState(false);
+  const press = () => {
+    if (!conn) return;
+    const p = tapAction(conn, tile);
+    if (!p) return;
+    setBusy(true);
+    p.catch(() => {}).finally(() => setTimeout(() => setBusy(false), 250));
+  };
+  const value =
+    tile.kind === "climate" && tile.current !== null ? `${Math.round(tile.current)}°` : tile.brightness !== null ? `${tile.brightness}%` : tile.stateText;
+  return (
+    <div class={`bt-tag ${tile.active ? "is-on" : ""} ${tile.unavailable ? "is-off" : ""} ${busy ? "is-busy" : ""}`}>
+      <span class="bt-tag-hole" />
+      <button type="button" class="bt-tag-main" onClick={press} disabled={tile.kind === "readonly" || tile.unavailable}>
+        <ControlGlyph domain={tile.domain} class="bt-tag-icon" />
+        <span class="bt-tag-text">
+          <span class="bt-tag-name">{tile.name}</span>
+          {value && <span class="bt-tag-state">{value}</span>}
+        </span>
+      </button>
+      {tile.kind === "light" && tile.active && tile.brightness !== null && conn && (
+        <span class="bt-tag-steps">
+          <button type="button" onClick={() => setBrightness(conn, tile, tile.brightness! - 25)}>−</button>
+          <button type="button" onClick={() => setBrightness(conn, tile, tile.brightness! + 25)}>+</button>
+        </span>
+      )}
+      {tile.kind === "climate" && tile.target !== null && conn && (
+        <span class="bt-tag-steps">
+          <button type="button" onClick={() => nudgeTemperature(conn, tile, -1)}>−</button>
+          <span>{tile.target}°</span>
+          <button type="button" onClick={() => nudgeTemperature(conn, tile, 1)}>+</button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function BeetleDashboard(props: ThemeProps) {
+  const { config, conn, entities, epoch, status } = props;
+  const now = useNow();
+  const beetle = beetleOfTheDay(now);
+  const agenda = useAgenda(conn, config.display.calendars, 7, epoch);
+  const tiles = config.display.entities.map((e) => toTile(e, entities[e]));
+
+  return (
+    <div class="bt">
+      <header class="bt-head">
+        <h1>{config.display.name}'s Field Journal</h1>
+        <div class="bt-clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>
+        <div class="bt-date">{now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>
+      </header>
+
+      {props.alerts.length > 0 && (
+        <div class="bt-banners" role="alert">
+          {props.alerts.map((a) => (
+            <div key={a.ruleId} class={`bt-banner bt-banner--${a.severity}`}>
+              Specimen alert: {a.message}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <main class="bt-main">
+        <BeetleOfTheDay beetle={beetle} />
+        <Specimens id={props.id} config={config} beetle={beetle} />
+        <div class="bt-col">
+          <FieldConditions conn={conn} entities={entities} config={config} />
+          <Expeditions agenda={agenda} hasCalendars={config.display.calendars.length > 0} now={now} />
+        </div>
+      </main>
+
+      {tiles.length > 0 && (
+        <nav class="bt-tags">
+          {tiles.map((t) => (
+            <Tag key={t.entityId} tile={t} conn={conn} />
+          ))}
+        </nav>
+      )}
+
+      {status.state !== "connected" && <div class="bt-conn">{status.state === "connecting" ? "Connecting…" : status.message}</div>}
+    </div>
+  );
+}
