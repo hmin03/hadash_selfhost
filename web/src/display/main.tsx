@@ -2,7 +2,11 @@ import { render } from "preact";
 import { useMemo } from "preact/hooks";
 import { evaluateAlerts } from "../../../shared/alerts.js";
 import { displayIdFromPath } from "../lib/ha.js";
+import { BeetleDashboard } from "../themes/beetle/BeetleDashboard.js";
+import { MaterialDashboard } from "../themes/material/MaterialDashboard.js";
 import { RpgDashboard } from "../themes/rpg/RpgDashboard.js";
+import { DoorbellOverlay, useDoorbell } from "./Doorbell.js";
+import type { ThemeProps } from "./theme.js";
 import { AlertBanner } from "./AlertBanner.js";
 import { useDisplayConfig, useHa, useNow } from "./data.js";
 import "./display.css";
@@ -12,6 +16,12 @@ import "./display.css";
  * rules, and hands everything to the display's theme. Themes not built yet
  * fall back to a simple clock-and-status shell.
  */
+const THEMES: Record<string, (p: ThemeProps) => preact.JSX.Element> = {
+  rpg: RpgDashboard,
+  beetle: BeetleDashboard,
+  material: MaterialDashboard,
+};
+
 function Display({ id }: { id: string }) {
   const { config, error } = useDisplayConfig(id);
   const ha = useHa(id);
@@ -22,8 +32,18 @@ function Display({ id }: { id: string }) {
     [config, ha.entities, id],
   );
 
-  if (config?.display.theme === "rpg") {
-    return <RpgDashboard id={id} config={config} conn={ha.conn} entities={ha.entities} status={ha.status} epoch={ha.epoch} alerts={alerts} />;
+  const doorbell = useDoorbell(config?.display, ha.entities);
+
+  if (config) {
+    const Theme = THEMES[config.display.theme];
+    if (Theme) {
+      return (
+        <>
+          <Theme id={id} config={config} conn={ha.conn} entities={ha.entities} status={ha.status} epoch={ha.epoch} alerts={alerts} />
+          {doorbell.open && <DoorbellOverlay displayId={id} onClose={doorbell.dismiss} />}
+        </>
+      );
+    }
   }
 
   const { status } = ha;

@@ -1,0 +1,9 @@
+.hd-doorbell { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / 0.6); backdrop-filter: blur(6px); animation: hd-db-in 0.25s ease-out; }
+@keyframes hd-db-in { from { opacity: 0; transform: scale(0.98); } }
+.hd-doorbell-card { width: min(92vw, calc(80vh * 16 / 9)); background: #1c1b1f; color: #e6e1e5; border-radius: 28px; overflow: hidden; box-shadow: 0 12px 40px rgb(0 0 0 / 0.5); font-family: Roboto, system-ui, sans-serif; }
+.hd-doorbell-card header { display: flex; align-items: center; gap: 0.75rem; padding: 1rem 1.25rem; font-size: 1.25rem; }
+.hd-doorbell-card header button { margin-left: auto; font: inherit; font-size: 1rem; font-weight: 500; padding: 0.6rem 1.4rem; border: none; border-radius: 999px; background: #d0bcff; color: #381e72; cursor: pointer; }
+.hd-doorbell-time { opacity: 0.7; font-variant-numeric: tabular-nums; }
+.hd-doorbell-dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; background: #f2b8b5; box-shadow: 0 0 0 0 #f2b8b5; animation: hd-db-pulse 1.4s infinite; }
+@keyframes hd-db-pulse { 70% { box-shadow: 0 0 0 0.6rem transparent; } }
+.hd-doorbell-media { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #000; }

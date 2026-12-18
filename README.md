@@ -30,6 +30,8 @@ Then open `http://<host>:8080/admin`:
 4. Under **Alerts**, add smart home alert rules and tick which displays show each one.
 5. Point each tablet's kiosk browser at its `/d/<id>` URL.
 
+Doorbell: enable it per display under **Displays**, pick Frigate's person sensor and the go2rtc stream. Open `/d/<id>?doorbell=test` to preview the pop-up.
+
 Settings live in `./data/config.json` (mode 600). Back up that folder.
 
 ## How the HA proxy protects your token
@@ -63,5 +65,5 @@ Layout:
 
 1. ~~Foundation and admin page~~
 2. ~~kidS reference dashboard (RPG theme): weather and alerts, calendar, Vikunja tasks, room controls~~
-3. kidL (beetle theme), then ParentS and ParentH (Material 3 with sun-based light and dark, Frigate doorbell pop-up)
+3. ~~kidL (beetle theme), then ParentS and ParentH (Material 3 with sun-based light and dark, Frigate doorbell pop-up)~~
 4. Frame TV: Immich Kiosk background with weather, radar, calendar and alert overlays

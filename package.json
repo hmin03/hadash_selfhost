@@ -22,7 +22,10 @@
     "ws": "^8.23.3"
   },
   "devDependencies": {
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/lora": "^5.3.1",
     "@fontsource/pixelify-sans": "^5.3.1",
+    "@fontsource/roboto": "^5.3.1",
     "@preact/preset-vite": "^2.10.6",
     "@types/node": "^22.20.8",
     "@types/ws": "^8.18.2",

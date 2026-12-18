@@ -1,0 +1,214 @@
+import type { Connection, HassEntities } from "home-assistant-js-websocket";
+import { useState } from "preact/hooks";
+import type { AgendaDay } from "../../../../shared/calendar.js";
+import { isDark } from "../../../../shared/sun.js";
+import { CONDITION_LABEL, parseWeatherAlerts, weatherIcon } from "../../../../shared/weather.js";
+import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
+import { useAgenda, useForecast, useNow } from "../../display/data.js";
+import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
+import type { ThemeProps } from "../../display/theme.js";
+import "@fontsource/roboto/400.css";
+import "@fontsource/roboto/500.css";
+import "@fontsource/roboto/300.css";
+import "./material.css";
+
+const round = (n: unknown) => (typeof n === "number" ? Math.round(n) : null);
+
+function WeatherCard(props: { conn: Connection | null; entities: HassEntities; weatherEntity: string; alertsEntity: string }) {
+  const entity = props.weatherEntity ? props.entities[props.weatherEntity] : undefined;
+  const forecast = useForecast(props.conn, props.weatherEntity);
+  const alerts = parseWeatherAlerts(props.alertsEntity ? props.entities[props.alertsEntity] : undefined);
+  const today = forecast[0];
+
+  if (!props.weatherEntity) {
+    return (
+      <section class="m3-card">
+        <h2 class="m3-title">Weather</h2>
+        <p class="m3-muted">Choose a weather entity in /admin.</p>
+      </section>
+    );
+  }
+  return (
+    <section class="m3-card m3-weather">
+      <div class="m3-weather-now">
+        <WeatherGlyph icon={weatherIcon(entity?.state)} class="m3-weather-icon" />
+        <div>
+          <div class="m3-display">{round(entity?.attributes.temperature) ?? "--"}°</div>
+          <div class="m3-weather-cond">{CONDITION_LABEL[entity?.state ?? ""] ?? entity?.state ?? ""}</div>
+          {today && (
+            <div class="m3-muted">
+              H {round(today.temperature) ?? "-"}° · L {round(today.templow) ?? "-"}°
+              {today.precipitation_probability ? ` · ${Math.round(today.precipitation_probability)}% rain` : ""}
+            </div>
+          )}
+        </div>
+      </div>
+      {alerts.length > 0 && (
+        <div class="m3-chips">
+          {alerts.map((a) => (
+            <span key={a.title} class={`m3-chip m3-chip--${a.severity === "extreme" || a.severity === "severe" ? "error" : "warn"}`}>
+              {a.title}
+            </span>
+          ))}
+        </div>
+      )}
+      <div class="m3-forecast">
+        {forecast.slice(1, 6).map((d) => (
+          <div key={d.datetime} class="m3-fday">
+            <span class="m3-muted">{new Date(d.datetime).toLocaleDateString([], { weekday: "short" })}</span>
+            <WeatherGlyph icon={weatherIcon(d.condition)} class="m3-fday-icon" />
+            <span>
+              {round(d.temperature) ?? "-"}° <span class="m3-muted">{round(d.templow) ?? "-"}°</span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function dayLabel(d: Date, now: Date) {
+  const diff = Math.round((d.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  return d.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+}
+
+function AgendaCard(props: { agenda: AgendaDay[] | null; hasCalendars: boolean; now: Date }) {
+  const days = (props.agenda ?? []).filter((d, i) => i === 0 || d.events.length > 0);
+  return (
+    <section class="m3-card m3-agenda">
+      <h2 class="m3-title">Calendar</h2>
+      {!props.hasCalendars ? (
+        <p class="m3-muted">Choose calendars in /admin.</p>
+      ) : props.agenda === null ? (
+        <p class="m3-muted">Loading…</p>
+      ) : (
+        <div class="m3-agenda-days">
+          {days.map((d) => (
+            <div key={d.date.getTime()} class="m3-agenda-day">
+              <h3>{dayLabel(d.date, props.now)}</h3>
+              {d.events.length === 0 ? (
+                <p class="m3-muted">Nothing scheduled</p>
+              ) : (
+                <ul>
+                  {d.events.map((e) => (
+                    <li key={`${e.title}-${e.start.getTime()}`} class={e.allDay ? "is-allday" : ""}>
+                      <span class="m3-agenda-time">
+                        {e.allDay ? "All day" : e.start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                      </span>
+                      <span class="m3-agenda-title">{e.title}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ControlTile(props: { tile: Tile; conn: Connection | null }) {
+  const { tile, conn } = props;
+  const [pressed, setPressed] = useState(false);
+  const press = () => {
+    if (!conn) return;
+    const p = tapAction(conn, tile);
+    if (!p) return;
+    setPressed(true);
+    p.catch(() => {}).finally(() => setTimeout(() => setPressed(false), 250));
+  };
+  const value =
+    tile.kind === "climate" && tile.current !== null
+      ? `${Math.round(tile.current)}° now`
+      : tile.brightness !== null
+        ? `${tile.brightness}%`
+        : tile.stateText;
+  return (
+    <div class={`m3-tile ${tile.active ? "is-on" : ""} ${tile.unavailable ? "is-unavailable" : ""} ${pressed ? "is-pressed" : ""}`}>
+      <button type="button" class="m3-tile-main" onClick={press} disabled={tile.kind === "readonly" || tile.unavailable}>
+        <span class="m3-tile-icon">
+          <ControlGlyph domain={tile.domain} />
+        </span>
+        <span class="m3-tile-text">
+          <span class="m3-tile-name">{tile.name}</span>
+          {value && <span class="m3-tile-state">{value}</span>}
+        </span>
+      </button>
+      {tile.kind === "light" && tile.active && tile.brightness !== null && conn && (
+        <input
+          type="range"
+          class="m3-slider"
+          min={1}
+          max={100}
+          value={tile.brightness}
+          aria-label={`${tile.name} brightness`}
+          onChange={(e) => setBrightness(conn, tile, Number((e.target as HTMLInputElement).value))}
+        />
+      )}
+      {tile.kind === "climate" && tile.target !== null && conn && (
+        <div class="m3-stepper">
+          <button type="button" onClick={() => nudgeTemperature(conn, tile, -1)} aria-label="Lower">−</button>
+          <span>{tile.target}°</span>
+          <button type="button" onClick={() => nudgeTemperature(conn, tile, 1)} aria-label="Raise">+</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function MaterialDashboard(props: ThemeProps) {
+  const { config, conn, entities, epoch, status } = props;
+  const now = useNow(10_000);
+  const dark = isDark(config.display.themeSchedule, entities["sun.sun"], now);
+  const agenda = useAgenda(conn, config.display.calendars, 7, epoch);
+  const tiles = config.display.entities.map((e) => toTile(e, entities[e]));
+
+  return (
+    <div class={`m3 ${dark ? "m3--dark" : "m3--light"}`}>
+      <header class="m3-top">
+        <div>
+          <div class="m3-clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>
+          <div class="m3-date">{now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>
+        </div>
+        <div class="m3-top-right">
+          <span class="m3-name">{config.display.name}</span>
+          {status.state !== "connected" && (
+            <span class="m3-chip m3-chip--warn">{status.state === "connecting" ? "Reconnecting…" : status.message}</span>
+          )}
+        </div>
+      </header>
+
+      {props.alerts.length > 0 && (
+        <div class="m3-banners" role="alert">
+          {props.alerts.map((a) => (
+            <div key={a.ruleId} class={`m3-banner m3-banner--${a.severity}`}>
+              <span class="m3-banner-dot" />
+              {a.message}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <main class="m3-grid">
+        <WeatherCard conn={conn} entities={entities} weatherEntity={config.display.weatherEntity} alertsEntity={config.display.weatherAlertsEntity} />
+        <AgendaCard agenda={agenda} hasCalendars={config.display.calendars.length > 0} now={now} />
+        <section class="m3-card m3-controls">
+          <h2 class="m3-title">Room</h2>
+          {tiles.length === 0 ? (
+            <p class="m3-muted">Choose room controls in /admin.</p>
+          ) : (
+            <div class="m3-tiles">
+              {tiles.map((t) => (
+                <ControlTile key={t.entityId} tile={t} conn={conn} />
+              ))}
+            </div>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}
+
