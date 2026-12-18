@@ -1,5 +1,5 @@
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import type { AgendaDay } from "../../../../shared/calendar.js";
 import type { PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, parseWeatherAlerts, weatherIcon } from "../../../../shared/weather.js";
@@ -8,7 +8,7 @@ import { useAgenda, useForecast, useNow, useTasks } from "../../display/data.js"
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
 import type { ThemeProps } from "../../display/theme.js";
 import { BeetleArt, StageArt, stageFor } from "./art.js";
-import { beetleOfTheDay, type BeetleFact } from "./facts.js";
+import { beetleOfTheDay, type BeetleFact, type DailyBeetle } from "./facts.js";
 import "@fontsource/caveat/600.css";
 import "@fontsource/caveat/700.css";
 import "@fontsource/lora/400.css";
@@ -27,24 +27,73 @@ function Page(props: { title: string; class?: string; children: preact.Component
   );
 }
 
-function BeetleOfTheDay({ beetle }: { beetle: BeetleFact }) {
+function BeetleOfTheDay({ daily, onOpen }: { daily: DailyBeetle; onOpen: () => void }) {
+  const { beetle, fact } = daily;
   return (
     <Page title="Beetle of the day" class="bt-specimen">
-      <div class="bt-pin">
-        <BeetleArt beetle={beetle} class="bt-beetle-art" />
-      </div>
-      <div class="bt-label">
-        <div class="bt-name">{beetle.name}</div>
-        <div class="bt-latin">{beetle.latin}</div>
-      </div>
-      <dl class="bt-notes">
-        <dt>Size</dt>
-        <dd>{beetle.size}</dd>
-        <dt>Lives in</dt>
-        <dd>{beetle.home}</dd>
-      </dl>
-      <p class="bt-fact">{beetle.fact}</p>
+      <button type="button" class="bt-specimen-tap" onClick={onOpen} aria-label={`More about the ${beetle.name}`}>
+        <div class="bt-pin">
+          <BeetleArt beetle={beetle} class="bt-beetle-art" />
+        </div>
+        <div class="bt-label">
+          <div class="bt-name">{beetle.name}</div>
+          <div class="bt-latin">{beetle.latin}</div>
+        </div>
+        <dl class="bt-notes">
+          <dt>Size</dt>
+          <dd>{beetle.size}</dd>
+          <dt>Lives in</dt>
+          <dd>{beetle.home}</dd>
+        </dl>
+        <p class="bt-fact">{fact}</p>
+        <span class="bt-more">Tap to learn more</span>
+      </button>
     </Page>
+  );
+}
+
+/** Full field-guide page for the beetle of the day. Closes on tap or after a minute. */
+function BeetleDetails({ beetle, onClose }: { beetle: BeetleFact; onClose: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(onClose, 60_000);
+    return () => clearTimeout(t);
+  }, [onClose]);
+  return (
+    <div class="bt-sheet-backdrop" onClick={onClose}>
+      <article class="bt-sheet" role="dialog" aria-label={beetle.name}>
+        <button type="button" class="bt-sheet-close" onClick={onClose} aria-label="Close">
+          ×
+        </button>
+        <div class="bt-sheet-art">
+          <BeetleArt beetle={beetle} class="bt-beetle-art" />
+          <div class="bt-label">
+            <div class="bt-name">{beetle.name}</div>
+            <div class="bt-latin">{beetle.latin}</div>
+          </div>
+        </div>
+        <div class="bt-sheet-text">
+          <h2 class="bt-h">Field notes</h2>
+          <dl class="bt-notes">
+            <dt>Size</dt>
+            <dd>{beetle.size}</dd>
+            <dt>Lives in</dt>
+            <dd>{beetle.home}</dd>
+            <dt>Eats</dt>
+            <dd>{beetle.diet}</dd>
+            <dt>Grubs</dt>
+            <dd>{beetle.grub}</dd>
+            <dt>Adults live</dt>
+            <dd>{beetle.adultLife}</dd>
+          </dl>
+          <h3 class="bt-h bt-h-sm">Did you know?</h3>
+          <ul class="bt-facts">
+            {beetle.facts.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        </div>
+      </article>
+    </div>
   );
 }
 
@@ -224,7 +273,10 @@ function Tag(props: { tile: Tile; conn: Connection | null }) {
 export function BeetleDashboard(props: ThemeProps) {
   const { config, conn, entities, epoch, status } = props;
   const now = useNow();
-  const beetle = beetleOfTheDay(now);
+  const daily = beetleOfTheDay(now);
+  const beetle = daily.beetle;
+  const [details, setDetails] = useState(false);
+  const closeDetails = useMemo(() => () => setDetails(false), []);
   const agenda = useAgenda(conn, config.display.calendars, 7, epoch);
   const tiles = config.display.entities.map((e) => toTile(e, entities[e]));
 
@@ -247,7 +299,7 @@ export function BeetleDashboard(props: ThemeProps) {
       )}
 
       <main class="bt-main">
-        <BeetleOfTheDay beetle={beetle} />
+        <BeetleOfTheDay daily={daily} onOpen={() => setDetails(true)} />
         <Specimens id={props.id} config={config} beetle={beetle} />
         <div class="bt-col">
           <FieldConditions conn={conn} entities={entities} config={config} />
@@ -262,6 +314,8 @@ export function BeetleDashboard(props: ThemeProps) {
           ))}
         </nav>
       )}
+
+      {details && <BeetleDetails beetle={beetle} onClose={closeDetails} />}
 
       {status.state !== "connected" && <div class="bt-conn">{status.state === "connecting" ? "Connecting…" : status.message}</div>}
     </div>
