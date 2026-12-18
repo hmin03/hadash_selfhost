@@ -1,9 +1,10 @@
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { AgendaDay } from "../../../../shared/calendar.js";
+import { agendaDayLabel, type AgendaDay } from "../../../../shared/calendar.js";
 import type { PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon, type ForecastDay } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
+import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { useAgenda, useForecast, useNow, useTasks, type Task } from "../../display/data.js";
 import type { ThemeProps } from "../../display/theme.js";
@@ -176,6 +177,7 @@ function TaskCard(props: { id: string; config: PublicDisplayConfig; onComplete: 
                 <button type="button" class={`cats-task ${t.done ? "is-done" : ""} ${t.id === next ? "is-next" : ""}`} onClick={(e) => onTap(t, e.currentTarget)}>
                   <span class="cats-check">{t.done ? <Paw size="1.3rem" color="#fff" /> : t.id === next ? <Paw size="1.1rem" color="#ff9db5" class="cats-wiggle" /> : null}</span>
                   <span class="cats-task-title">{t.title}</span>
+                  {!t.done && <DueChip due={t.due} class="cats-due" />}
                 </button>
               </li>
             ))}
@@ -191,13 +193,6 @@ function TaskCard(props: { id: string; config: PublicDisplayConfig; onComplete: 
   );
 }
 
-function dayLabel(d: Date, now: Date) {
-  const diff = Math.round((d.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
-  if (diff === 0) return "Today";
-  if (diff === 1) return "Tomorrow";
-  return d.toLocaleDateString([], { weekday: "long" });
-}
-
 function ScheduleCard(props: {
   agenda: AgendaDay[] | null;
   hasCalendars: boolean;
@@ -205,7 +200,7 @@ function ScheduleCard(props: {
   showLocation: boolean;
   tap: EventTap;
 }) {
-  const days = (props.agenda ?? []).filter((d, i) => i === 0 || d.events.length > 0).slice(0, 4);
+  const days = (props.agenda ?? []).filter((d, i) => i === 0 || d.events.length > 0);
   return (
     <Card title="Schedule" tone="lilac" class="cats-schedule">
       {!props.hasCalendars ? (
@@ -217,7 +212,7 @@ function ScheduleCard(props: {
           {days.map((d) => (
           <div key={d.date.getTime()} class="cats-day">
             <h3>
-              <Paw size="0.9em" color="#b39bff" /> {dayLabel(d.date, props.now)}
+              <Paw size="0.9em" color="#b39bff" /> {agendaDayLabel(d.date, props.now)}
             </h3>
             {d.events.length === 0 ? (
               <p class="cats-dim">Nothing planned. Purr.</p>
@@ -282,7 +277,7 @@ function ControlButton(props: { tile: Tile; conn: Connection | null }) {
 export function CatsDashboard(props: ThemeProps) {
   const { config, conn, entities, status, epoch } = props;
   const now = useNow();
-  const agenda = useAgenda(conn, config.display.calendars, 7, epoch);
+  const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch);
   const eventDetails = useEventDetails();
   const tiles = config.display.entities.map((e) => toTile(e, entities[e], config.display.entityNames[e]));
   const [bursts, setBursts] = useState<Burst[]>([]);

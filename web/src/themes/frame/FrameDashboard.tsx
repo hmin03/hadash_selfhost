@@ -1,5 +1,6 @@
 import type { Connection } from "home-assistant-js-websocket";
 import { useEffect, useState } from "preact/hooks";
+import { agendaDayLabel } from "../../../../shared/calendar.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
 import { EventLabel } from "../../display/EventDetails.js";
 import { useAgenda, useForecast, useNow } from "../../display/data.js";
@@ -38,11 +39,12 @@ export function FrameDashboard(props: ThemeProps) {
   const forecast = useForecast(conn, weatherEntity);
   const hourly = useForecast(conn, weatherEntity, "hourly");
   const hours = upcomingHours(hourly, now, 6);
-  const agenda = useAgenda(conn, calendars, 2, epoch);
+  const agenda = useAgenda(conn, calendars, config.display.calendarDays, epoch);
   const home = useHomeLocation(conn, epoch);
   const nws = parseWeatherAlerts(weatherAlertsEntity ? entities[weatherAlertsEntity] : undefined);
   const today = agenda?.[0]?.events ?? [];
-  const tomorrow = agenda?.[1]?.events ?? [];
+  // Events after today, each tagged with its day ("Tomorrow", "Fri", "Dec 28").
+  const later = (agenda ?? []).slice(1).flatMap((d) => d.events.map((e) => ({ e, day: agendaDayLabel(d.date, now, "short") })));
   const { doorbell } = config.display;
   const showCamera = doorbell.persistent && Boolean(doorbell.stream) && config.hasGo2rtc;
   const personHere = Boolean(doorbell.personEntity) && entities[doorbell.personEntity]?.state === "on";
@@ -81,7 +83,7 @@ export function FrameDashboard(props: ThemeProps) {
       <section class="fr-left">
         <div class="fr-clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>
         <div class="fr-date">{now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>
-        {calendars.length > 0 && (upcoming.length > 0 || tomorrow.length > 0) && (
+        {calendars.length > 0 && (upcoming.length > 0 || later.length > 0) && (
           <ul class="fr-events">
             {upcoming.slice(0, 4).map((e) => (
               <li key={`t-${e.title}-${e.start.getTime()}`}>
@@ -89,9 +91,9 @@ export function FrameDashboard(props: ThemeProps) {
                 <EventLabel event={e} showLocation={config.display.showEventLocation} />
               </li>
             ))}
-            {tomorrow.slice(0, Math.max(1, 4 - upcoming.length)).map((e) => (
+            {later.slice(0, Math.max(1, 4 - upcoming.length)).map(({ e, day }) => (
               <li key={`m-${e.title}-${e.start.getTime()}`} class="is-tomorrow">
-                <span class="fr-when">Tomorrow</span>
+                <span class="fr-when">{day}</span>
                 <EventLabel event={e} showLocation={config.display.showEventLocation} />
               </li>
             ))}

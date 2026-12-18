@@ -138,3 +138,22 @@ export function describeWhen(e: Pick<AgendaEvent, "start" | "end" | "allDay">, l
   if (sameDay(e.start, e.end)) return `${long(e.start)} · ${time(e.start)} – ${time(e.end)}`;
   return `${short(e.start)} ${time(e.start)} – ${short(e.end)} ${time(e.end)}`;
 }
+
+/**
+ * Heading for an agenda day: "Today", "Tomorrow", the weekday within the next
+ * week, otherwise the weekday and date so a long look-ahead stays unambiguous.
+ * `short` gives "Mon" and "Dec 28" for tight layouts.
+ */
+export function agendaDayLabel(day: Date, now: Date, style: "long" | "short" = "long", locale?: string): string {
+  const diff = Math.round((midnight(day).getTime() - midnight(now).getTime()) / 86_400_000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  if (style === "short") {
+    return diff > 1 && diff < 7
+      ? day.toLocaleDateString(locale, { weekday: "short" })
+      : day.toLocaleDateString(locale, { month: "short", day: "numeric" });
+  }
+  return diff > 1 && diff < 7
+    ? day.toLocaleDateString(locale, { weekday: "long" })
+    : day.toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric" });
+}

@@ -80,6 +80,8 @@
 .rpg-quest:active { color: var(--rpg-yellow); }
 .rpg-cursor { width: 1.2rem; display: inline-flex; justify-content: center; color: var(--rpg-yellow); }
 .rpg-quest.is-done .rpg-quest-title { color: var(--rpg-dim); text-decoration: line-through; text-decoration-thickness: 2px; }
+.rpg-due { margin-left: auto; flex: none; color: var(--rpg-yellow); font-size: 0.8em; }
+.rpg-due.is-overdue { color: var(--rpg-red); }
 .rpg-toast {
   position: absolute;
   left: 0.8rem;
@@ -98,6 +100,8 @@
 .rpg-day li { display: flex; gap: 0.7rem; padding: 0.15rem 0; }
 .rpg-when { flex: 0 0 5.2em; color: var(--rpg-dim); }
 .rpg-schedule { gap: 1rem; }
+/* A long look-ahead scrolls inside the box, below its title. */
+.rpg-days { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; }
 
 /* Alerts */
 .rpg-alerts { display: flex; flex-direction: column; gap: 0.4rem; }
