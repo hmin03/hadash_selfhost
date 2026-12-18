@@ -89,7 +89,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const cfg = store.get();
     const display = cfg.displays.find((d) => d.id === id);
     const url = cfg.connections.go2rtc.url;
-    if (!display?.doorbell.enabled || !display.doorbell.stream || !url) return null;
+    if (!display || !(display.doorbell.enabled || display.doorbell.persistent) || !display.doorbell.stream || !url) return null;
     return { url, stream: display.doorbell.stream };
   };
 
@@ -100,6 +100,35 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       return;
     }
     relayToGo2rtc(socket, go2rtcWsUrl(target.url, target.stream), (m) => app.log.info(m));
+  });
+
+  // MJPEG passthrough: go2rtc relays an MJPEG camera as-is (and can
+  // transcode other sources). The response is streamed until the tablet
+  // disconnects.
+  app.get<{ Params: { id: string } }>("/api/displays/:id/doorbell.mjpeg", async (req, reply) => {
+    const target = doorbellStream(req.params.id);
+    if (!target) return reply.code(404).send({ error: "No doorbell stream for this display" });
+    const abort = new AbortController();
+    req.raw.on("close", () => abort.abort());
+    const connectTimer = setTimeout(() => abort.abort(), 10_000);
+    try {
+      const res = await fetch(`${target.url}/api/stream.mjpeg?src=${encodeURIComponent(target.stream)}`, {
+        signal: abort.signal,
+      });
+      clearTimeout(connectTimer);
+      if (!res.ok || !res.body) return reply.code(502).send({ error: `go2rtc returned HTTP ${res.status}` });
+      const { Readable } = await import("node:stream");
+      const body = Readable.fromWeb(res.body as import("node:stream/web").ReadableStream);
+      body.on("error", () => {});
+      return reply
+        .header("Content-Type", res.headers.get("content-type") ?? "multipart/x-mixed-replace")
+        .header("Cache-Control", "no-store")
+        .send(body);
+    } catch (err) {
+      clearTimeout(connectTimer);
+      if (abort.signal.aborted && req.raw.destroyed) return reply;
+      return reply.code(502).send({ error: (err as Error).message });
+    }
   });
 
   app.get<{ Params: { id: string } }>("/api/displays/:id/doorbell.jpg", async (req, reply) => {

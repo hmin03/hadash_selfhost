@@ -1,0 +1,130 @@
+import type { Connection } from "home-assistant-js-websocket";
+import { useEffect, useState } from "preact/hooks";
+import { CONDITION_LABEL, parseWeatherAlerts, weatherIcon } from "../../../../shared/weather.js";
+import { useAgenda, useForecast, useNow } from "../../display/data.js";
+import { DoorbellVideo } from "../../display/Doorbell.js";
+import { WeatherGlyph } from "../../display/icons.js";
+import type { ThemeProps } from "../../display/theme.js";
+import { RadarMap } from "./RadarMap.js";
+import "@fontsource/roboto/300.css";
+import "@fontsource/roboto/400.css";
+import "@fontsource/roboto/500.css";
+import "./frame.css";
+
+const round = (n: unknown) => (typeof n === "number" ? Math.round(n) : null);
+
+/** Home location from HA's core config. */
+function useHomeLocation(conn: Connection | null, epoch: number) {
+  const [loc, setLoc] = useState<{ lat: number; lon: number } | null>(null);
+  useEffect(() => {
+    if (!conn) return;
+    conn
+      .sendMessagePromise<{ latitude?: number; longitude?: number }>({ type: "get_config" })
+      .then((c) => {
+        if (typeof c.latitude === "number" && typeof c.longitude === "number") setLoc({ lat: c.latitude, lon: c.longitude });
+      })
+      .catch(() => {});
+  }, [conn, epoch]);
+  return loc;
+}
+
+export function FrameDashboard(props: ThemeProps) {
+  const { config, conn, entities, epoch, status } = props;
+  const now = useNow(10_000);
+  const { weatherEntity, weatherAlertsEntity, calendars } = config.display;
+  const weather = weatherEntity ? entities[weatherEntity] : undefined;
+  const forecast = useForecast(conn, weatherEntity);
+  const agenda = useAgenda(conn, calendars, 2, epoch);
+  const home = useHomeLocation(conn, epoch);
+  const nws = parseWeatherAlerts(weatherAlertsEntity ? entities[weatherAlertsEntity] : undefined);
+  const today = agenda?.[0]?.events ?? [];
+  const tomorrow = agenda?.[1]?.events ?? [];
+  const { doorbell } = config.display;
+  const showCamera = doorbell.persistent && Boolean(doorbell.stream) && config.hasGo2rtc;
+  const personHere = Boolean(doorbell.personEntity) && entities[doorbell.personEntity]?.state === "on";
+  const upcoming = today.filter((e) => e.allDay || e.start.getTime() > now.getTime() - 30 * 60_000);
+
+  return (
+    <div class="fr">
+      {config.immichKioskUrl ? (
+        <iframe class="fr-photos" src={config.immichKioskUrl} title="Photos" allow="autoplay; fullscreen" />
+      ) : (
+        <div class="fr-photos fr-photos--empty">Add your Immich Kiosk URL in /admin → Connections.</div>
+      )}
+
+      {(props.alerts.length > 0 || nws.length > 0) && (
+        <div class="fr-alerts" role="alert">
+          {props.alerts.map((a) => (
+            <div key={a.ruleId} class={`fr-alert fr-alert--${a.severity}`}>{a.message}</div>
+          ))}
+          {nws.map((a) => (
+            <div key={a.title} class={`fr-alert fr-alert--${a.severity === "extreme" || a.severity === "severe" ? "critical" : "warning"}`}>
+              {a.title}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div class="fr-scrim" />
+
+      {showCamera && (
+        <section class={`fr-camera ${personHere ? "is-alert" : ""}`}>
+          <DoorbellVideo displayId={props.id} format={doorbell.format} />
+          <div class="fr-camera-label">{personHere ? "Someone's at the door" : "Front door"}</div>
+        </section>
+      )}
+
+      <section class="fr-left">
+        <div class="fr-clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>
+        <div class="fr-date">{now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>
+        {calendars.length > 0 && (upcoming.length > 0 || tomorrow.length > 0) && (
+          <ul class="fr-events">
+            {upcoming.slice(0, 4).map((e) => (
+              <li key={`t-${e.title}-${e.start.getTime()}`}>
+                <span class="fr-when">{e.allDay ? "Today" : e.start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>
+                <span>{e.title}</span>
+              </li>
+            ))}
+            {tomorrow.slice(0, Math.max(1, 4 - upcoming.length)).map((e) => (
+              <li key={`m-${e.title}-${e.start.getTime()}`} class="is-tomorrow">
+                <span class="fr-when">Tomorrow</span>
+                <span>{e.title}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section class="fr-right">
+        {home && <RadarMap lat={home.lat} lon={home.lon} />}
+        {weather && (
+          <div class="fr-weather">
+            <div class="fr-now">
+              <WeatherGlyph icon={weatherIcon(weather.state)} class="fr-now-icon" />
+              <div>
+                <div class="fr-temp">{round(weather.attributes.temperature) ?? "--"}°</div>
+                <div class="fr-cond">
+                  {CONDITION_LABEL[weather.state] ?? weather.state}
+                  {forecast[0] && ` · H ${round(forecast[0].temperature) ?? "-"}° L ${round(forecast[0].templow) ?? "-"}°`}
+                </div>
+              </div>
+            </div>
+            <div class="fr-days">
+              {forecast.slice(1, 4).map((d) => (
+                <div key={d.datetime}>
+                  <span>{new Date(d.datetime).toLocaleDateString([], { weekday: "short" })}</span>
+                  <WeatherGlyph icon={weatherIcon(d.condition)} class="fr-day-icon" />
+                  <span>
+                    {round(d.temperature) ?? "-"}° <span class="fr-dim">{round(d.templow) ?? "-"}°</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {status.state !== "connected" && <div class="fr-conn">{status.state === "connecting" ? "Reconnecting…" : status.message}</div>}
+    </div>
+  );
+}

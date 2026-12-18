@@ -172,17 +172,23 @@ function DisplayEditor(props: {
 
       {d.kind !== "kid" && (
         <section class="card">
-          <h3>Doorbell pop-up</h3>
+          <h3>Doorbell camera</h3>
           <label class="check">
             <input type="checkbox" checked={d.doorbell.enabled} onChange={(e) => set({ doorbell: { ...d.doorbell, enabled: (e.target as HTMLInputElement).checked } })} />
-            Show the doorbell camera when a person is detected
+            Pop up the camera when a person is detected
           </label>
-          {d.doorbell.enabled && (
+          {d.kind === "frame" && (
+            <label class="check">
+              <input type="checkbox" checked={d.doorbell.persistent} onChange={(e) => set({ doorbell: { ...d.doorbell, persistent: (e.target as HTMLInputElement).checked } })} />
+              Always show a small live view in the corner
+            </label>
+          )}
+          {(d.doorbell.enabled || d.doorbell.persistent) && (
             <div class="grid2">
-              <Field label="Person detected entity" hint="Frigate's occupancy sensor, e.g. binary_sensor.doorbell_person_occupancy">
-                <EntitySelect catalog={props.catalog} domains={["binary_sensor"]} value={d.doorbell.personEntity} onChange={(personEntity) => set({ doorbell: { ...d.doorbell, personEntity } })} />
-              </Field>
-              <Field label="go2rtc stream">
+              <Field
+                label="go2rtc stream"
+                hint={d.kind === "frame" && d.doorbell.format === "mse" ? "For an always-on H.264 view, Frigate's low-resolution substream is easier on the Pi." : undefined}
+              >
                 {props.streams ? (
                   <select value={d.doorbell.stream} onChange={(e) => set({ doorbell: { ...d.doorbell, stream: (e.target as HTMLSelectElement).value } })}>
                     <option value="">Choose…</option>
@@ -194,9 +200,30 @@ function DisplayEditor(props: {
                   <input value={d.doorbell.stream} placeholder="doorbell" onInput={(e) => set({ doorbell: { ...d.doorbell, stream: (e.target as HTMLInputElement).value } })} />
                 )}
               </Field>
-              <Field label="Close after (seconds)">
-                <input type="number" min={5} max={600} value={d.doorbell.timeoutSec} onInput={(e) => set({ doorbell: { ...d.doorbell, timeoutSec: Number((e.target as HTMLInputElement).value) || 30 } })} />
+              <Field label="Stream format" hint="MJPEG for MJPEG cameras (no video decoding on the device). MSE for H.264/H.265 streams.">
+                <select
+                  value={d.doorbell.format}
+                  onChange={(e) => set({ doorbell: { ...d.doorbell, format: (e.target as HTMLSelectElement).value as "mjpeg" | "mse" } })}
+                >
+                  <option value="mjpeg">MJPEG</option>
+                  <option value="mse">MSE (H.264 / H.265)</option>
+                </select>
               </Field>
+              <Field
+                label="Person detected entity"
+                hint={
+                  d.doorbell.enabled
+                    ? "Frigate's occupancy sensor, e.g. binary_sensor.doorbell_person_occupancy"
+                    : "Optional. Highlights the live view while someone is at the door."
+                }
+              >
+                <EntitySelect catalog={props.catalog} domains={["binary_sensor"]} value={d.doorbell.personEntity} onChange={(personEntity) => set({ doorbell: { ...d.doorbell, personEntity } })} />
+              </Field>
+              {d.doorbell.enabled && (
+                <Field label="Close after (seconds)">
+                  <input type="number" min={5} max={600} value={d.doorbell.timeoutSec} onInput={(e) => set({ doorbell: { ...d.doorbell, timeoutSec: Number((e.target as HTMLInputElement).value) || 30 } })} />
+                </Field>
+              )}
             </div>
           )}
         </section>

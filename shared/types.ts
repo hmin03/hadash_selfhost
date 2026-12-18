@@ -43,9 +43,17 @@ export interface Connections {
 }
 
 export interface DoorbellSettings {
+  /** Pop up the camera when a person is detected. */
   enabled: boolean;
+  /** Always show a small live camera view (used by the Frame TV). */
+  persistent: boolean;
   /** go2rtc stream name for the doorbell camera. */
   stream: string;
+  /**
+   * How the browser plays it: "mjpeg" passes go2rtc's MJPEG stream through
+   * (best for MJPEG cameras, no H.264 decoding); "mse" plays H.264/H.265.
+   */
+  format: "mjpeg" | "mse";
   /** HA entity that turns on when a person is detected, e.g. binary_sensor.doorbell_person_occupancy */
   personEntity: string;
   /** Seconds the pop-up stays open after detection ends. */
@@ -161,7 +169,9 @@ export function defaultDisplay(
     vikunjaProjectId: null,
     doorbell: {
       enabled: kind === "parent",
+      persistent: kind === "frame",
       stream: "",
+      format: "mjpeg",
       personEntity: "",
       timeoutSec: 30,
     },

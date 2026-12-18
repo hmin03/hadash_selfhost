@@ -30,7 +30,9 @@ Then open `http://<host>:8080/admin`:
 4. Under **Alerts**, add smart home alert rules and tick which displays show each one.
 5. Point each tablet's kiosk browser at its `/d/<id>` URL.
 
-Doorbell: enable it per display under **Displays**, pick Frigate's person sensor and the go2rtc stream. Open `/d/<id>?doorbell=test` to preview the pop-up.
+Doorbell: enable it per display under **Displays**, pick Frigate's person sensor and the go2rtc stream. Open `/d/<id>?doorbell=test` to preview the pop-up. Stream format defaults to MJPEG, which passes go2rtc's `/api/stream.mjpeg` straight through so the display never decodes video; pick MSE for H.264/H.265 streams. Either way, if the live view fails it falls back to a snapshot each second and retries a minute later.
+
+Frame TV: set the display's theme to `frame` and add the Immich Kiosk URL under **Connections**. The radar uses RainViewer's free API (personal use only) and CARTO base map tiles, so the TV's browser needs internet access to `api.rainviewer.com`, `tilecache.rainviewer.com` and `basemaps.cartocdn.com`. The map centres on the home location set in HA.
 
 Settings live in `./data/config.json` (mode 600). Back up that folder.
 
@@ -66,4 +68,4 @@ Layout:
 1. ~~Foundation and admin page~~
 2. ~~kidS reference dashboard (RPG theme): weather and alerts, calendar, Vikunja tasks, room controls~~
 3. ~~kidL (beetle theme), then ParentS and ParentH (Material 3 with sun-based light and dark, Frigate doorbell pop-up)~~
-4. Frame TV: Immich Kiosk background with weather, radar, calendar and alert overlays
+4. ~~Frame TV: Immich Kiosk background with weather, radar, calendar and alert overlays~~

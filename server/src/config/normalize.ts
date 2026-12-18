@@ -73,7 +73,9 @@ function normalizeDisplay(v: unknown): DisplayConfig | null {
       typeof projectId === "number" && Number.isInteger(projectId) && projectId > 0 ? projectId : null,
     doorbell: {
       enabled: bool(doorbell.enabled, base.doorbell.enabled),
+      persistent: bool(doorbell.persistent, base.doorbell.persistent),
       stream: str(doorbell.stream),
+      format: oneOf(doorbell.format, ["mjpeg", "mse"] as const, "mjpeg"),
       personEntity: entity(doorbell.personEntity),
       timeoutSec: Math.min(600, Math.max(5, Math.round(num(doorbell.timeoutSec, 30)))),
     },
