@@ -29,6 +29,23 @@ describe("normalizeConfig", () => {
   });
 });
 
+describe("alert sounds", () => {
+  it("defaults old rules to silent and drops unknown sounds and repeat intervals", () => {
+    const c = normalizeConfig({
+      displays: [{ id: "kidS", kind: "kid" }],
+      alertRules: [
+        { id: "old", entityId: "sensor.x", severity: "critical", displays: ["kidS"] },
+        { id: "bad", entityId: "sensor.x", sound: "airhorn", repeatSec: 7, volume: 250, displays: ["kidS"] },
+        { id: "ok", entityId: "sensor.x", sound: "klaxon", repeatSec: 60, volume: 42.4, displays: ["kidS"] },
+      ],
+    });
+    const [old, bad, ok] = c.alertRules;
+    expect(old).toMatchObject({ sound: "none", repeatSec: 0, volume: 80 });
+    expect(bad).toMatchObject({ sound: "none", repeatSec: 0, volume: 100 });
+    expect(ok).toMatchObject({ sound: "klaxon", repeatSec: 60, volume: 42 });
+  });
+});
+
 describe("control display names", () => {
   it("keeps trimmed aliases only for the display's own entities", () => {
     const c = normalizeConfig({

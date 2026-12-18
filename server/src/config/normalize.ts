@@ -1,4 +1,6 @@
 import {
+  ALERT_REPEATS,
+  ALERT_SOUNDS,
   defaultConfig,
   defaultDisplay,
   type AlertOperator,
@@ -138,6 +140,9 @@ function normalizeRule(v: unknown, displayIds: Set<string>): AlertRule | null {
     value: str(v.value),
     message: str(v.message),
     severity: oneOf(v.severity, SEVERITIES, "warning"),
+    sound: oneOf(v.sound, ALERT_SOUNDS, "none"),
+    repeatSec: (ALERT_REPEATS as readonly number[]).includes(v.repeatSec as number) ? (v.repeatSec as number) : 0,
+    volume: Math.min(100, Math.max(0, Math.round(num(v.volume, 80)))),
     displays: strList(v.displays).filter((d) => displayIds.has(d)),
   };
 }

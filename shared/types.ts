@@ -131,6 +131,28 @@ export type AlertOperator =
 
 export type AlertSeverity = "info" | "warning" | "critical";
 
+/** Built-in alert sounds. They are synthesized in the browser, so no audio files ship. */
+export const ALERT_SOUNDS = [
+  "none",
+  "chime",
+  "ding_dong",
+  "bell",
+  "marimba",
+  "beep",
+  "triple_beep",
+  "sonar",
+  "alarm",
+  "siren",
+  "klaxon",
+] as const;
+export type AlertSound = (typeof ALERT_SOUNDS)[number];
+
+/** How often a sounding alert plays again while active, in seconds. 0 plays it once. */
+export const ALERT_REPEATS = [0, 15, 30, 60, 300] as const;
+
+/** The sound a rule gets when it is switched to Critical without one. */
+export const DEFAULT_CRITICAL_SOUND: AlertSound = "alarm";
+
 export interface AlertRule {
   id: string;
   name: string;
@@ -144,6 +166,12 @@ export interface AlertRule {
   /** Message; supports {name}, {state} and {entity_id} placeholders. */
   message: string;
   severity: AlertSeverity;
+  /** Played when the alert comes on. "none" is silent. */
+  sound: AlertSound;
+  /** Replay every this many seconds until it clears or someone taps Silence. 0 plays once. */
+  repeatSec: number;
+  /** 0 to 100. */
+  volume: number;
   /** Display ids that show this alert. */
   displays: string[];
 }

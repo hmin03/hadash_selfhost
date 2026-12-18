@@ -12,6 +12,9 @@ const rule = (patch: Partial<AlertRule>): AlertRule => ({
   value: "none, unknown",
   message: "{name}: {state}",
   severity: "warning",
+  sound: "none",
+  repeatSec: 0,
+  volume: 80,
   displays: ["frame"],
   ...patch,
 });
@@ -56,5 +59,14 @@ describe("evaluateAlerts", () => {
     expect(out.map((a) => a.ruleId)).toEqual(["b", "a"]);
     expect(out[0]?.message).toBe("Roborock: x");
     expect(out[1]?.message).toBe("Roborock error: x");
+  });
+
+  it("carries each rule's sound settings onto its alert", () => {
+    const out = evaluateAlerts(
+      [rule({ severity: "critical", operator: "eq", value: "x", sound: "siren", repeatSec: 30, volume: 60 })],
+      "frame",
+      { "sensor.roborock_error": state("x") },
+    );
+    expect(out[0]).toMatchObject({ severity: "critical", sound: "siren", repeatSec: 30, volume: 60 });
   });
 });
