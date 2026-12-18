@@ -7,6 +7,7 @@ import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from ".
 import { useAgenda, useForecast, useNow } from "../../display/data.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
+import { dashboardTitle } from "../../../../shared/types.js";
 import type { ThemeProps } from "../../display/theme.js";
 import "@fontsource/roboto/400.css";
 import "@fontsource/roboto/500.css";
@@ -201,7 +202,7 @@ export function MaterialDashboard(props: ThemeProps) {
           <div class="m3-date">{now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>
         </div>
         <div class="m3-top-right">
-          <span class="m3-name">{config.display.name}</span>
+          <span class="m3-name">{dashboardTitle(config.display, config.display.name)}</span>
           {status.state !== "connected" && (
             <span class="m3-chip m3-chip--warn">{status.state === "connecting" ? "Reconnecting…" : status.message}</span>
           )}

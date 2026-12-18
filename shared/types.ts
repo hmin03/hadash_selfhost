@@ -70,6 +70,11 @@ export interface DisplayConfig {
   /** URL-safe id, used in /d/<id>. */
   id: string;
   name: string;
+  /**
+   * Title shown at the top of the dashboard. Blank means the theme's own
+   * default (usually the display name; the Frame TV shows none).
+   */
+  title: string;
   kind: DisplayKind;
   /** Theme id, e.g. "cats", "rpg", "beetle", "material". */
   theme: string;
@@ -140,6 +145,11 @@ export interface PublicDisplayConfig {
   hasGo2rtc: boolean;
 }
 
+/** The dashboard's title: the admin-set title, or the theme's default when blank. */
+export function dashboardTitle(display: DisplayConfig, fallback: string): string {
+  return display.title.trim() || fallback;
+}
+
 /** Entities that a display may control or read through the HA proxy. */
 export function displayEntityAllowlist(
   display: DisplayConfig,
@@ -166,6 +176,7 @@ export function defaultDisplay(
   return {
     id,
     name,
+    title: "",
     kind,
     theme,
     areaId: "",

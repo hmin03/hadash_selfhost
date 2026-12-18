@@ -1,7 +1,7 @@
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AgendaDay } from "../../../../shared/calendar.js";
-import type { PublicDisplayConfig } from "../../../../shared/types.js";
+import { dashboardTitle, type PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon, type ForecastDay } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
@@ -278,7 +278,7 @@ export function RpgDashboard(props: ThemeProps) {
       <DarkWorld />
       <header class="rpg-head">
         <div class="rpg-name">
-          <span>{config.display.name}</span>
+          <span>{dashboardTitle(config.display, config.display.name)}</span>
           <span class="rpg-lv">LV {now.getDate()}</span>
         </div>
         <div class="rpg-clock">

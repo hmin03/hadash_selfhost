@@ -42,13 +42,17 @@ const entity = (v: unknown) => {
 };
 
 export const MAX_ENTITY_NAME = 60;
+export const MAX_DISPLAY_TITLE = 60;
+
+/** One line of text, whitespace collapsed and length capped. */
+const label = (v: unknown, max: number) => str(v).replace(/\s+/g, " ").slice(0, max).trim();
 
 /** Keep aliases only for the display's own entities, trimmed and non-blank. */
 function entityNames(v: unknown, entities: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   if (!isObj(v)) return out;
   for (const id of entities) {
-    const name = str(v[id]).replace(/\s+/g, " ").slice(0, MAX_ENTITY_NAME).trim();
+    const name = label(v[id], MAX_ENTITY_NAME);
     if (name) out[id] = name;
   }
   return out;
@@ -78,6 +82,7 @@ function normalizeDisplay(v: unknown): DisplayConfig | null {
   const entities = entityList(v.entities);
   return {
     ...base,
+    title: label(v.title, MAX_DISPLAY_TITLE),
     areaId: str(v.areaId),
     entities,
     entityNames: entityNames(v.entityNames, entities),

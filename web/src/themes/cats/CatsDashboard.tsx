@@ -1,7 +1,7 @@
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AgendaDay } from "../../../../shared/calendar.js";
-import type { PublicDisplayConfig } from "../../../../shared/types.js";
+import { dashboardTitle, type PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon, type ForecastDay } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
@@ -304,7 +304,7 @@ export function CatsDashboard(props: ThemeProps) {
       <header class="cats-head">
         <div class="cats-name">
           <Paw size="1.2em" color="#ff9db5" class="cats-wiggle" />
-          <span>{config.display.name}</span>
+          <span>{dashboardTitle(config.display, config.display.name)}</span>
         </div>
         <div class="cats-clock">
           {mm !== undefined ? (
