@@ -28,3 +28,116 @@ export async function listVikunjaProjects(url: string, token: string): Promise<V
     .filter((p) => p.id > 0 && !p.is_archived)
     .map(({ id, title, parent_project_id, is_archived }) => ({ id, title, parent_project_id, is_archived }));
 }
+
+export interface VikunjaTask {
+  id: number;
+  title: string;
+  done: boolean;
+  done_at: string | null;
+  due_date: string | null;
+  priority: number;
+  project_id: number;
+  position: number;
+}
+
+/** What a dashboard gets: no descriptions, assignees or other details. */
+export interface DisplayTask {
+  id: number;
+  title: string;
+  done: boolean;
+  due: string | null;
+  priority: number;
+}
+
+interface VikunjaView {
+  id: number;
+  view_kind: string;
+  position: number;
+}
+
+const cleanDate = (d: string | null | undefined) => (d && !d.startsWith("0001-01-01") ? d : null);
+
+async function vikunjaSend<T>(url: string, token: string, method: string, path: string, body?: unknown): Promise<T> {
+  if (!url || !token) throw new Error("Vikunja URL and token are required");
+  const res = await fetch(`${url}/api/v1${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/json",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (res.status === 401 || res.status === 403) throw new Error("Vikunja rejected the API token");
+  if (res.status === 404) throw Object.assign(new Error("Not found in Vikunja"), { status: 404 });
+  if (!res.ok) throw new Error(`Vikunja returned HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+/** The project's list view, which the task listing endpoint needs. */
+async function listViewId(url: string, token: string, projectId: number): Promise<number> {
+  const views = await vikunjaSend<VikunjaView[]>(url, token, "GET", `/projects/${projectId}/views`);
+  const sorted = [...views].sort((a, b) => a.position - b.position);
+  const view = sorted.find((v) => v.view_kind === "list") ?? sorted[0];
+  if (!view) throw new Error("Project has no views");
+  return view.id;
+}
+
+/**
+ * Open tasks plus tasks finished today, so a dashboard can show progress.
+ * "Today" uses the server's time zone (TZ in docker-compose.yml).
+ */
+export async function listProjectTasks(
+  url: string,
+  token: string,
+  projectId: number,
+): Promise<DisplayTask[]> {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const viewId = await listViewId(url, token, projectId);
+  const fetchFiltered = async (filter: string) => {
+    const q = new URLSearchParams({
+      filter,
+      filter_timezone: timeZone,
+      per_page: "100",
+      sort_by: "position",
+      order_by: "asc",
+    });
+    const tasks = await vikunjaSend<VikunjaTask[] | null>(url, token, "GET", `/projects/${projectId}/views/${viewId}/tasks?${q}`);
+    return Array.isArray(tasks) ? tasks : [];
+  };
+  const [open, done] = await Promise.all([
+    fetchFiltered("done = false"),
+    fetchFiltered("done = true && done_at >= now/d"),
+  ]);
+  const seen = new Set<number>();
+  const out: DisplayTask[] = [];
+  for (const t of [...open, ...done]) {
+    if (seen.has(t.id) || t.project_id !== projectId) continue;
+    seen.add(t.id);
+    out.push({ id: t.id, title: t.title, done: t.done, due: cleanDate(t.due_date), priority: t.priority ?? 0 });
+  }
+  return out;
+}
+
+/** Mark a task done or not done, but only if it belongs to the given project. */
+export async function setTaskDone(
+  url: string,
+  token: string,
+  projectId: number,
+  taskId: number,
+  done: boolean,
+): Promise<DisplayTask> {
+  const task = await vikunjaSend<VikunjaTask & Record<string, unknown>>(url, token, "GET", `/tasks/${taskId}`);
+  if (task.project_id !== projectId) throw Object.assign(new Error("Task is not in this display's project"), { status: 403 });
+  // Vikunja's update replaces the whole task, so send it back with only `done` changed.
+  const updated = await vikunjaSend<VikunjaTask>(url, token, "POST", `/tasks/${taskId}`, { ...task, done });
+  return {
+    id: updated.id,
+    title: updated.title,
+    done: updated.done,
+    due: cleanDate(updated.due_date),
+    priority: updated.priority ?? 0,
+  };
+}
+

@@ -10,7 +10,7 @@ import { ConfigStore } from "./config/store.js";
 import { fetchCatalog, haCommands, HaError } from "./ha/client.js";
 import { relayToHa } from "./ha/proxy.js";
 import { listGo2rtcStreams } from "./integrations/go2rtc.js";
-import { listVikunjaProjects } from "./integrations/vikunja.js";
+import { listProjectTasks, listVikunjaProjects, setTaskDone } from "./integrations/vikunja.js";
 
 export interface AppOptions {
   dataDir: string;
@@ -40,6 +40,47 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     if (!pub) return reply.code(404).send({ error: "Unknown display" });
     return pub;
   });
+
+  // Tasks for a display's Vikunja project. Only that project is reachable.
+  const taskContext = (id: string) => {
+    const cfg = store.get();
+    const display = cfg.displays.find((d) => d.id === id);
+    const { url, token } = cfg.connections.vikunja;
+    if (!display || !display.vikunjaProjectId || !url || !token) return null;
+    return { url, token, projectId: display.vikunjaProjectId };
+  };
+
+  const vikunjaError = (reply: FastifyReply, err: unknown) => {
+    const status = (err as { status?: number }).status;
+    return reply.code(status === 403 || status === 404 ? status : 502).send({ error: (err as Error).message });
+  };
+
+  app.get<{ Params: { id: string } }>("/api/displays/:id/tasks", async (req, reply) => {
+    const ctx = taskContext(req.params.id);
+    if (!ctx) return reply.code(404).send({ error: "No task list configured for this display" });
+    try {
+      return await listProjectTasks(ctx.url, ctx.token, ctx.projectId);
+    } catch (err) {
+      return vikunjaError(reply, err);
+    }
+  });
+
+  app.post<{ Params: { id: string; taskId: string }; Body: { done?: unknown } }>(
+    "/api/displays/:id/tasks/:taskId",
+    async (req, reply) => {
+      const ctx = taskContext(req.params.id);
+      if (!ctx) return reply.code(404).send({ error: "No task list configured for this display" });
+      const taskId = Number(req.params.taskId);
+      if (!Number.isInteger(taskId) || taskId <= 0 || typeof req.body?.done !== "boolean") {
+        return reply.code(400).send({ error: "Expected a task id and { done: boolean }" });
+      }
+      try {
+        return await setTaskDone(ctx.url, ctx.token, ctx.projectId, taskId, req.body.done);
+      } catch (err) {
+        return vikunjaError(reply, err);
+      }
+    },
+  );
 
   app.get<{ Querystring: { display?: string } }>(
     "/api/ha/ws",
