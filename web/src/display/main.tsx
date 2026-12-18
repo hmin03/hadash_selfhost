@@ -12,6 +12,7 @@ import { RpgDashboard } from "../themes/rpg/RpgDashboard.js";
 import { DoorbellOverlay, useDoorbell } from "./Doorbell.js";
 import type { ThemeProps } from "./theme.js";
 import { AlertBanner } from "./AlertBanner.js";
+import { AlertSoundControls, useAlertSounds } from "./AlertSounds.js";
 import { useDisplayConfig, useHa, useNow } from "./data.js";
 import "./display.css";
 
@@ -44,6 +45,13 @@ function Display({ id }: { id: string }) {
     [config, ha.entities, id],
   );
 
+  const wantsSound = useMemo(
+    () => !!config?.alertRules.some((r) => r.enabled && r.sound !== "none" && r.displays.includes(id)),
+    [config, id],
+  );
+  const sounds = useAlertSounds(alerts, wantsSound);
+  const soundControls = <AlertSoundControls blocked={sounds.blocked} ringing={sounds.ringing} onSilence={sounds.silence} />;
+
   const doorbell = useDoorbell(config?.display, ha.entities);
 
   // Name the browser tab after the admin-set title, when there is one.
@@ -59,6 +67,7 @@ function Display({ id }: { id: string }) {
         <>
           <Theme id={id} config={config} conn={ha.conn} entities={ha.entities} status={ha.status} epoch={ha.epoch} alerts={alerts} dark={dark} />
           {doorbell.open && <DoorbellOverlay displayId={id} format={config.display.doorbell.format} onClose={doorbell.dismiss} />}
+          {soundControls}
         </>
       );
     }
@@ -68,6 +77,7 @@ function Display({ id }: { id: string }) {
   return (
     <div class={`hd-root hd-kind--${config?.display.kind ?? "generic"}`}>
       <AlertBanner alerts={alerts} />
+      {soundControls}
       <main class="hd-shell">
         <div class="hd-clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>
         <div class="hd-date">{now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>

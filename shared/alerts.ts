@@ -1,4 +1,4 @@
-import type { AlertRule, AlertSeverity } from "./types.js";
+import type { AlertRule, AlertSeverity, AlertSound } from "./types.js";
 
 /** Minimal slice of an HA entity state that alert rules need. */
 export interface EntityStateLike {
@@ -11,6 +11,9 @@ export interface ActiveAlert {
   ruleId: string;
   severity: AlertSeverity;
   message: string;
+  sound: AlertSound;
+  repeatSec: number;
+  volume: number;
 }
 
 const UNAVAILABLE = new Set(["unavailable", "unknown"]);
@@ -96,6 +99,9 @@ export function evaluateAlerts(
         ruleId: rule.id,
         severity: rule.severity,
         message: renderAlertMessage(rule, entity),
+        sound: rule.sound,
+        repeatSec: rule.repeatSec,
+        volume: rule.volume,
       });
     }
   }

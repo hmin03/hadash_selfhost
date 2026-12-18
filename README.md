@@ -80,7 +80,7 @@ Open `http://<host>:8080/admin`.
    - **Immich Kiosk:** the full kiosk URL the Frame TV should show, including any query options you use.
    - **CARTO basemaps:** your CARTO API key. Like the tokens, it stays on the server and shows as "Saved" once stored.
 3. Under **Displays**, set each display's dashboard title (blank keeps the theme's default), HA area, room-control entities, calendars and how far ahead they look, weather and weather alerts entities, Vikunja project and task look-ahead by due date, doorbell settings and theme schedule.
-4. Under **Alerts**, add smart home alert rules, for example "Roborock error is not `none`", and tick which displays show each one.
+4. Under **Alerts**, add smart home alert rules, for example "Roborock error is not `none`", and tick which displays show each one. Each rule can play a sound (chime, ding-dong, bell, marimba, beep, triple beep, sonar, two-tone alarm, siren or klaxon) with its own volume, once or repeating until someone taps **Silence** on the display. Setting a rule to **Critical** turns on the alarm sound, repeating every 30 seconds, unless you already picked a sound. **Preview** plays the sound in your browser. The sounds are generated in the browser, so there are no audio files.
 5. Press **Save**. Displays pick up the changes within a minute, without a reload.
 
 ### 6. Set up the tablets
@@ -89,6 +89,7 @@ Install a kiosk browser on each Samsung tablet. Fully Kiosk Browser is a common 
 
 - **Start URL:** that display's URL, for example `http://<host>:8080/d/kidS`. The URL for each display is in the table above.
 - **Keep the screen on:** turn this on, and set the browser to start when the tablet boots.
+- **Alert sounds:** browsers block sound until someone touches the page. In Fully Kiosk, turn on **Autoplay Audio** under Web Content Settings so alert sounds work right after a reboot. Otherwise the display shows "Tap the screen to turn on alert sounds" until the first tap.
 
 To try a display from any browser first, open its URL. Add `?doorbell=test` to preview the doorbell pop-up.
 
