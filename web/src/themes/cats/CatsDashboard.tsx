@@ -3,9 +3,10 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { agendaDayLabel, type AgendaDay } from "../../../../shared/calendar.js";
 import { dashboardTitle, type PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon, type ForecastDay } from "../../../../shared/weather.js";
-import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
+import { nudgeTemperature, setBrightness, rangeText, tapAction, toTile, type Tile } from "../../display/controls.js";
 import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
+import { ClimatePanel, useClimatePanel } from "../../display/ClimatePanel.js";
 import { useAgenda, useForecast, useNow, useTasks, type Task } from "../../display/data.js";
 import type { ThemeProps } from "../../display/theme.js";
 import { ControlIcon, Fish, Heart, Mascot, Paw, PeekCat, WeatherIconArt } from "./art.js";
@@ -236,10 +237,11 @@ function ScheduleCard(props: {
   );
 }
 
-function ControlButton(props: { tile: Tile; conn: Connection | null }) {
+function ControlButton(props: { tile: Tile; conn: Connection | null; onOpen: (entityId: string) => void }) {
   const { tile, conn } = props;
   const [busy, setBusy] = useState(false);
   const press = () => {
+    if (tile.kind === "climate") return props.onOpen(tile.entityId);
     if (!conn || busy) return;
     const p = tapAction(conn, tile);
     if (!p) return;
@@ -270,6 +272,11 @@ function ControlButton(props: { tile: Tile; conn: Connection | null }) {
           <button type="button" onClick={() => nudgeTemperature(conn, tile, 1)}>+</button>
         </div>
       )}
+      {rangeText(tile) && (
+        <div class="cats-ctl-steps">
+          <button type="button" class="ctl-range" onClick={() => props.onOpen(tile.entityId)}>{rangeText(tile)}</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -279,6 +286,7 @@ export function CatsDashboard(props: ThemeProps) {
   const now = useNow();
   const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch);
   const eventDetails = useEventDetails();
+  const climate = useClimatePanel();
   const tiles = config.display.entities.map((e) => toTile(e, entities[e], config.display.entityNames[e]));
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [hop, setHop] = useState(0);
@@ -342,12 +350,21 @@ export function CatsDashboard(props: ThemeProps) {
       {tiles.length > 0 && (
         <nav class="cats-controls">
           {tiles.map((t) => (
-            <ControlButton key={t.entityId} tile={t} conn={conn} />
+            <ControlButton key={t.entityId} tile={t} conn={conn} onOpen={climate.show} />
           ))}
         </nav>
       )}
 
       {eventDetails.open && <EventDetails event={eventDetails.open} entities={entities} onClose={eventDetails.close} />}
+      {climate.open && (
+        <ClimatePanel
+          entityId={climate.open}
+          name={tiles.find((t) => t.entityId === climate.open)?.name ?? climate.open}
+          entities={entities}
+          conn={conn}
+          onClose={climate.close}
+        />
+      )}
       <Bursts bursts={bursts} />
       {party && <Purrfect onDone={() => setParty(false)} />}
 

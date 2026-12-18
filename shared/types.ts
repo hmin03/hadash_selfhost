@@ -5,6 +5,8 @@
  * SECRET_MASK when set, and the public display API never returns them.
  */
 
+import { thermostatCompanions } from "./thermostat.js";
+
 export const SECRET_MASK = "__hadash_secret_set__";
 
 export type DisplayKind = "kid" | "parent" | "frame" | "generic";
@@ -206,7 +208,13 @@ export function displayEntityAllowlist(
   rules: AlertRule[],
 ): Set<string> {
   const ids = new Set<string>();
-  for (const e of display.entities) ids.add(e);
+  for (const e of display.entities) {
+    ids.add(e);
+    // An ecobee added through HomeKit Device sets its comfort setting and
+    // resumes its schedule through these, so its controls need them too.
+    const extra = thermostatCompanions(e);
+    if (extra) ids.add(extra.comfortSelect).add(extra.clearHold);
+  }
   for (const c of display.calendars) ids.add(c);
   if (display.weatherEntity) ids.add(display.weatherEntity);
   if (display.weatherAlertsEntity) ids.add(display.weatherAlertsEntity);

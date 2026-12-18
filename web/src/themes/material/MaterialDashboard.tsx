@@ -2,9 +2,10 @@ import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { useState } from "preact/hooks";
 import type { AgendaDay } from "../../../../shared/calendar.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
-import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
+import { nudgeTemperature, setBrightness, rangeText, tapAction, toTile, type Tile } from "../../display/controls.js";
 import { useAgenda, useForecast, useNow } from "../../display/data.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
+import { ClimatePanel, useClimatePanel } from "../../display/ClimatePanel.js";
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
 import { dashboardTitle } from "../../../../shared/types.js";
 import type { ThemeProps } from "../../display/theme.js";
@@ -138,10 +139,11 @@ function AgendaCard(props: {
   );
 }
 
-function ControlTile(props: { tile: Tile; conn: Connection | null }) {
+function ControlTile(props: { tile: Tile; conn: Connection | null; onOpen: (entityId: string) => void }) {
   const { tile, conn } = props;
   const [pressed, setPressed] = useState(false);
   const press = () => {
+    if (tile.kind === "climate") return props.onOpen(tile.entityId);
     if (!conn) return;
     const p = tapAction(conn, tile);
     if (!p) return;
@@ -183,6 +185,11 @@ function ControlTile(props: { tile: Tile; conn: Connection | null }) {
           <button type="button" onClick={() => nudgeTemperature(conn, tile, 1)} aria-label="Raise">+</button>
         </div>
       )}
+      {rangeText(tile) && (
+        <div class="m3-stepper">
+          <button type="button" class="ctl-range" onClick={() => props.onOpen(tile.entityId)}>{rangeText(tile)}</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -193,6 +200,7 @@ export function MaterialDashboard(props: ThemeProps) {
   const { dark } = props;
   const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch);
   const eventDetails = useEventDetails();
+  const climate = useClimatePanel();
   const tiles = config.display.entities.map((e) => toTile(e, entities[e], config.display.entityNames[e]));
 
   return (
@@ -237,7 +245,7 @@ export function MaterialDashboard(props: ThemeProps) {
           ) : (
             <div class="m3-tiles">
               {tiles.map((t) => (
-                <ControlTile key={t.entityId} tile={t} conn={conn} />
+                <ControlTile key={t.entityId} tile={t} conn={conn} onOpen={climate.show} />
               ))}
             </div>
           )}
@@ -245,6 +253,15 @@ export function MaterialDashboard(props: ThemeProps) {
       </main>
 
       {eventDetails.open && <EventDetails event={eventDetails.open} entities={entities} onClose={eventDetails.close} />}
+      {climate.open && (
+        <ClimatePanel
+          entityId={climate.open}
+          name={tiles.find((t) => t.entityId === climate.open)?.name ?? climate.open}
+          entities={entities}
+          conn={conn}
+          onClose={climate.close}
+        />
+      )}
     </div>
   );
 }

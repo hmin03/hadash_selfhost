@@ -17,6 +17,9 @@ export interface Tile {
   /** Climate: current and target temperature. */
   current: number | null;
   target: number | null;
+  /** Climate in heat/cool mode: the heat and cool setpoints. */
+  low: number | null;
+  high: number | null;
   unit: string;
   domain: string;
 }
@@ -95,12 +98,17 @@ export function toTile(entityId: string, entity: HassEntity | undefined, alias?:
     brightness,
     current: typeof a.current_temperature === "number" ? a.current_temperature : null,
     target: typeof a.temperature === "number" ? a.temperature : null,
+    low: typeof a.target_temp_low === "number" ? a.target_temp_low : null,
+    high: typeof a.target_temp_high === "number" ? a.target_temp_high : null,
     unit,
     domain,
   };
 }
 
-/** The tap action for a tile. Returns nothing for read-only tiles. */
+/**
+ * The tap action for a tile. Returns nothing for read-only tiles, and for
+ * climate tiles, which open the thermostat sheet instead.
+ */
 export function tapAction(conn: Connection, tile: Tile): Promise<unknown> | undefined {
   if (tile.unavailable) return;
   const target = { entity_id: tile.entityId };
@@ -118,8 +126,6 @@ export function tapAction(conn: Connection, tile: Tile): Promise<unknown> | unde
       return callService(conn, "media_player", "media_play_pause", undefined, target);
     case "vacuum":
       return callService(conn, "vacuum", tile.active ? "return_to_base" : "start", undefined, target);
-    case "climate":
-      return callService(conn, "climate", tile.active ? "turn_off" : "turn_on", undefined, target);
     default:
       return;
   }
@@ -132,4 +138,10 @@ export function setBrightness(conn: Connection, tile: Tile, pct: number) {
 export function nudgeTemperature(conn: Connection, tile: Tile, delta: number) {
   if (tile.target === null) return;
   return callService(conn, "climate", "set_temperature", { temperature: tile.target + delta }, { entity_id: tile.entityId });
+}
+
+/** Heat/cool setpoints for a climate tile in auto mode, e.g. "68–75°". */
+export function rangeText(tile: Tile): string | null {
+  if (tile.kind !== "climate" || tile.target !== null || tile.low === null || tile.high === null) return null;
+  return `${Math.round(tile.low)}–${Math.round(tile.high)}°`;
 }
