@@ -1,0 +1,146 @@
+import {
+  defaultConfig,
+  defaultDisplay,
+  type AlertOperator,
+  type AlertRule,
+  type AlertSeverity,
+  type AppConfig,
+  type DisplayConfig,
+  type DisplayKind,
+  type ThemeMode,
+} from "../../../shared/types.js";
+
+/**
+ * Coerce untrusted JSON (from disk or the admin API) into a valid AppConfig.
+ * Unknown fields are dropped and missing ones fall back to defaults.
+ */
+
+type Obj = Record<string, unknown>;
+
+const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+const str = (v: unknown, fallback = ""): string => (typeof v === "string" ? v.trim() : fallback);
+const bool = (v: unknown, fallback: boolean): boolean => (typeof v === "boolean" ? v : fallback);
+const num = (v: unknown, fallback: number): number =>
+  typeof v === "number" && Number.isFinite(v) ? v : fallback;
+const strList = (v: unknown): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean))] : [];
+const oneOf = <T extends string>(v: unknown, options: readonly T[], fallback: T): T =>
+  options.includes(v as T) ? (v as T) : fallback;
+
+const KINDS = ["kid", "parent", "frame", "generic"] as const satisfies readonly DisplayKind[];
+const MODES = ["auto", "light", "dark"] as const satisfies readonly ThemeMode[];
+const OPERATORS = ["eq", "neq", "in", "not_in", "gt", "lt", "unavailable"] as const satisfies readonly AlertOperator[];
+const SEVERITIES = ["info", "warning", "critical"] as const satisfies readonly AlertSeverity[];
+
+export const DISPLAY_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const ENTITY_ID_RE = /^[a-z_]+\.[a-z0-9_]+$/;
+
+const entityList = (v: unknown) => strList(v).filter((e) => ENTITY_ID_RE.test(e));
+const entity = (v: unknown) => {
+  const s = str(v);
+  return ENTITY_ID_RE.test(s) ? s : "";
+};
+
+/** Strip a trailing slash so URL joins are predictable. Only http(s) is accepted. */
+export function normalizeUrl(v: unknown): string {
+  const s = str(v).replace(/\/+$/, "");
+  if (!s) return "";
+  try {
+    const u = new URL(s);
+    return u.protocol === "http:" || u.protocol === "https:" ? s : "";
+  } catch {
+    return "";
+  }
+}
+
+function normalizeDisplay(v: unknown): DisplayConfig | null {
+  if (!isObj(v)) return null;
+  const id = str(v.id);
+  if (!DISPLAY_ID_RE.test(id)) return null;
+  const kind = oneOf(v.kind, KINDS, "generic");
+  const base = defaultDisplay(id, str(v.name, id) || id, kind, str(v.theme) || "default");
+  const doorbell = isObj(v.doorbell) ? v.doorbell : {};
+  const schedule = isObj(v.themeSchedule) ? v.themeSchedule : {};
+  const projectId = v.vikunjaProjectId;
+  return {
+    ...base,
+    areaId: str(v.areaId),
+    entities: entityList(v.entities),
+    calendars: entityList(v.calendars).filter((e) => e.startsWith("calendar.")),
+    weatherEntity: entity(v.weatherEntity),
+    weatherAlertsEntity: entity(v.weatherAlertsEntity),
+    vikunjaProjectId:
+      typeof projectId === "number" && Number.isInteger(projectId) && projectId > 0 ? projectId : null,
+    doorbell: {
+      enabled: bool(doorbell.enabled, base.doorbell.enabled),
+      stream: str(doorbell.stream),
+      personEntity: entity(doorbell.personEntity),
+      timeoutSec: Math.min(600, Math.max(5, Math.round(num(doorbell.timeoutSec, 30)))),
+    },
+    themeSchedule: {
+      mode: oneOf(schedule.mode, MODES, base.themeSchedule.mode),
+      offsetMin: Math.min(240, Math.max(-240, Math.round(num(schedule.offsetMin, 0)))),
+    },
+  };
+}
+
+function normalizeRule(v: unknown, displayIds: Set<string>): AlertRule | null {
+  if (!isObj(v)) return null;
+  const id = str(v.id);
+  if (!id || id.length > 64) return null;
+  return {
+    id,
+    name: str(v.name),
+    enabled: bool(v.enabled, true),
+    entityId: entity(v.entityId),
+    attribute: str(v.attribute),
+    operator: oneOf(v.operator, OPERATORS, "eq"),
+    value: str(v.value),
+    message: str(v.message),
+    severity: oneOf(v.severity, SEVERITIES, "warning"),
+    displays: strList(v.displays).filter((d) => displayIds.has(d)),
+  };
+}
+
+export function normalizeConfig(input: unknown): AppConfig {
+  const defaults = defaultConfig();
+  if (!isObj(input)) return defaults;
+  const c = isObj(input.connections) ? input.connections : {};
+  const ha = isObj(c.ha) ? c.ha : {};
+  const vikunja = isObj(c.vikunja) ? c.vikunja : {};
+  const go2rtc = isObj(c.go2rtc) ? c.go2rtc : {};
+  const immich = isObj(c.immichKiosk) ? c.immichKiosk : {};
+
+  const displays: DisplayConfig[] = [];
+  const seen = new Set<string>();
+  const rawDisplays = Array.isArray(input.displays) ? input.displays : defaults.displays;
+  for (const d of rawDisplays) {
+    const nd = normalizeDisplay(d);
+    if (nd && !seen.has(nd.id)) {
+      seen.add(nd.id);
+      displays.push(nd);
+    }
+  }
+
+  const rules: AlertRule[] = [];
+  const seenRules = new Set<string>();
+  for (const r of Array.isArray(input.alertRules) ? input.alertRules : []) {
+    const nr = normalizeRule(r, seen);
+    if (nr && !seenRules.has(nr.id)) {
+      seenRules.add(nr.id);
+      rules.push(nr);
+    }
+  }
+
+  return {
+    version: 1,
+    connections: {
+      ha: { url: normalizeUrl(ha.url), token: str(ha.token) },
+      vikunja: { url: normalizeUrl(vikunja.url), token: str(vikunja.token) },
+      go2rtc: { url: normalizeUrl(go2rtc.url) },
+      immichKiosk: { url: normalizeUrl(immich.url) },
+    },
+    displays,
+    alertRules: rules,
+  };
+}

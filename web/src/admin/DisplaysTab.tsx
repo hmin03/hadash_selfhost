@@ -1,0 +1,259 @@
+import { useState } from "preact/hooks";
+import { defaultDisplay, type DisplayConfig, type DisplayKind } from "../../../shared/types.js";
+import type { Catalog, VikunjaProject } from "./api.js";
+import { EntityPicker, EntitySelect } from "./EntityPicker.js";
+
+const THEMES: Record<DisplayKind, string[]> = {
+  kid: ["rpg", "beetle"],
+  parent: ["material"],
+  frame: ["frame"],
+  generic: ["material"],
+};
+
+const KIND_LABEL: Record<DisplayKind, string> = {
+  kid: "Kid tablet",
+  parent: "Parent tablet",
+  frame: "Frame TV",
+  generic: "Other",
+};
+
+function Field(props: { label: string; hint?: string; children: preact.ComponentChildren }) {
+  return (
+    <label class="field">
+      <span class="field-label">{props.label}</span>
+      {props.children}
+      {props.hint && <span class="muted">{props.hint}</span>}
+    </label>
+  );
+}
+
+function DisplayEditor(props: {
+  display: DisplayConfig;
+  catalog: Catalog | null;
+  projects: VikunjaProject[] | null;
+  streams: string[] | null;
+  onChange: (d: DisplayConfig) => void;
+  onDelete: () => void;
+}) {
+  const d = props.display;
+  const set = (patch: Partial<DisplayConfig>) => props.onChange({ ...d, ...patch });
+  const calendars = (props.catalog?.entities ?? []).filter((e) => e.domain === "calendar");
+  const isTablet = d.kind !== "frame";
+
+  return (
+    <div class="editor">
+      <div class="editor-head">
+        <h2>{d.name}</h2>
+        <a href={`/d/${encodeURIComponent(d.id)}`} target="_blank" rel="noreferrer">Open /d/{d.id} ↗</a>
+      </div>
+
+      <section class="card">
+        <h3>General</h3>
+        <div class="grid2">
+          <Field label="Name">
+            <input value={d.name} onInput={(e) => set({ name: (e.target as HTMLInputElement).value })} />
+          </Field>
+          <Field label="Type">
+            <select value={d.kind} onChange={(e) => set({ kind: (e.target as HTMLSelectElement).value as DisplayKind })}>
+              {Object.entries(KIND_LABEL).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Theme">
+            <select value={d.theme} onChange={(e) => set({ theme: (e.target as HTMLSelectElement).value })}>
+              {[...new Set([d.theme, ...THEMES[d.kind]])].map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
+          </Field>
+          {(d.kind === "parent" || d.kind === "generic") && (
+            <Field label="Light / dark" hint="Auto follows sunrise and sunset from sun.sun.">
+              <div class="inline">
+                <select
+                  value={d.themeSchedule.mode}
+                  onChange={(e) => set({ themeSchedule: { ...d.themeSchedule, mode: (e.target as HTMLSelectElement).value as DisplayConfig["themeSchedule"]["mode"] } })}
+                >
+                  <option value="auto">Auto (sun)</option>
+                  <option value="light">Always light</option>
+                  <option value="dark">Always dark</option>
+                </select>
+                {d.themeSchedule.mode === "auto" && (
+                  <input
+                    type="number"
+                    class="narrow"
+                    value={d.themeSchedule.offsetMin}
+                    title="Offset in minutes. Negative switches earlier."
+                    onInput={(e) => set({ themeSchedule: { ...d.themeSchedule, offsetMin: Number((e.target as HTMLInputElement).value) || 0 } })}
+                  />
+                )}
+                {d.themeSchedule.mode === "auto" && <span class="muted">min offset</span>}
+              </div>
+            </Field>
+          )}
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>Weather</h3>
+        <div class="grid2">
+          <Field label="Weather entity">
+            <EntitySelect catalog={props.catalog} domains={["weather"]} value={d.weatherEntity} onChange={(weatherEntity) => set({ weatherEntity })} placeholder="weather.home" />
+          </Field>
+          <Field label="Weather alerts sensor" hint="For example the NWS alerts sensor.">
+            <EntitySelect catalog={props.catalog} domains={["sensor"]} value={d.weatherAlertsEntity} onChange={(weatherAlertsEntity) => set({ weatherAlertsEntity })} placeholder="sensor.nws_alerts" />
+          </Field>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>Calendars</h3>
+        {calendars.length === 0 ? (
+          <p class="muted">{props.catalog ? "No calendar entities found in Home Assistant." : "Connect Home Assistant to choose calendars."}</p>
+        ) : (
+          <div class="checks">
+            {calendars.map((cal) => (
+              <label key={cal.entity_id} class="check">
+                <input
+                  type="checkbox"
+                  checked={d.calendars.includes(cal.entity_id)}
+                  onChange={(e) =>
+                    set({
+                      calendars: (e.target as HTMLInputElement).checked
+                        ? [...d.calendars, cal.entity_id]
+                        : d.calendars.filter((x) => x !== cal.entity_id),
+                    })
+                  }
+                />
+                {cal.name}
+              </label>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {d.kind === "kid" && (
+        <section class="card">
+          <h3>Tasks (Vikunja)</h3>
+          {props.projects ? (
+            <select
+              value={d.vikunjaProjectId ?? ""}
+              onChange={(e) => {
+                const v = (e.target as HTMLSelectElement).value;
+                set({ vikunjaProjectId: v ? Number(v) : null });
+              }}
+            >
+              <option value="">No task list</option>
+              {props.projects.map((p) => (
+                <option key={p.id} value={p.id}>{p.title}</option>
+              ))}
+            </select>
+          ) : (
+            <p class="muted">Connect Vikunja to choose a project.</p>
+          )}
+        </section>
+      )}
+
+      {isTablet && (
+        <section class="card">
+          <h3>Room controls</h3>
+          <Field label="Home Assistant area" hint="Entities in this area are suggested below.">
+            <select value={d.areaId} onChange={(e) => set({ areaId: (e.target as HTMLSelectElement).value })}>
+              <option value="">None</option>
+              {(props.catalog?.areas ?? []).map((a) => (
+                <option key={a.area_id} value={a.area_id}>{a.name}</option>
+              ))}
+              {d.areaId && !props.catalog?.areas.some((a) => a.area_id === d.areaId) && <option value={d.areaId}>{d.areaId}</option>}
+            </select>
+          </Field>
+          <EntityPicker catalog={props.catalog} areaId={d.areaId} value={d.entities} onChange={(entities) => set({ entities })} />
+        </section>
+      )}
+
+      {d.kind !== "kid" && (
+        <section class="card">
+          <h3>Doorbell pop-up</h3>
+          <label class="check">
+            <input type="checkbox" checked={d.doorbell.enabled} onChange={(e) => set({ doorbell: { ...d.doorbell, enabled: (e.target as HTMLInputElement).checked } })} />
+            Show the doorbell camera when a person is detected
+          </label>
+          {d.doorbell.enabled && (
+            <div class="grid2">
+              <Field label="Person detected entity" hint="Frigate's occupancy sensor, e.g. binary_sensor.doorbell_person_occupancy">
+                <EntitySelect catalog={props.catalog} domains={["binary_sensor"]} value={d.doorbell.personEntity} onChange={(personEntity) => set({ doorbell: { ...d.doorbell, personEntity } })} />
+              </Field>
+              <Field label="go2rtc stream">
+                {props.streams ? (
+                  <select value={d.doorbell.stream} onChange={(e) => set({ doorbell: { ...d.doorbell, stream: (e.target as HTMLSelectElement).value } })}>
+                    <option value="">Choose…</option>
+                    {[...new Set([...(d.doorbell.stream ? [d.doorbell.stream] : []), ...props.streams])].map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input value={d.doorbell.stream} placeholder="doorbell" onInput={(e) => set({ doorbell: { ...d.doorbell, stream: (e.target as HTMLInputElement).value } })} />
+                )}
+              </Field>
+              <Field label="Close after (seconds)">
+                <input type="number" min={5} max={600} value={d.doorbell.timeoutSec} onInput={(e) => set({ doorbell: { ...d.doorbell, timeoutSec: Number((e.target as HTMLInputElement).value) || 30 } })} />
+              </Field>
+            </div>
+          )}
+        </section>
+      )}
+
+      <div class="danger">
+        <button type="button" class="btn-danger" onClick={() => confirm(`Delete ${d.name}?`) && props.onDelete()}>
+          Delete display
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function DisplaysTab(props: {
+  displays: DisplayConfig[];
+  catalog: Catalog | null;
+  projects: VikunjaProject[] | null;
+  streams: string[] | null;
+  onChange: (d: DisplayConfig[]) => void;
+}) {
+  const [selected, setSelected] = useState(props.displays[0]?.id ?? "");
+  const current = props.displays.find((d) => d.id === selected) ?? props.displays[0];
+
+  const add = () => {
+    const id = prompt("Display id (letters, numbers, - and _; used in the URL /d/<id>)")?.trim();
+    if (!id) return;
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) return alert("Use only letters, numbers, - and _.");
+    if (props.displays.some((d) => d.id === id)) return alert("That id is already used.");
+    props.onChange([...props.displays, defaultDisplay(id, id, "generic", "material")]);
+    setSelected(id);
+  };
+
+  return (
+    <div class="split">
+      <nav class="sidebar">
+        {props.displays.map((d) => (
+          <button type="button" key={d.id} class={d.id === current?.id ? "active" : ""} onClick={() => setSelected(d.id)}>
+            <span>{d.name}</span>
+            <span class="muted">{KIND_LABEL[d.kind]}</span>
+          </button>
+        ))}
+        <button type="button" class="add" onClick={add}>+ Add display</button>
+      </nav>
+      {current ? (
+        <DisplayEditor
+          key={current.id}
+          display={current}
+          catalog={props.catalog}
+          projects={props.projects}
+          streams={props.streams}
+          onChange={(nd) => props.onChange(props.displays.map((d) => (d.id === nd.id ? nd : d)))}
+          onDelete={() => props.onChange(props.displays.filter((d) => d.id !== current.id))}
+        />
+      ) : (
+        <p class="muted">No displays yet.</p>
+      )}
+    </div>
+  );
+}

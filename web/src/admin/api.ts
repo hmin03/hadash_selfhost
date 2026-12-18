@@ -1,0 +1,62 @@
+import type { AppConfig } from "../../../shared/types.js";
+
+export interface CatalogEntity {
+  entity_id: string;
+  name: string;
+  domain: string;
+  area_id: string | null;
+}
+
+export interface Catalog {
+  haVersion: string;
+  areas: { area_id: string; name: string }[];
+  entities: CatalogEntity[];
+  location: { latitude: number; longitude: number } | null;
+}
+
+export interface VikunjaProject {
+  id: number;
+  title: string;
+  parent_project_id: number;
+}
+
+export interface AdminStatus {
+  needsSetup: boolean;
+  passwordFromEnv: boolean;
+  loggedIn: boolean;
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: "same-origin",
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+  if (!res.ok) throw new ApiError(data.error ?? data.message ?? `HTTP ${res.status}`, res.status);
+  return data as T;
+}
+
+export const api = {
+  status: () => request<AdminStatus>("GET", "/api/admin/status"),
+  setup: (password: string) => request("POST", "/api/admin/setup", { password }),
+  login: (password: string) => request("POST", "/api/admin/login", { password }),
+  logout: () => request("POST", "/api/admin/logout", {}),
+  getConfig: () => request<AppConfig>("GET", "/api/admin/config"),
+  saveConfig: (c: AppConfig) => request<AppConfig>("PUT", "/api/admin/config", c),
+  test: (service: "ha" | "vikunja" | "go2rtc", body: { url: string; token?: string }) =>
+    request<{ ok: boolean; message: string }>("POST", `/api/admin/test/${service}`, body),
+  catalog: () => request<Catalog>("GET", "/api/admin/ha/catalog"),
+  vikunjaProjects: () => request<VikunjaProject[]>("GET", "/api/admin/vikunja/projects"),
+  go2rtcStreams: () => request<string[]>("GET", "/api/admin/go2rtc/streams"),
+};

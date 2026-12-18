@@ -1,0 +1,190 @@
+/**
+ * Configuration shared by the server, the admin page and the dashboards.
+ *
+ * Secrets (tokens) live only on the server. The admin API returns them as
+ * SECRET_MASK when set, and the public display API never returns them.
+ */
+
+export const SECRET_MASK = "__hadash_secret_set__";
+
+export type DisplayKind = "kid" | "parent" | "frame" | "generic";
+
+export type ThemeMode = "auto" | "light" | "dark";
+
+export interface HaConnection {
+  /** Base URL of Home Assistant, e.g. http://192.168.1.10:8123 */
+  url: string;
+  /** Long-lived access token. */
+  token: string;
+}
+
+export interface VikunjaConnection {
+  /** Base URL of Vikunja, e.g. http://192.168.1.10:3456 */
+  url: string;
+  /** Vikunja API token. */
+  token: string;
+}
+
+export interface Go2rtcConnection {
+  /** Base URL of Frigate's go2rtc API, e.g. http://192.168.1.10:1984 */
+  url: string;
+}
+
+export interface ImmichKioskConnection {
+  /** URL of the Immich Kiosk page to show on the Frame TV. */
+  url: string;
+}
+
+export interface Connections {
+  ha: HaConnection;
+  vikunja: VikunjaConnection;
+  go2rtc: Go2rtcConnection;
+  immichKiosk: ImmichKioskConnection;
+}
+
+export interface DoorbellSettings {
+  enabled: boolean;
+  /** go2rtc stream name for the doorbell camera. */
+  stream: string;
+  /** HA entity that turns on when a person is detected, e.g. binary_sensor.doorbell_person_occupancy */
+  personEntity: string;
+  /** Seconds the pop-up stays open after detection ends. */
+  timeoutSec: number;
+}
+
+export interface ThemeSchedule {
+  mode: ThemeMode;
+  /** Minutes relative to sunset/sunrise. Negative = switch earlier. */
+  offsetMin: number;
+}
+
+export interface DisplayConfig {
+  /** URL-safe id, used in /d/<id>. */
+  id: string;
+  name: string;
+  kind: DisplayKind;
+  /** Theme id, e.g. "rpg", "beetle", "material". */
+  theme: string;
+  /** HA area id this display lives in. */
+  areaId: string;
+  /** Entities shown as room controls, in order. */
+  entities: string[];
+  /** calendar.* entities shown on this display. */
+  calendars: string[];
+  /** weather.* entity. */
+  weatherEntity: string;
+  /** Sensor holding weather alerts (e.g. NWS alerts integration). */
+  weatherAlertsEntity: string;
+  /** Vikunja project id for this display's task list, or null. */
+  vikunjaProjectId: number | null;
+  doorbell: DoorbellSettings;
+  themeSchedule: ThemeSchedule;
+}
+
+export type AlertOperator =
+  | "eq"
+  | "neq"
+  | "in"
+  | "not_in"
+  | "gt"
+  | "lt"
+  | "unavailable";
+
+export type AlertSeverity = "info" | "warning" | "critical";
+
+export interface AlertRule {
+  id: string;
+  name: string;
+  enabled: boolean;
+  entityId: string;
+  /** Compare an attribute instead of the state, when set. */
+  attribute: string;
+  operator: AlertOperator;
+  /** Comparison value. For in/not_in, a comma-separated list. */
+  value: string;
+  /** Message; supports {name}, {state} and {entity_id} placeholders. */
+  message: string;
+  severity: AlertSeverity;
+  /** Display ids that show this alert. */
+  displays: string[];
+}
+
+export interface AppConfig {
+  version: 1;
+  connections: Connections;
+  displays: DisplayConfig[];
+  alertRules: AlertRule[];
+}
+
+/** What a dashboard receives from /api/displays/:id (no secrets). */
+export interface PublicDisplayConfig {
+  display: DisplayConfig;
+  alertRules: AlertRule[];
+  immichKioskUrl: string;
+  hasVikunja: boolean;
+  hasGo2rtc: boolean;
+}
+
+/** Entities that a display may control or read through the HA proxy. */
+export function displayEntityAllowlist(
+  display: DisplayConfig,
+  rules: AlertRule[],
+): Set<string> {
+  const ids = new Set<string>();
+  for (const e of display.entities) ids.add(e);
+  for (const c of display.calendars) ids.add(c);
+  if (display.weatherEntity) ids.add(display.weatherEntity);
+  if (display.weatherAlertsEntity) ids.add(display.weatherAlertsEntity);
+  if (display.doorbell.personEntity) ids.add(display.doorbell.personEntity);
+  for (const r of rules) {
+    if (r.displays.includes(display.id) && r.entityId) ids.add(r.entityId);
+  }
+  return ids;
+}
+
+export function defaultDisplay(
+  id: string,
+  name: string,
+  kind: DisplayKind,
+  theme: string,
+): DisplayConfig {
+  return {
+    id,
+    name,
+    kind,
+    theme,
+    areaId: "",
+    entities: [],
+    calendars: [],
+    weatherEntity: "",
+    weatherAlertsEntity: "",
+    vikunjaProjectId: null,
+    doorbell: {
+      enabled: kind === "parent",
+      stream: "",
+      personEntity: "",
+      timeoutSec: 30,
+    },
+    themeSchedule: { mode: kind === "parent" ? "auto" : "light", offsetMin: 0 },
+  };
+}
+
+export function defaultConfig(): AppConfig {
+  return {
+    version: 1,
+    connections: {
+      ha: { url: "", token: "" },
+      vikunja: { url: "", token: "" },
+      go2rtc: { url: "" },
+      immichKiosk: { url: "" },
+    },
+    displays: [
+      defaultDisplay("kidS", "kidS", "kid", "rpg"),
+      defaultDisplay("kidL", "kidL", "kid", "beetle"),
+      defaultDisplay("parentS", "ParentS", "parent", "material"),
+      defaultDisplay("parentH", "ParentH", "parent", "material"),
+      defaultDisplay("frame", "Frame TV", "frame", "frame"),
+    ],
+    alertRules: [],
+  };
+}
