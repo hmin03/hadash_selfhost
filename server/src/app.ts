@@ -3,6 +3,7 @@ import path from "node:path";
 import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
+import { filterTasksByDue } from "../../shared/tasks.js";
 import { displayEntityAllowlist, SECRET_MASK } from "../../shared/types.js";
 import { AdminAuth, readCookie, SESSION_COOKIE } from "./auth.js";
 import { normalizeUrl, DISPLAY_ID_RE } from "./config/normalize.js";
@@ -48,7 +49,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const display = cfg.displays.find((d) => d.id === id);
     const { url, token } = cfg.connections.vikunja;
     if (!display || !display.vikunjaProjectId || !url || !token) return null;
-    return { url, token, projectId: display.vikunjaProjectId };
+    return { url, token, projectId: display.vikunjaProjectId, display };
   };
 
   const vikunjaError = (reply: FastifyReply, err: unknown) => {
@@ -60,7 +61,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const ctx = taskContext(req.params.id);
     if (!ctx) return reply.code(404).send({ error: "No task list configured for this display" });
     try {
-      return await listProjectTasks(ctx.url, ctx.token, ctx.projectId);
+      const tasks = await listProjectTasks(ctx.url, ctx.token, ctx.projectId);
+      return filterTasksByDue(tasks, new Date(), ctx.display.taskDays, ctx.display.showUndatedTasks);
     } catch (err) {
       return vikunjaError(reply, err);
     }
