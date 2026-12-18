@@ -145,7 +145,7 @@ Backups: settings live in `./data/config.json` (mode 600). Back up that folder.
 `/api/ha/ws?display=<id>` opens a WebSocket to HA and does the auth handshake with the stored token. After that it relays traffic in both directions, and it filters what the dashboard sends:
 
 - Reads are allowed (states, entity subscriptions, config, templates, forecasts).
-- `call_service` is only allowed on entities configured for that display: its room controls, calendars, weather, doorbell sensor and alert entities. Targeting areas, devices or `all` is refused. A thermostat `climate.<name>` also brings `select.<name>_current_mode` and `button.<name>_clear_hold`, which an ecobee added through HomeKit Device uses for its comfort setting and to resume its schedule.
+- `call_service` is only allowed on entities configured for that display: its room controls, calendars, weather, doorbell sensor and alert entities. Targeting areas, devices or `all` is refused. A thermostat `climate.<name>` also brings `select.<name>_current_mode` and `button.<name>_clear_hold`, which an ecobee added through HomeKit Device uses for its comfort setting and to resume its schedule. A cover marked as a garage door also brings its ratgdo's `light.<device>_light` and `lock.<device>_lock_remotes` (for `cover.<device>_door`).
 - Anything else is refused, including registry and config edits and `execute_script`.
 
 Admin API writes need a session cookie (`HttpOnly`, `SameSite=Strict`), and requests from another site are refused. Five wrong passwords lock logins from that address for a minute.

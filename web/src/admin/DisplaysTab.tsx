@@ -244,7 +244,7 @@ function DisplayEditor(props: {
               {d.areaId && !props.catalog?.areas.some((a) => a.area_id === d.areaId) && <option value={d.areaId}>{d.areaId}</option>}
             </select>
           </Field>
-          <p class="muted">Type a display name next to a control to rename it on this dashboard. Leave it blank to use the Home Assistant name.</p>
+          <p class="muted">Type a display name next to a control to rename it on this dashboard. Leave it blank to use the Home Assistant name. Tick "Garage door" on a cover, such as a ratgdo, to open garage door controls when it's tapped.</p>
           <EntityPicker
             catalog={props.catalog}
             areaId={d.areaId}
@@ -252,6 +252,8 @@ function DisplayEditor(props: {
             onChange={(entities) => set({ entities })}
             names={d.entityNames}
             onNamesChange={(entityNames) => set({ entityNames })}
+            garageDoors={d.garageDoors}
+            onGarageDoorsChange={(garageDoors) => set({ garageDoors })}
           />
         </section>
       )}

@@ -1,4 +1,5 @@
-import { callService, type Connection, type HassEntity } from "home-assistant-js-websocket";
+import { callService, type Connection, type HassEntities, type HassEntity } from "home-assistant-js-websocket";
+import type { DisplayConfig } from "../../../shared/types.js";
 
 /** How a room-control tile behaves, derived from the entity's domain. */
 export type TileKind = "toggle" | "light" | "climate" | "cover" | "activate" | "lock" | "media" | "vacuum" | "readonly";
@@ -22,6 +23,10 @@ export interface Tile {
   high: number | null;
   unit: string;
   domain: string;
+  /** A cover the admin marked as a garage door: tapping it opens the garage sheet. */
+  garage: boolean;
+  /** Cover position, 0 (closed) to 100 (open), when it reports one. */
+  position: number | null;
 }
 
 const TOGGLE_DOMAINS = new Set(["switch", "fan", "input_boolean", "automation", "siren", "humidifier"]);
@@ -45,7 +50,7 @@ function kindFor(domain: string): TileKind {
  * Build a tile. `alias` is the admin-set display name; when blank the tile
  * uses Home Assistant's friendly name.
  */
-export function toTile(entityId: string, entity: HassEntity | undefined, alias?: string): Tile {
+export function toTile(entityId: string, entity: HassEntity | undefined, alias?: string, garage = false): Tile {
   const domain = entityId.split(".")[0] ?? "";
   const kind = kindFor(domain);
   const a = entity?.attributes ?? {};
@@ -61,9 +66,12 @@ export function toTile(entityId: string, entity: HassEntity | undefined, alias?:
     case "toggle":
       active = state === "on";
       break;
-    case "cover":
+    case "cover": {
       active = state === "open" || state === "opening";
+      const pos = typeof a.current_position === "number" ? a.current_position : null;
+      if (state === "open" && pos !== null && pos > 0 && pos < 100) stateText = `Open ${pos}%`;
       break;
+    }
     case "lock":
       active = state === "unlocked";
       break;
@@ -102,15 +110,27 @@ export function toTile(entityId: string, entity: HassEntity | undefined, alias?:
     high: typeof a.target_temp_high === "number" ? a.target_temp_high : null,
     unit,
     domain,
+    garage: garage && kind === "cover",
+    position: kind === "cover" && typeof a.current_position === "number" ? a.current_position : null,
   };
+}
+
+/** The room-control tiles for a display, in the admin's order. */
+export function displayTiles(display: DisplayConfig, entities: HassEntities): Tile[] {
+  return display.entities.map((e) => toTile(e, entities[e], display.entityNames[e], display.garageDoors.includes(e)));
+}
+
+/** Tiles whose tap opens a control sheet (thermostat, garage door) instead of acting. */
+export function opensSheet(tile: Tile): boolean {
+  return tile.kind === "climate" || tile.garage;
 }
 
 /**
  * The tap action for a tile. Returns nothing for read-only tiles, and for
- * climate tiles, which open the thermostat sheet instead.
+ * tiles that open a sheet instead (see opensSheet).
  */
 export function tapAction(conn: Connection, tile: Tile): Promise<unknown> | undefined {
-  if (tile.unavailable) return;
+  if (tile.unavailable || opensSheet(tile)) return;
   const target = { entity_id: tile.entityId };
   switch (tile.kind) {
     case "light":

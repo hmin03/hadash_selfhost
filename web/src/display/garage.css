@@ -1,0 +1,100 @@
+/*
+ * Garage door sheet. Like the thermostat sheet it sits on the event sheet's
+ * classes (ev-backdrop, ev-sheet, ev-close, ev-sheet-title), so each theme's
+ * colours carry over; everything here draws from currentColor and accents.
+ */
+.gar-sheet {
+  --gar-open: #e8a13c;
+  --gar-closed: #3aa86b;
+  --gar-warn: #e5484d;
+  --gar-radius: 14px;
+  width: min(40rem, 100%);
+  gap: 1.1rem;
+}
+.gar-sheet button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.gar-sheet button:disabled { cursor: default; opacity: 0.4; }
+
+.gar-now { display: flex; align-items: center; gap: 1.4rem; }
+.gar-door {
+  position: relative;
+  flex: none;
+  width: 7.5rem;
+  height: 6rem;
+  border: 3px solid currentColor;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  overflow: hidden;
+}
+.gar-door-gap { position: absolute; inset: 0; background: color-mix(in srgb, currentColor 10%, transparent); }
+.gar-door-panels {
+  position: absolute;
+  inset: 0 0 auto 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    color-mix(in srgb, currentColor 30%, transparent) 0 calc(25% - 3px),
+    currentColor calc(25% - 3px) 25%
+  );
+  background-size: 100% 6rem;
+  background-position: bottom;
+  transition: height 1.2s ease;
+}
+.gar-sheet--closed .gar-door-panels { background-color: color-mix(in srgb, var(--gar-closed) 18%, transparent); }
+.gar-sheet.is-obstructed .gar-door { border-color: var(--gar-warn); }
+
+.gar-now-facts { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.95em; }
+.gar-now-facts > span:not(.gar-status) { opacity: 0.7; }
+.gar-status { font-size: 2em; font-weight: 700; line-height: 1.1; }
+.gar-sheet--open .gar-status, .gar-sheet--opening .gar-status { color: var(--gar-open); }
+.gar-sheet--closed .gar-status { color: var(--gar-closed); }
+.gar-now-facts > .gar-warn { color: var(--gar-warn); font-weight: 700; opacity: 1; }
+
+.gar-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.7rem; }
+.gar-sheet .gar-act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.9rem 0.5rem;
+  border-radius: var(--gar-radius);
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  font-size: 1.15em;
+  font-weight: 600;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+.gar-sheet .gar-act:active:not(:disabled) { transform: scale(0.95); }
+.gar-act-icon { font-size: 1.3em; line-height: 1; }
+.gar-sheet .gar-act--open.is-on { border-color: var(--gar-open); background: color-mix(in srgb, var(--gar-open) 22%, transparent); }
+.gar-sheet .gar-act--close.is-on { border-color: var(--gar-closed); background: color-mix(in srgb, var(--gar-closed) 22%, transparent); }
+.gar-sheet .gar-act--stop:not(:disabled) { border-color: var(--gar-warn); background: color-mix(in srgb, var(--gar-warn) 18%, transparent); }
+
+.gar-row { display: flex; flex-direction: column; gap: 0.4rem; }
+.gar-row-label { font-size: 0.85em; font-weight: 600; opacity: 0.65; text-transform: uppercase; letter-spacing: 0.06em; }
+.gar-row-label strong { opacity: 1; }
+.gar-position input[type="range"] { width: 100%; height: 2.2rem; accent-color: var(--gar-open); }
+
+.gar-toggles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.7rem; }
+.gar-sheet .gar-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.8rem 1rem;
+  border-radius: var(--gar-radius);
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  background: transparent;
+}
+.gar-toggle-label { font-weight: 600; }
+.gar-toggle-state { opacity: 0.75; }
+.gar-sheet .gar-toggle.is-on { border-color: var(--gar-open); background: color-mix(in srgb, var(--gar-open) 18%, transparent); }
+.gar-sheet .gar-toggle--locked.is-on { border-color: var(--gar-warn); background: color-mix(in srgb, var(--gar-warn) 14%, transparent); }
+
+/* Per-theme touches. */
+.rpg .gar-sheet { --gar-radius: 0; --gar-open: #ffc84a; --gar-closed: #6be38f; }
+.rpg .gar-door { border-radius: 0; }
+.rpg .gar-row-label { color: var(--rpg-dim); opacity: 1; }
+.m3 .gar-sheet { --gar-radius: 16px; }
+.m3 .gar-row-label { color: var(--primary); opacity: 1; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.cats .gar-sheet { --gar-radius: 18px; }
+.cats .gar-row-label { color: var(--cats-dim); opacity: 1; }
+.bt .gar-sheet { --gar-radius: 12px; }
+.bt .gar-act, .bt .gar-toggle { border-color: var(--edge, currentColor); }
