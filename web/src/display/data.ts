@@ -1,0 +1,201 @@
+import { subscribeEntities, type Connection, type HassEntities } from "home-assistant-js-websocket";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { buildAgenda, type AgendaDay } from "../../../shared/calendar.js";
+import type { PublicDisplayConfig } from "../../../shared/types.js";
+import type { ForecastDay } from "../../../shared/weather.js";
+import { connectDisplay, type ConnectionStatus } from "../lib/ha.js";
+
+/** Display config from the server, re-read every minute to pick up admin edits. */
+export function useDisplayConfig(id: string) {
+  const [config, setConfig] = useState<PublicDisplayConfig | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    const load = () =>
+      fetch(`/api/displays/${encodeURIComponent(id)}`)
+        .then((r) => {
+          if (r.status === 404) throw new Error(`No display named "${id}". Add it in /admin.`);
+          if (!r.ok) throw new Error(`Server returned ${r.status}`);
+          return r.json() as Promise<PublicDisplayConfig>;
+        })
+        .then((c) => {
+          if (cancelled) return;
+          // Keep the same object when nothing changed so widgets don't refetch.
+          setConfig((prev) => (JSON.stringify(prev) === JSON.stringify(c) ? prev : c));
+          setError("");
+        })
+        .catch((e: Error) => !cancelled && setError(e.message));
+    load();
+    const timer = setInterval(load, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [id]);
+  return { config, error };
+}
+
+/** Live HA connection and entity states through the proxy. */
+export function useHa(id: string) {
+  const [conn, setConn] = useState<Connection | null>(null);
+  const [status, setStatus] = useState<ConnectionStatus>({ state: "connecting" });
+  const [entities, setEntities] = useState<HassEntities>({});
+  // Bumped on every (re)connect so one-shot fetches can refresh.
+  const [epoch, setEpoch] = useState(0);
+
+  useEffect(() => {
+    let closed = false;
+    let unsub: (() => void) | undefined;
+    let c: Connection | undefined;
+    const onReady = () => setEpoch((e) => e + 1);
+    connectDisplay(id, setStatus).then((connection) => {
+      if (closed) return connection.close();
+      c = connection;
+      setConn(connection);
+      setEpoch((e) => e + 1);
+      connection.addEventListener("ready", onReady);
+      unsub = subscribeEntities(connection, setEntities);
+    });
+    return () => {
+      closed = true;
+      unsub?.();
+      c?.removeEventListener("ready", onReady);
+      c?.close();
+    };
+  }, [id]);
+
+  return { conn, status, entities, epoch };
+}
+
+export function useNow(intervalMs = 15_000) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs]);
+  return now;
+}
+
+/** Daily forecast via weather/subscribe_forecast (re-subscribes itself after reconnects). */
+export function useForecast(conn: Connection | null, entityId: string) {
+  const [forecast, setForecast] = useState<ForecastDay[]>([]);
+  useEffect(() => {
+    if (!conn || !entityId) return;
+    let unsub: (() => void) | undefined;
+    let closed = false;
+    conn
+      .subscribeMessage<{ forecast: ForecastDay[] | null }>(
+        (msg) => setForecast(msg.forecast ?? []),
+        { type: "weather/subscribe_forecast", entity_id: entityId, forecast_type: "daily" },
+        { resubscribe: true },
+      )
+      .then((u) => {
+        if (closed) u();
+        else unsub = u;
+      })
+      .catch(() => setForecast([]));
+    return () => {
+      closed = true;
+      void unsub?.();
+    };
+  }, [conn, entityId]);
+  return forecast;
+}
+
+/** Title-only agenda for the next `days` days, refreshed every 10 minutes. */
+export function useAgenda(conn: Connection | null, calendars: string[], days: number, epoch: number) {
+  const [agenda, setAgenda] = useState<AgendaDay[] | null>(null);
+  const key = calendars.join(",");
+  useEffect(() => {
+    if (!conn || calendars.length === 0) {
+      setAgenda(null);
+      return;
+    }
+    let cancelled = false;
+    const load = async () => {
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + days);
+      try {
+        const result = await conn.sendMessagePromise<{ response: unknown }>({
+          type: "call_service",
+          domain: "calendar",
+          service: "get_events",
+          target: { entity_id: calendars },
+          service_data: { start_date_time: start.toISOString(), end_date_time: end.toISOString() },
+          return_response: true,
+        });
+        if (!cancelled) setAgenda(buildAgenda(result.response, now, days));
+      } catch {
+        /* keep the last agenda; try again on the next tick */
+      }
+    };
+    load();
+    const timer = setInterval(load, 10 * 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [conn, key, days, epoch]);
+  return agenda;
+}
+
+export interface Task {
+  id: number;
+  title: string;
+  done: boolean;
+  due: string | null;
+  priority: number;
+}
+
+/** Vikunja tasks for this display. Toggling is optimistic and rolls back on error. */
+export function useTasks(displayId: string, enabled: boolean) {
+  const [tasks, setTasks] = useState<Task[] | null>(null);
+  const [error, setError] = useState("");
+  const pending = useRef(0);
+
+  const load = useCallback(async () => {
+    if (pending.current > 0) return;
+    try {
+      const r = await fetch(`/api/displays/${encodeURIComponent(displayId)}/tasks`);
+      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${r.status}`);
+      setTasks((await r.json()) as Task[]);
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [displayId]);
+
+  useEffect(() => {
+    if (!enabled) {
+      setTasks(null);
+      return;
+    }
+    load();
+    const t = setInterval(load, 60_000);
+    return () => clearInterval(t);
+  }, [enabled, load]);
+
+  const toggle = useCallback(
+    async (task: Task) => {
+      const done = !task.done;
+      pending.current++;
+      setTasks((ts) => ts?.map((t) => (t.id === task.id ? { ...t, done } : t)) ?? ts);
+      try {
+        const r = await fetch(`/api/displays/${encodeURIComponent(displayId)}/tasks/${task.id}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ done }),
+        });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      } catch {
+        setTasks((ts) => ts?.map((t) => (t.id === task.id ? { ...t, done: task.done } : t)) ?? ts);
+      } finally {
+        pending.current--;
+      }
+    },
+    [displayId],
+  );
+
+  return { tasks, error, toggle };
+}

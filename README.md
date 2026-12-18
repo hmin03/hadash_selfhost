@@ -62,6 +62,6 @@ Layout:
 ## Roadmap
 
 1. ~~Foundation and admin page~~
-2. kidS reference dashboard (RPG theme): weather and alerts, calendar, Vikunja tasks, room controls
+2. ~~kidS reference dashboard (RPG theme): weather and alerts, calendar, Vikunja tasks, room controls~~
 3. kidL (beetle theme), then ParentS and ParentH (Material 3 with sun-based light and dark, Frigate doorbell pop-up)
 4. Frame TV: Immich Kiosk background with weather, radar, calendar and alert overlays

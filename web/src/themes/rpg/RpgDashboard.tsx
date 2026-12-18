@@ -1,0 +1,287 @@
+import type { Connection, HassEntities } from "home-assistant-js-websocket";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { ActiveAlert } from "../../../../shared/alerts.js";
+import type { AgendaDay } from "../../../../shared/calendar.js";
+import type { PublicDisplayConfig } from "../../../../shared/types.js";
+import { CONDITION_LABEL, parseWeatherAlerts, weatherIcon, type ForecastDay } from "../../../../shared/weather.js";
+import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
+import { useAgenda, useForecast, useNow, useTasks, type Task } from "../../display/data.js";
+import type { ConnectionStatus } from "../../lib/ha.js";
+import { ControlSprite, HEART, Pixel, WeatherSprite } from "./pixels.js";
+import "@fontsource/pixelify-sans/400.css";
+import "@fontsource/pixelify-sans/700.css";
+import "./rpg.css";
+
+export interface ThemeProps {
+  id: string;
+  config: PublicDisplayConfig;
+  conn: Connection | null;
+  entities: HassEntities;
+  status: ConnectionStatus;
+  epoch: number;
+  alerts: ActiveAlert[];
+}
+
+/** Reveal text one character at a time whenever it changes. */
+function useTypewriter(text: string, cps = 40) {
+  const [shown, setShown] = useState("");
+  useEffect(() => {
+    setShown("");
+    let i = 0;
+    const t = setInterval(() => {
+      i++;
+      setShown(text.slice(0, i));
+      if (i >= text.length) clearInterval(t);
+    }, 1000 / cps);
+    return () => clearInterval(t);
+  }, [text, cps]);
+  return shown;
+}
+
+function Box(props: { title?: string; class?: string; children: preact.ComponentChildren }) {
+  return (
+    <section class={`rpg-box ${props.class ?? ""}`}>
+      {props.title && <h2 class="rpg-box-title">{props.title}</h2>}
+      {props.children}
+    </section>
+  );
+}
+
+const round = (n: unknown) => (typeof n === "number" ? Math.round(n) : null);
+
+function weatherLines(entity: HassEntities[string] | undefined, today: ForecastDay | undefined): string {
+  if (!entity || entity.state === "unavailable") return "* The sky is a mystery right now.";
+  const temp = round(entity.attributes.temperature);
+  const unit = (entity.attributes.temperature_unit as string | undefined) ?? "°";
+  const label = CONDITION_LABEL[entity.state] ?? entity.state;
+  const lines = [`* It's ${temp ?? "?"}${unit.startsWith("°") ? "°" : unit} and ${label}.`];
+  if (today && (today.temperature !== undefined || today.templow !== undefined)) {
+    lines.push(`* High ${round(today.temperature) ?? "?"}°, low ${round(today.templow) ?? "?"}°.`);
+  }
+  if (today?.precipitation_probability && today.precipitation_probability >= 40) {
+    lines.push(`* ${Math.round(today.precipitation_probability)}% chance of rain. Bring a hood!`);
+  }
+  return lines.join("\n");
+}
+
+function WeatherBox(props: { config: PublicDisplayConfig; conn: Connection | null; entities: HassEntities }) {
+  const { weatherEntity, weatherAlertsEntity } = props.config.display;
+  const entity = weatherEntity ? props.entities[weatherEntity] : undefined;
+  const forecast = useForecast(props.conn, weatherEntity);
+  const text = useTypewriter(weatherLines(entity, forecast[0]));
+  const alerts = parseWeatherAlerts(weatherAlertsEntity ? props.entities[weatherAlertsEntity] : undefined);
+
+  if (!weatherEntity) {
+    return (
+      <Box title="WEATHER" class="rpg-weather">
+        <p class="rpg-dim">* Pick a weather entity in /admin.</p>
+      </Box>
+    );
+  }
+  return (
+    <Box title="WEATHER" class="rpg-weather">
+      <div class="rpg-weather-now">
+        <WeatherSprite icon={weatherIcon(entity?.state)} size="5.5rem" class="rpg-float" />
+        <div class="rpg-temp">{round(entity?.attributes.temperature) ?? "--"}°</div>
+      </div>
+      <p class="rpg-say">{text}</p>
+      {alerts.length > 0 && (
+        <div class="rpg-weather-alerts">
+          {alerts.slice(0, 2).map((a) => (
+            <p key={a.title} class={`rpg-warn rpg-warn--${a.severity}`}>* ! {a.title}</p>
+          ))}
+        </div>
+      )}
+      <div class="rpg-forecast">
+        {forecast.slice(1, 5).map((d) => (
+          <div key={d.datetime} class="rpg-fday">
+            <span>{new Date(d.datetime).toLocaleDateString([], { weekday: "short" }).toUpperCase()}</span>
+            <WeatherSprite icon={weatherIcon(d.condition)} size="2.2rem" />
+            <span>
+              {round(d.temperature) ?? "-"}°<span class="rpg-dim">/{round(d.templow) ?? "-"}°</span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </Box>
+  );
+}
+
+function QuestBox(props: { id: string; config: PublicDisplayConfig }) {
+  const enabled = props.config.hasVikunja && props.config.display.vikunjaProjectId !== null;
+  const { tasks, error, toggle } = useTasks(props.id, enabled);
+  const [toast, setToast] = useState("");
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>();
+
+  const sorted = useMemo(() => [...(tasks ?? [])].sort((a, b) => Number(a.done) - Number(b.done)), [tasks]);
+  const done = sorted.filter((t) => t.done).length;
+  const cursor = sorted.find((t) => !t.done)?.id;
+
+  const onTap = (t: Task) => {
+    toggle(t);
+    if (!t.done) {
+      setToast(done + 1 === sorted.length ? "* ALL QUESTS COMPLETE! LEVEL UP!" : "* Quest complete! +10 XP");
+      clearTimeout(toastTimer.current);
+      toastTimer.current = setTimeout(() => setToast(""), 3500);
+    }
+  };
+
+  return (
+    <Box title="QUESTS" class="rpg-quests">
+      {!enabled ? (
+        <p class="rpg-dim">* No quest log yet. Choose a Vikunja project in /admin.</p>
+      ) : tasks === null ? (
+        <p class="rpg-dim">{error ? `* ${error}` : "* Loading quests..."}</p>
+      ) : sorted.length === 0 ? (
+        <p class="rpg-say">* No quests today. Go have an adventure!</p>
+      ) : (
+        <>
+          <div class="rpg-xp">
+            <span>XP</span>
+            <div class="rpg-bar">
+              <div class="rpg-bar-fill" style={{ width: `${(done / sorted.length) * 100}%` }} />
+            </div>
+            <span>
+              {done}/{sorted.length}
+            </span>
+          </div>
+          <ul class="rpg-quest-list">
+            {sorted.map((t) => (
+              <li key={t.id}>
+                <button type="button" class={`rpg-quest ${t.done ? "is-done" : ""}`} onClick={() => onTap(t)}>
+                  <span class="rpg-cursor">{t.id === cursor ? <Pixel rows={HEART} size="1.1rem" /> : t.done ? "✓" : ""}</span>
+                  <span class="rpg-quest-title">{t.title}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {toast && <p class="rpg-toast">{toast}</p>}
+    </Box>
+  );
+}
+
+function dayLabel(d: Date, now: Date) {
+  const diff = Math.round((d.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
+  if (diff === 0) return "TODAY";
+  if (diff === 1) return "TOMORROW";
+  return d.toLocaleDateString([], { weekday: "long" }).toUpperCase();
+}
+
+function ScheduleBox(props: { agenda: AgendaDay[] | null; hasCalendars: boolean; now: Date }) {
+  const days = (props.agenda ?? []).filter((d, i) => i === 0 || d.events.length > 0).slice(0, 4);
+  return (
+    <Box title="SCHEDULE" class="rpg-schedule">
+      {!props.hasCalendars ? (
+        <p class="rpg-dim">* Choose calendars in /admin.</p>
+      ) : props.agenda === null ? (
+        <p class="rpg-dim">* Checking the calendar...</p>
+      ) : (
+        days.map((d) => (
+          <div key={d.date.getTime()} class="rpg-day">
+            <h3>{dayLabel(d.date, props.now)}</h3>
+            {d.events.length === 0 ? (
+              <p class="rpg-dim">* Nothing planned.</p>
+            ) : (
+              <ul>
+                {d.events.slice(0, 5).map((e) => (
+                  <li key={`${e.title}-${e.start.getTime()}`}>
+                    <span class="rpg-when">
+                      {e.allDay ? "ALL DAY" : e.start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                    </span>
+                    <span>{e.title}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))
+      )}
+    </Box>
+  );
+}
+
+function ControlButton(props: { tile: Tile; conn: Connection | null }) {
+  const { tile, conn } = props;
+  const [busy, setBusy] = useState(false);
+  const press = () => {
+    if (!conn || busy) return;
+    const p = tapAction(conn, tile);
+    if (!p) return;
+    setBusy(true);
+    p.catch(() => {}).finally(() => setTimeout(() => setBusy(false), 300));
+  };
+  return (
+    <div class={`rpg-ctl ${tile.active ? "is-on" : ""} ${tile.unavailable ? "is-off" : ""} ${busy ? "is-busy" : ""}`}>
+      <button type="button" class="rpg-ctl-main" onClick={press} disabled={tile.kind === "readonly" || tile.unavailable}>
+        <ControlSprite domain={tile.domain} dim={!tile.active && tile.kind !== "activate" && tile.kind !== "readonly"} size="2.4rem" />
+        <span class="rpg-ctl-name">{tile.name}</span>
+        <span class="rpg-ctl-state">
+          {tile.kind === "climate" && tile.current !== null ? `${Math.round(tile.current)}°` : tile.brightness !== null ? `${tile.brightness}%` : tile.stateText}
+        </span>
+      </button>
+      {tile.kind === "light" && tile.active && tile.brightness !== null && conn && (
+        <div class="rpg-ctl-steps">
+          <button type="button" onClick={() => setBrightness(conn, tile, tile.brightness! - 25)}>-</button>
+          <button type="button" onClick={() => setBrightness(conn, tile, tile.brightness! + 25)}>+</button>
+        </div>
+      )}
+      {tile.kind === "climate" && tile.target !== null && conn && (
+        <div class="rpg-ctl-steps">
+          <button type="button" onClick={() => nudgeTemperature(conn, tile, -1)}>-</button>
+          <span>{tile.target}°</span>
+          <button type="button" onClick={() => nudgeTemperature(conn, tile, 1)}>+</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function RpgDashboard(props: ThemeProps) {
+  const { config, conn, entities, status, epoch } = props;
+  const now = useNow();
+  const agenda = useAgenda(conn, config.display.calendars, 7, epoch);
+  const tiles = config.display.entities.map((e) => toTile(e, entities[e]));
+
+  return (
+    <div class="rpg">
+      <header class="rpg-head">
+        <div class="rpg-name">
+          <span>{config.display.name}</span>
+          <span class="rpg-lv">LV {now.getDate()}</span>
+        </div>
+        <div class="rpg-clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>
+        <div class="rpg-date">{now.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }).toUpperCase()}</div>
+      </header>
+
+      {props.alerts.length > 0 && (
+        <div class="rpg-alerts" role="alert">
+          {props.alerts.map((a) => (
+            <p key={a.ruleId} class={`rpg-alert rpg-alert--${a.severity}`}>
+              <Pixel rows={HEART} size="1rem" /> {a.message}
+            </p>
+          ))}
+        </div>
+      )}
+
+      <main class="rpg-main">
+        <WeatherBox config={config} conn={conn} entities={entities} />
+        <QuestBox id={props.id} config={config} />
+        <ScheduleBox agenda={agenda} hasCalendars={config.display.calendars.length > 0} now={now} />
+      </main>
+
+      {tiles.length > 0 && (
+        <nav class="rpg-controls">
+          {tiles.map((t) => (
+            <ControlButton key={t.entityId} tile={t} conn={conn} />
+          ))}
+        </nav>
+      )}
+
+      {status.state !== "connected" && (
+        <div class="rpg-conn">{status.state === "connecting" ? "* Connecting..." : `* ${status.message}`}</div>
+      )}
+    </div>
+  );
+}
