@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildAgenda, describeWhen, plainText } from "../shared/calendar.js";
-import { hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../shared/weather.js";
+import { hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon, weatherScene } from "../shared/weather.js";
 
 describe("parseWeatherAlerts", () => {
   it("reads the nws_alerts Alerts list and drops duplicates", () => {
@@ -150,5 +150,27 @@ describe("upcomingHours", () => {
 
   it("is empty when the entity has no hourly forecast", () => {
     expect(upcomingHours([], new Date(), 6)).toEqual([]);
+  });
+});
+
+describe("weatherScene", () => {
+  it("picks animation layers for each condition", () => {
+    expect(weatherScene("sunny", false)).toEqual(["sun"]);
+    expect(weatherScene("rainy", false)).toEqual(["clouds", "rain"]);
+    expect(weatherScene("pouring", false)).toEqual(["overcast", "heavy"]);
+    expect(weatherScene("lightning-rainy", false)).toEqual(["overcast", "flash", "heavy"]);
+    expect(weatherScene("snowy-rainy", false)).toEqual(["clouds", "rain", "snow"]);
+    expect(weatherScene("fog", false)).toEqual(["fog"]);
+  });
+
+  it("swaps the sun for the moon and stars at night", () => {
+    expect(weatherScene("partlycloudy", false)).toEqual(["sun", "clouds"]);
+    expect(weatherScene("partlycloudy", true)).toEqual(["moon", "stars", "clouds"]);
+    expect(weatherScene("clear-night", false)).toEqual(["moon", "stars"]);
+  });
+
+  it("animates nothing for unknown or missing conditions", () => {
+    expect(weatherScene("unavailable", false)).toEqual([]);
+    expect(weatherScene(undefined, false)).toEqual([]);
   });
 });
