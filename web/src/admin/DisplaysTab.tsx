@@ -10,6 +10,39 @@ const THEMES: Record<DisplayKind, string[]> = {
   generic: ["material"],
 };
 
+const CALENDAR_DAYS: [number, string][] = [
+  [1, "Today only"],
+  [2, "Today and tomorrow"],
+  [3, "3 days"],
+  [7, "1 week"],
+  [14, "2 weeks"],
+  [30, "30 days"],
+];
+
+const TASK_DAYS: [number, string][] = [
+  [0, "All open tasks"],
+  [1, "Due today"],
+  [2, "Due by tomorrow"],
+  [3, "Due within 3 days"],
+  [7, "Due within 1 week"],
+  [14, "Due within 2 weeks"],
+  [30, "Due within 30 days"],
+];
+
+/** A preset list plus the current value, so a hand-edited config still shows. */
+function DaysSelect(props: { value: number; options: [number, string][]; unit: (n: number) => string; onChange: (n: number) => void }) {
+  const options = props.options.some(([n]) => n === props.value)
+    ? props.options
+    : [...props.options, [props.value, props.unit(props.value)] as [number, string]].sort((a, b) => a[0] - b[0]);
+  return (
+    <select value={props.value} onChange={(e) => props.onChange(Number((e.target as HTMLSelectElement).value))}>
+      {options.map(([n, label]) => (
+        <option key={n} value={n}>{label}</option>
+      ))}
+    </select>
+  );
+}
+
 const KIND_LABEL: Record<DisplayKind, string> = {
   kid: "Kid tablet",
   parent: "Parent tablet",
@@ -145,6 +178,12 @@ function DisplayEditor(props: {
             ))}
           </div>
         )}
+        <Field
+          label="Look ahead"
+          hint={d.kind === "frame" ? "The TV lists up to 4 events: today's first, then the next days." : "Days with no events are skipped after today."}
+        >
+          <DaysSelect value={d.calendarDays} options={CALENDAR_DAYS} unit={(n) => `${n} days`} onChange={(calendarDays) => set({ calendarDays })} />
+        </Field>
         <label class="check">
           <input
             type="checkbox"
@@ -174,6 +213,23 @@ function DisplayEditor(props: {
             </select>
           ) : (
             <p class="muted">Connect Vikunja to choose a project.</p>
+          )}
+          {d.vikunjaProjectId !== null && (
+            <>
+              <Field label="Look ahead" hint="By due date. Overdue tasks always show, and so do tasks finished today.">
+                <DaysSelect value={d.taskDays} options={TASK_DAYS} unit={(n) => `Due within ${n} days`} onChange={(taskDays) => set({ taskDays })} />
+              </Field>
+              {d.taskDays > 0 && (
+                <label class="check">
+                  <input
+                    type="checkbox"
+                    checked={d.showUndatedTasks}
+                    onChange={(e) => set({ showUndatedTasks: (e.target as HTMLInputElement).checked })}
+                  />
+                  Also show tasks with no due date
+                </label>
+              )}
+            </>
           )}
         </section>
       )}

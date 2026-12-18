@@ -190,7 +190,7 @@ export function MaterialDashboard(props: ThemeProps) {
   const { config, conn, entities, epoch, status } = props;
   const now = useNow(10_000);
   const dark = isDark(config.display.themeSchedule, entities["sun.sun"], now);
-  const agenda = useAgenda(conn, config.display.calendars, 7, epoch);
+  const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch);
   const eventDetails = useEventDetails();
   const tiles = config.display.entities.map((e) => toTile(e, entities[e], config.display.entityNames[e]));
 

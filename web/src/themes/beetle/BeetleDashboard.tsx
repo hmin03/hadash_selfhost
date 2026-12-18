@@ -1,9 +1,10 @@
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import type { AgendaDay } from "../../../../shared/calendar.js";
+import { agendaDayLabel, type AgendaDay } from "../../../../shared/calendar.js";
 import { dashboardTitle, type PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
+import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { useAgenda, useForecast, useNow, useTasks } from "../../display/data.js";
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
@@ -115,7 +116,7 @@ function Specimens(props: { id: string; config: PublicDisplayConfig; beetle: Bee
           : `Your ${props.beetle.name} hatched! All done today.`;
 
   return (
-    <Page title="Today's tasks" class="bt-tasks">
+    <Page title={props.config.display.taskDays > 1 ? "Upcoming tasks" : "Today's tasks"} class="bt-tasks">
       {!enabled ? (
         <p class="bt-muted">No task list yet. Choose a Vikunja project in /admin.</p>
       ) : tasks === null ? (
@@ -142,6 +143,7 @@ function Specimens(props: { id: string; config: PublicDisplayConfig; beetle: Bee
                 <button type="button" class={t.done ? "is-done" : ""} onClick={() => toggle(t)}>
                   <span class="bt-box">{t.done ? "✓" : ""}</span>
                   <span class="bt-task">{t.title}</span>
+                  {!t.done && <DueChip due={t.due} class="bt-due" />}
                 </button>
               </li>
             ))}
@@ -219,11 +221,7 @@ function Expeditions(props: {
   showLocation: boolean;
   tap: EventTap;
 }) {
-  const days = (props.agenda ?? []).filter((d, i) => i === 0 || d.events.length > 0).slice(0, 3);
-  const label = (d: Date) => {
-    const diff = Math.round((d.getTime() - new Date(props.now.getFullYear(), props.now.getMonth(), props.now.getDate()).getTime()) / 86_400_000);
-    return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : d.toLocaleDateString([], { weekday: "long" });
-  };
+  const days = (props.agenda ?? []).filter((d, i) => i === 0 || d.events.length > 0);
   return (
     <Page title="Expeditions" class="bt-cal">
       {!props.hasCalendars ? (
@@ -233,7 +231,7 @@ function Expeditions(props: {
       ) : (
         days.map((d) => (
           <div key={d.date.getTime()} class="bt-day">
-            <h3>{label(d.date)}</h3>
+            <h3>{agendaDayLabel(d.date, props.now)}</h3>
             {d.events.length === 0 ? (
               <p class="bt-muted">Nothing planned</p>
             ) : (
@@ -299,7 +297,7 @@ export function BeetleDashboard(props: ThemeProps) {
   const beetle = daily.beetle;
   const [details, setDetails] = useState(false);
   const closeDetails = useMemo(() => () => setDetails(false), []);
-  const agenda = useAgenda(conn, config.display.calendars, 7, epoch);
+  const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch);
   const eventDetails = useEventDetails();
   const tiles = config.display.entities.map((e) => toTile(e, entities[e], config.display.entityNames[e]));
 

@@ -104,6 +104,8 @@
 .bt-checklist button { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.5rem 0.2rem; text-align: left; border-bottom: 1px dashed rgb(107 90 69 / 0.35); font-size: 1.08em; }
 .bt-box { flex: 0 0 auto; width: 1.4em; height: 1.4em; border: 2px solid var(--ink); border-radius: 3px; display: grid; place-items: center; font-family: Caveat, cursive; font-size: 1.2em; font-weight: 700; color: var(--moss); line-height: 1; }
 .bt-checklist .is-done .bt-task { text-decoration: line-through; color: var(--ink-2); }
+.bt-due { margin-left: auto; flex: none; padding: 0 0.45rem; border: 1px solid var(--bark); border-radius: 0.3rem; color: var(--bark); font-size: 0.8em; font-style: italic; }
+.bt-due.is-overdue { border-color: var(--rust); color: var(--rust); }
 .bt-checklist .is-done .bt-box { background: rgb(109 138 74 / 0.2); }
 
 /* Weather */

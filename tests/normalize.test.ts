@@ -69,6 +69,34 @@ describe("event location option", () => {
   });
 });
 
+describe("look-ahead options", () => {
+  it("defaults to a week of events (2 days on the Frame TV) and all open tasks", () => {
+    const c = normalizeConfig({ displays: [{ id: "a", kind: "kid" }, { id: "f", kind: "frame" }] });
+    expect(c.displays.map((d) => [d.calendarDays, d.taskDays, d.showUndatedTasks])).toEqual([
+      [7, 0, true],
+      [2, 0, true],
+    ]);
+  });
+
+  it("keeps whole days between the limits", () => {
+    const c = normalizeConfig({
+      displays: [
+        { id: "a", kind: "kid", calendarDays: 14, taskDays: 3, showUndatedTasks: false },
+        { id: "b", kind: "kid", calendarDays: 0, taskDays: -2 },
+        { id: "c", kind: "kid", calendarDays: 400, taskDays: 99.6 },
+        { id: "d", kind: "kid", calendarDays: "3", taskDays: "1" },
+      ],
+    });
+    expect(c.displays.map((d) => [d.calendarDays, d.taskDays])).toEqual([
+      [14, 3],
+      [1, 0],
+      [30, 30],
+      [7, 0],
+    ]);
+    expect(c.displays[0]?.showUndatedTasks).toBe(false);
+  });
+});
+
 describe("ConfigStore", () => {
   it("masks tokens for the admin page and keeps them when the mask is sent back", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "hadash-"));
