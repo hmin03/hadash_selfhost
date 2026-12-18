@@ -29,6 +29,33 @@ describe("normalizeConfig", () => {
   });
 });
 
+describe("control display names", () => {
+  it("keeps trimmed aliases only for the display's own entities", () => {
+    const c = normalizeConfig({
+      displays: [
+        {
+          id: "kidS",
+          kind: "kid",
+          entities: ["light.lamp", "switch.fan"],
+          entityNames: { "light.lamp": "  Reading   lamp ", "switch.fan": "   ", "light.other": "Ghost", "switch.x": 5 },
+        },
+      ],
+    });
+    expect(c.displays[0]?.entityNames).toEqual({ "light.lamp": "Reading lamp" });
+  });
+
+  it("defaults to no aliases and caps their length", () => {
+    const c = normalizeConfig({
+      displays: [
+        { id: "a", entities: ["light.a"] },
+        { id: "b", entities: ["light.a"], entityNames: { "light.a": "x".repeat(200) } },
+      ],
+    });
+    expect(c.displays[0]?.entityNames).toEqual({});
+    expect(c.displays[1]?.entityNames["light.a"]).toHaveLength(60);
+  });
+});
+
 describe("ConfigStore", () => {
   it("masks tokens for the admin page and keeps them when the mask is sent back", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "hadash-"));

@@ -38,13 +38,17 @@ function kindFor(domain: string): TileKind {
   return "readonly";
 }
 
-export function toTile(entityId: string, entity: HassEntity | undefined): Tile {
+/**
+ * Build a tile. `alias` is the admin-set display name; when blank the tile
+ * uses Home Assistant's friendly name.
+ */
+export function toTile(entityId: string, entity: HassEntity | undefined, alias?: string): Tile {
   const domain = entityId.split(".")[0] ?? "";
   const kind = kindFor(domain);
   const a = entity?.attributes ?? {};
   const state = entity?.state ?? "unavailable";
   const unavailable = state === "unavailable" || state === "unknown";
-  const name = (a.friendly_name as string | undefined) ?? entityId;
+  const name = alias?.trim() || (a.friendly_name as string | undefined) || entityId;
   const unit = (a.unit_of_measurement as string | undefined) ?? (domain === "climate" ? "°" : "");
 
   let active = false;

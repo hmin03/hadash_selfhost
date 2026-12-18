@@ -77,6 +77,11 @@ export interface DisplayConfig {
   areaId: string;
   /** Entities shown as room controls, in order. */
   entities: string[];
+  /**
+   * Display names for room controls, keyed by entity id. Blank or missing
+   * means the dashboard shows Home Assistant's friendly name.
+   */
+  entityNames: Record<string, string>;
   /** calendar.* entities shown on this display. */
   calendars: string[];
   /** weather.* entity. */
@@ -163,6 +168,7 @@ export function defaultDisplay(
     theme,
     areaId: "",
     entities: [],
+    entityNames: {},
     calendars: [],
     weatherEntity: "",
     weatherAlertsEntity: "",
