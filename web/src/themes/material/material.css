@@ -87,6 +87,10 @@
 .m3-forecast { margin-top: auto; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.25rem; text-align: center; }
 .m3-fday { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding: 0.6rem 0; border-radius: 16px; background: var(--grad-day); border: 1px solid var(--card-edge); font-size: 0.92em; }
 .m3-fday-icon { font-size: 1.7em; color: var(--primary); }
+.m3-hourly { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; text-align: center; padding: 0.5rem 0; border-radius: 16px; background: var(--grad-day); border: 1px solid var(--card-edge); }
+.m3-hour { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; font-size: 0.85em; }
+.m3-hour-icon { font-size: 1.65em; color: var(--primary); }
+.m3-rain { color: var(--primary); font-size: 0.85em; font-weight: 500; }
 
 .m3-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .m3-chip { display: inline-flex; align-items: center; padding: 0.35rem 0.85rem; border-radius: 8px; font-size: 0.9em; font-weight: 500; }

@@ -1,6 +1,6 @@
 import type { Connection } from "home-assistant-js-websocket";
 import { useEffect, useState } from "preact/hooks";
-import { CONDITION_LABEL, parseWeatherAlerts, weatherIcon } from "../../../../shared/weather.js";
+import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
 import { EventLabel } from "../../display/EventDetails.js";
 import { useAgenda, useForecast, useNow } from "../../display/data.js";
 import { DoorbellVideo } from "../../display/Doorbell.js";
@@ -35,6 +35,8 @@ export function FrameDashboard(props: ThemeProps) {
   const { weatherEntity, weatherAlertsEntity, calendars } = config.display;
   const weather = weatherEntity ? entities[weatherEntity] : undefined;
   const forecast = useForecast(conn, weatherEntity);
+  const hourly = useForecast(conn, weatherEntity, "hourly");
+  const hours = upcomingHours(hourly, now, 6);
   const agenda = useAgenda(conn, calendars, 2, epoch);
   const home = useHomeLocation(conn, epoch);
   const nws = parseWeatherAlerts(weatherAlertsEntity ? entities[weatherAlertsEntity] : undefined);
@@ -110,6 +112,17 @@ export function FrameDashboard(props: ThemeProps) {
                 </div>
               </div>
             </div>
+            {hours.length > 0 && (
+              <div class="fr-hours">
+                {hours.map((h) => (
+                  <div key={h.datetime}>
+                    <span class="fr-dim">{hourLabel(h.datetime, now)}</span>
+                    <WeatherGlyph icon={weatherIcon(h.condition)} class="fr-hour-icon" />
+                    <span>{round(h.temperature) ?? "-"}°</span>
+                  </div>
+                ))}
+              </div>
+            )}
             <div class="fr-days">
               {forecast.slice(1, 4).map((d) => (
                 <div key={d.datetime}>

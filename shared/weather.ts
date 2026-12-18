@@ -108,3 +108,24 @@ export interface ForecastDay {
   templow?: number;
   precipitation_probability?: number;
 }
+
+/** One hour of an hourly forecast (same shape HA uses for daily entries). */
+export type ForecastHour = ForecastDay;
+
+/**
+ * The next `count` hourly entries, starting with the hour that holds `now`.
+ * HA can keep serving an hour or two that has already passed between
+ * updates, so those are dropped here.
+ */
+export function upcomingHours(forecast: ForecastHour[], now: Date, count: number): ForecastHour[] {
+  const hourStart = new Date(now);
+  hourStart.setMinutes(0, 0, 0);
+  return forecast.filter((h) => new Date(h.datetime).getTime() >= hourStart.getTime()).slice(0, count);
+}
+
+/** Compact hour label for forecast strips: "Now", then "3PM", "4PM" (or "15", "16" in 24h locales). */
+export function hourLabel(datetime: string, now: Date): string {
+  const d = new Date(datetime);
+  if (d.getTime() <= now.getTime()) return "Now";
+  return d.toLocaleTimeString([], { hour: "numeric" }).replace(/\s/g, "");
+}

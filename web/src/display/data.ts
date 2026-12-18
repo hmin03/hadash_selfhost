@@ -76,8 +76,12 @@ export function useNow(intervalMs = 15_000) {
   return now;
 }
 
-/** Daily forecast via weather/subscribe_forecast (re-subscribes itself after reconnects). */
-export function useForecast(conn: Connection | null, entityId: string) {
+/**
+ * Daily or hourly forecast via weather/subscribe_forecast (re-subscribes
+ * itself after reconnects). Empty when the weather entity doesn't offer
+ * that forecast type.
+ */
+export function useForecast(conn: Connection | null, entityId: string, type: "daily" | "hourly" = "daily") {
   const [forecast, setForecast] = useState<ForecastDay[]>([]);
   useEffect(() => {
     if (!conn || !entityId) return;
@@ -86,7 +90,7 @@ export function useForecast(conn: Connection | null, entityId: string) {
     conn
       .subscribeMessage<{ forecast: ForecastDay[] | null }>(
         (msg) => setForecast(msg.forecast ?? []),
-        { type: "weather/subscribe_forecast", entity_id: entityId, forecast_type: "daily" },
+        { type: "weather/subscribe_forecast", entity_id: entityId, forecast_type: type },
         { resubscribe: true },
       )
       .then((u) => {
@@ -98,7 +102,7 @@ export function useForecast(conn: Connection | null, entityId: string) {
       closed = true;
       void unsub?.();
     };
-  }, [conn, entityId]);
+  }, [conn, entityId, type]);
   return forecast;
 }
 

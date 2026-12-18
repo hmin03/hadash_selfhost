@@ -2,7 +2,7 @@ import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { useState } from "preact/hooks";
 import type { AgendaDay } from "../../../../shared/calendar.js";
 import { isDark } from "../../../../shared/sun.js";
-import { CONDITION_LABEL, parseWeatherAlerts, weatherIcon } from "../../../../shared/weather.js";
+import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
 import { useAgenda, useForecast, useNow } from "../../display/data.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
@@ -18,6 +18,9 @@ const round = (n: unknown) => (typeof n === "number" ? Math.round(n) : null);
 function WeatherCard(props: { conn: Connection | null; entities: HassEntities; weatherEntity: string; alertsEntity: string }) {
   const entity = props.weatherEntity ? props.entities[props.weatherEntity] : undefined;
   const forecast = useForecast(props.conn, props.weatherEntity);
+  const hourly = useForecast(props.conn, props.weatherEntity, "hourly");
+  const now = useNow(60_000);
+  const hours = upcomingHours(hourly, now, 8);
   const alerts = parseWeatherAlerts(props.alertsEntity ? props.entities[props.alertsEntity] : undefined);
   const today = forecast[0];
 
@@ -50,6 +53,18 @@ function WeatherCard(props: { conn: Connection | null; entities: HassEntities; w
             <span key={a.title} class={`m3-chip m3-chip--${a.severity === "extreme" || a.severity === "severe" ? "error" : "warn"}`}>
               {a.title}
             </span>
+          ))}
+        </div>
+      )}
+      {hours.length > 0 && (
+        <div class="m3-hourly">
+          {hours.map((h) => (
+            <div key={h.datetime} class="m3-hour">
+              <span class="m3-muted">{hourLabel(h.datetime, now)}</span>
+              <WeatherGlyph icon={weatherIcon(h.condition)} class="m3-hour-icon" />
+              <span>{round(h.temperature) ?? "-"}°</span>
+              {(h.precipitation_probability ?? 0) >= 20 && <span class="m3-rain">{Math.round(h.precipitation_probability!)}%</span>}
+            </div>
           ))}
         </div>
       )}

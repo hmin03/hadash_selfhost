@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildAgenda, describeWhen, plainText } from "../shared/calendar.js";
-import { parseWeatherAlerts, weatherIcon } from "../shared/weather.js";
+import { hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../shared/weather.js";
 
 describe("parseWeatherAlerts", () => {
   it("reads the nws_alerts Alerts list and drops duplicates", () => {
@@ -134,5 +134,21 @@ describe("describeWhen", () => {
     const text = describeWhen({ start, end, allDay: true }, "en-US");
     expect(text).toContain(time(start));
     expect(text).toContain(time(end));
+  });
+});
+
+describe("upcomingHours", () => {
+  const hour = (h: number) => ({ datetime: new Date(2026, 11, 18, h).toISOString(), temperature: 50 + h });
+  const forecast = [hour(13), hour(14), hour(15), hour(16), hour(17), hour(18)];
+
+  it("starts at the current hour and drops hours already past", () => {
+    const now = new Date(2026, 11, 18, 14, 40);
+    expect(upcomingHours(forecast, now, 3).map((h) => h.temperature)).toEqual([64, 65, 66]);
+    expect(hourLabel(forecast[1].datetime, now)).toBe("Now");
+    expect(hourLabel(forecast[2].datetime, now)).not.toBe("Now");
+  });
+
+  it("is empty when the entity has no hourly forecast", () => {
+    expect(upcomingHours([], new Date(), 6)).toEqual([]);
   });
 });
