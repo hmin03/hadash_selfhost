@@ -304,7 +304,7 @@ export function BeetleDashboard(props: ThemeProps) {
   const tiles = config.display.entities.map((e) => toTile(e, entities[e], config.display.entityNames[e]));
 
   return (
-    <div class="bt">
+    <div class={`bt ${props.dark ? "bt--dark" : ""}`}>
       <header class="bt-head">
         <h1>{dashboardTitle(config.display, `${config.display.name}'s Field Journal`)}</h1>
         <div class="bt-clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>

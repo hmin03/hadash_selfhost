@@ -1,7 +1,6 @@
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { useState } from "preact/hooks";
 import type { AgendaDay } from "../../../../shared/calendar.js";
-import { isDark } from "../../../../shared/sun.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
 import { useAgenda, useForecast, useNow } from "../../display/data.js";
@@ -191,7 +190,7 @@ function ControlTile(props: { tile: Tile; conn: Connection | null }) {
 export function MaterialDashboard(props: ThemeProps) {
   const { config, conn, entities, epoch, status } = props;
   const now = useNow(10_000);
-  const dark = isDark(config.display.themeSchedule, entities["sun.sun"], now);
+  const { dark } = props;
   const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch);
   const eventDetails = useEventDetails();
   const tiles = config.display.entities.map((e) => toTile(e, entities[e], config.display.entityNames[e]));

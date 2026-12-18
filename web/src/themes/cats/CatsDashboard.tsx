@@ -296,7 +296,7 @@ export function CatsDashboard(props: ThemeProps) {
   const [hh, mm] = time.split(":");
 
   return (
-    <div class={`cats ${hop ? "is-hopping" : ""}`} onAnimationEnd={(e) => e.target === e.currentTarget && setHop(0)}>
+    <div class={`cats ${props.dark ? "cats--dark" : ""} ${hop ? "is-hopping" : ""}`} onAnimationEnd={(e) => e.target === e.currentTarget && setHop(0)}>
       <CatWorld />
       <header class="cats-head">
         <div class="cats-name">

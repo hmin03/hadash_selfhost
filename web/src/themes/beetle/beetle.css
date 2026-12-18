@@ -172,3 +172,40 @@
 .bt .ev-notes { font-family: Caveat, cursive; font-size: 1.4em; line-height: 1.15; opacity: 1; }
 .bt .ev-close { color: var(--ink-2); opacity: 1; }
 .bt .ev-loc { font-style: italic; color: var(--ink-2); opacity: 1; }
+
+/* Dark mode: the field journal by lantern light. Dark moss-brown pages, cream ink, brighter greens and ambers. */
+.bt--dark {
+  --paper: #1d1f17;
+  --paper-2: #262a1e;
+  --ink: #efe3c6;
+  --ink-2: #b9a985;
+  --moss: #a8c788;
+  --moss-2: #8fae68;
+  --bark: #e3ab78;
+  --shell: #6fc6b4;
+  --amber: #e8b04a;
+  --rust: #f08c66;
+  background:
+    radial-gradient(circle at 15% 10%, rgb(255 214 140 / 0.07), transparent 40%),
+    radial-gradient(circle at 85% 90%, rgb(0 0 0 / 0.25), transparent 45%),
+    repeating-linear-gradient(0deg, transparent 0 31px, rgb(168 199 136 / 0.06) 31px 32px),
+    var(--paper);
+}
+.bt--dark .bt-page { background: rgb(255 248 230 / 0.05); border-color: rgb(239 227 198 / 0.18); box-shadow: 2px 3px 0 rgb(0 0 0 / 0.35); }
+.bt--dark .bt-banner { background: #3a3018; }
+.bt--dark .bt-banner--critical { background: #432218; }
+.bt--dark .bt-label, .bt--dark .bt-tag { background: #2a2d21; }
+.bt--dark .bt-tag { box-shadow: 2px 2px 0 rgb(0 0 0 / 0.35); }
+.bt--dark .bt-tag.is-on { background: #34421f; }
+.bt--dark .bt-growth { background: rgb(168 199 136 / 0.1); }
+.bt--dark .bt-step { background: rgb(168 199 136 / 0.2); }
+.bt--dark .bt-checklist button { border-bottom-color: rgb(239 227 198 / 0.18); }
+.bt--dark .bt-checklist .is-done .bt-box { background: rgb(168 199 136 / 0.22); }
+/* The beetles are mostly black: a soft lantern glow keeps them from vanishing into the page. */
+.bt--dark .bt-beetle-art { filter: drop-shadow(0 0 0.5rem rgb(255 228 170 / 0.32)) drop-shadow(0 0 1.5px rgb(255 240 210 / 0.55)); }
+.bt--dark .bt-sheet-backdrop, .bt--dark .ev-backdrop { background: rgb(0 0 0 / 0.6); }
+.bt--dark .bt-sheet, .bt--dark .ev-sheet {
+  background: #23261c;
+  background-image: repeating-linear-gradient(transparent 0 1.9em, rgb(168 199 136 / 0.07) 1.9em calc(1.9em + 1px));
+  box-shadow: 0 1.2rem 3rem rgb(0 0 0 / 0.6);
+}

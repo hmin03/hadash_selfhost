@@ -139,7 +139,8 @@ export interface AlertRule {
 }
 
 export interface AppConfig {
-  version: 1;
+  /** 2: every display has its own light/dark setting (see defaultThemeMode). */
+  version: 2;
   connections: Connections;
   displays: DisplayConfig[];
   alertRules: AlertRule[];
@@ -176,6 +177,18 @@ export function displayEntityAllowlist(
   return ids;
 }
 
+/** Themes whose original look is dark. Their light mode came later. */
+const DARK_FIRST_THEMES = new Set(["rpg", "frame"]);
+
+/**
+ * The light/dark setting a new display starts with: parent tablets follow
+ * the sun, other displays keep their theme's original look.
+ */
+export function defaultThemeMode(kind: DisplayKind, theme: string): ThemeMode {
+  if (kind === "parent") return "auto";
+  return DARK_FIRST_THEMES.has(theme) ? "dark" : "light";
+}
+
 export function defaultDisplay(
   id: string,
   name: string,
@@ -207,13 +220,13 @@ export function defaultDisplay(
       personEntity: "",
       timeoutSec: 30,
     },
-    themeSchedule: { mode: kind === "parent" ? "auto" : "light", offsetMin: 0 },
+    themeSchedule: { mode: defaultThemeMode(kind, theme), offsetMin: 0 },
   };
 }
 
 export function defaultConfig(): AppConfig {
   return {
-    version: 1,
+    version: 2,
     connections: {
       ha: { url: "", token: "" },
       vikunja: { url: "", token: "" },

@@ -115,30 +115,28 @@ function DisplayEditor(props: {
               ))}
             </select>
           </Field>
-          {(d.kind === "parent" || d.kind === "generic") && (
-            <Field label="Light / dark" hint="Auto follows sunrise and sunset from sun.sun.">
-              <div class="inline">
-                <select
-                  value={d.themeSchedule.mode}
-                  onChange={(e) => set({ themeSchedule: { ...d.themeSchedule, mode: (e.target as HTMLSelectElement).value as DisplayConfig["themeSchedule"]["mode"] } })}
-                >
-                  <option value="auto">Auto (sun)</option>
-                  <option value="light">Always light</option>
-                  <option value="dark">Always dark</option>
-                </select>
-                {d.themeSchedule.mode === "auto" && (
-                  <input
-                    type="number"
-                    class="narrow"
-                    value={d.themeSchedule.offsetMin}
-                    title="Offset in minutes. Negative switches earlier."
-                    onInput={(e) => set({ themeSchedule: { ...d.themeSchedule, offsetMin: Number((e.target as HTMLInputElement).value) || 0 } })}
-                  />
-                )}
-                {d.themeSchedule.mode === "auto" && <span class="muted">min offset</span>}
-              </div>
-            </Field>
-          )}
+          <Field label="Light / dark" hint="Every theme has both. Auto goes dark at sunset and light at sunrise, from sun.sun.">
+            <div class="inline">
+              <select
+                value={d.themeSchedule.mode}
+                onChange={(e) => set({ themeSchedule: { ...d.themeSchedule, mode: (e.target as HTMLSelectElement).value as DisplayConfig["themeSchedule"]["mode"] } })}
+              >
+                <option value="auto">Auto (sun)</option>
+                <option value="light">Always light</option>
+                <option value="dark">Always dark</option>
+              </select>
+              {d.themeSchedule.mode === "auto" && (
+                <input
+                  type="number"
+                  class="narrow"
+                  value={d.themeSchedule.offsetMin}
+                  title="Offset in minutes. Negative switches earlier."
+                  onInput={(e) => set({ themeSchedule: { ...d.themeSchedule, offsetMin: Number((e.target as HTMLInputElement).value) || 0 } })}
+                />
+              )}
+              {d.themeSchedule.mode === "auto" && <span class="muted">min offset</span>}
+            </div>
+          </Field>
         </div>
       </section>
 

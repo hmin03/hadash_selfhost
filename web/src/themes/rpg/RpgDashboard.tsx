@@ -273,7 +273,7 @@ export function RpgDashboard(props: ThemeProps) {
   const [hh, mm] = time.split(":");
 
   return (
-    <div class={`rpg ${shake ? "is-shaking" : ""}`} onAnimationEnd={(e) => e.target === e.currentTarget && setShake(0)}>
+    <div class={`rpg ${props.dark ? "" : "rpg--light"} ${shake ? "is-shaking" : ""}`} onAnimationEnd={(e) => e.target === e.currentTarget && setShake(0)}>
       <DarkWorld />
       <header class="rpg-head">
         <div class="rpg-name">

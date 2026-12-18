@@ -38,3 +38,5 @@
 .ev-notes { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; opacity: 0.9; }
 @keyframes ev-fade { from { opacity: 0; } }
 @keyframes ev-rise { from { transform: translateY(1.5rem); opacity: 0; } }
+/* Fallback for a theme that doesn't restyle the sheet. :where keeps it below any theme's own rules. */
+:where(html[data-mode="dark"]) .ev-sheet { background: #2b2930; color: #e6e0e9; }
