@@ -2,7 +2,7 @@ import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { AgendaDay } from "../../../../shared/calendar.js";
 import type { PublicDisplayConfig } from "../../../../shared/types.js";
-import { CONDITION_LABEL, parseWeatherAlerts, weatherIcon } from "../../../../shared/weather.js";
+import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
 import { useAgenda, useForecast, useNow, useTasks } from "../../display/data.js";
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
@@ -155,6 +155,9 @@ function FieldConditions(props: { conn: Connection | null; entities: HassEntitie
   const { weatherEntity, weatherAlertsEntity } = props.config.display;
   const entity = weatherEntity ? props.entities[weatherEntity] : undefined;
   const forecast = useForecast(props.conn, weatherEntity);
+  const hourly = useForecast(props.conn, weatherEntity, "hourly");
+  const now = useNow(60_000);
+  const hours = upcomingHours(hourly, now, 6);
   const alerts = parseWeatherAlerts(weatherAlertsEntity ? props.entities[weatherAlertsEntity] : undefined);
   const today = forecast[0];
   return (
@@ -179,6 +182,18 @@ function FieldConditions(props: { conn: Connection | null; entities: HassEntitie
           {alerts.map((a) => (
             <p key={a.title} class={`bt-alert bt-alert--${a.severity}`}>⚠ {a.title}</p>
           ))}
+          {hours.length > 0 && (
+            <div class="bt-hourly">
+              {hours.map((h) => (
+                <div key={h.datetime}>
+                  <span class="bt-hour">{hourLabel(h.datetime, now)}</span>
+                  <WeatherGlyph icon={weatherIcon(h.condition)} class="bt-hr-icon" />
+                  <span>{round(h.temperature) ?? "-"}°</span>
+                  {(h.precipitation_probability ?? 0) >= 20 && <span class="bt-rain">{Math.round(h.precipitation_probability!)}%</span>}
+                </div>
+              ))}
+            </div>
+          )}
           <div class="bt-forecast">
             {forecast.slice(1, 5).map((d) => (
               <div key={d.datetime}>
