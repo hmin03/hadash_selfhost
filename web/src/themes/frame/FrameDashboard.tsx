@@ -2,6 +2,7 @@ import type { Connection } from "home-assistant-js-websocket";
 import { useEffect, useState } from "preact/hooks";
 import { CONDITION_LABEL, parseWeatherAlerts, weatherIcon } from "../../../../shared/weather.js";
 import { useAgenda, useForecast, useNow } from "../../display/data.js";
+import { DoorbellVideo } from "../../display/Doorbell.js";
 import { WeatherGlyph } from "../../display/icons.js";
 import type { ThemeProps } from "../../display/theme.js";
 import { RadarMap } from "./RadarMap.js";
@@ -38,6 +39,9 @@ export function FrameDashboard(props: ThemeProps) {
   const nws = parseWeatherAlerts(weatherAlertsEntity ? entities[weatherAlertsEntity] : undefined);
   const today = agenda?.[0]?.events ?? [];
   const tomorrow = agenda?.[1]?.events ?? [];
+  const { doorbell } = config.display;
+  const showCamera = doorbell.persistent && Boolean(doorbell.stream) && config.hasGo2rtc;
+  const personHere = Boolean(doorbell.personEntity) && entities[doorbell.personEntity]?.state === "on";
   const upcoming = today.filter((e) => e.allDay || e.start.getTime() > now.getTime() - 30 * 60_000);
 
   return (
@@ -62,6 +66,13 @@ export function FrameDashboard(props: ThemeProps) {
       )}
 
       <div class="fr-scrim" />
+
+      {showCamera && (
+        <section class={`fr-camera ${personHere ? "is-alert" : ""}`}>
+          <DoorbellVideo displayId={props.id} />
+          <div class="fr-camera-label">{personHere ? "Someone's at the door" : "Front door"}</div>
+        </section>
+      )}
 
       <section class="fr-left">
         <div class="fr-clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>

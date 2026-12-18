@@ -36,8 +36,12 @@ export function useDoorbell(display: DisplayConfig | undefined, entities: HassEn
   return { open, dismiss };
 }
 
-/** Live view: MSE stream when possible, otherwise a snapshot refreshed every second. */
-function DoorbellVideo({ displayId }: { displayId: string }) {
+/**
+ * Live view: MSE stream when possible, otherwise a snapshot refreshed every
+ * second. After a stream failure it retries the live stream every minute,
+ * so an always-on view recovers from go2rtc or network restarts.
+ */
+export function DoorbellVideo({ displayId, class: cls }: { displayId: string; class?: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [fallback, setFallback] = useState(!mseSupported());
   const [tick, setTick] = useState(0);
@@ -50,13 +54,17 @@ function DoorbellVideo({ displayId }: { displayId: string }) {
   useEffect(() => {
     if (!fallback) return;
     const t = setInterval(() => setTick((n) => n + 1), 1000);
-    return () => clearInterval(t);
+    const retry = mseSupported() ? setTimeout(() => setFallback(false), 60_000) : undefined;
+    return () => {
+      clearInterval(t);
+      clearTimeout(retry);
+    };
   }, [fallback]);
 
   return fallback ? (
-    <img class="hd-doorbell-media" src={`/api/displays/${encodeURIComponent(displayId)}/doorbell.jpg?t=${tick}`} alt="Doorbell camera" />
+    <img class={`hd-doorbell-media ${cls ?? ""}`} src={`/api/displays/${encodeURIComponent(displayId)}/doorbell.jpg?t=${tick}`} alt="Doorbell camera" />
   ) : (
-    <video ref={videoRef} class="hd-doorbell-media" autoplay muted playsInline />
+    <video ref={videoRef} class={`hd-doorbell-media ${cls ?? ""}`} autoplay muted playsInline />
   );
 }
 

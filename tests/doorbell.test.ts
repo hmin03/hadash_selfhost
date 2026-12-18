@@ -37,7 +37,9 @@ beforeAll(async () => {
   const store = await ConfigStore.open(dir);
   const cfg = store.get();
   cfg.connections.go2rtc = { url: `http://127.0.0.1:${(http.address() as AddressInfo).port}` };
-  cfg.displays.find((d) => d.id === "parentS")!.doorbell = { enabled: true, stream: "front_door", personEntity: "binary_sensor.person", timeoutSec: 30 };
+  cfg.displays.find((d) => d.id === "parentS")!.doorbell = { enabled: true, persistent: false, stream: "front_door", personEntity: "binary_sensor.person", timeoutSec: 30 };
+  cfg.displays.find((d) => d.id === "frame")!.doorbell = { enabled: false, persistent: true, stream: "front_door_sub", personEntity: "", timeoutSec: 30 };
+  cfg.displays.find((d) => d.id === "parentH")!.doorbell = { enabled: false, persistent: false, stream: "front_door", personEntity: "", timeoutSec: 30 };
   await store.update(cfg);
   app = await buildApp({ dataDir: dir });
   await app.listen({ port: 0, host: "127.0.0.1" });
@@ -57,6 +59,13 @@ describe("doorbell proxy", () => {
     expect(res.headers.get("content-type")).toBe("image/jpeg");
     expect(upstreamRequests).toContain("/api/frame.jpeg?src=front_door");
     expect((await fetch(`http://${base}/api/displays/kidS/doorbell.jpg`)).status).toBe(404);
+    // Stream set but both pop-up and always-on view off: nothing.
+    expect((await fetch(`http://${base}/api/displays/parentH/doorbell.jpg`)).status).toBe(404);
+  });
+
+  it("serves the always-on view's stream without the pop-up enabled", async () => {
+    expect((await fetch(`http://${base}/api/displays/frame/doorbell.jpg`)).status).toBe(200);
+    expect(upstreamRequests).toContain("/api/frame.jpeg?src=front_door_sub");
   });
 
   it("relays MSE for the configured stream only and drops other client messages", async () => {

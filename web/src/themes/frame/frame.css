@@ -39,7 +39,7 @@
 .fr-radar-meta { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: baseline; padding: 0.4vw 0.7vw; font-size: 0.75vw; background: linear-gradient(to top, rgb(0 0 0 / 0.7), transparent); }
 .fr-attrib { opacity: 0.6; font-size: 0.6vw; }
 
-.fr-alerts { position: absolute; top: 2vw; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 0.6vw; max-width: 70vw; }
+.fr-alerts { position: absolute; top: 2vw; left: 3.2vw; display: flex; flex-direction: column; align-items: flex-start; gap: 0.6vw; max-width: 64vw; }
 .fr-alert { padding: 0.7vw 1.8vw; border-radius: 99px; font-size: 1.45vw; font-weight: 500; box-shadow: 0 0.3vw 1vw rgb(0 0 0 / 0.45); }
 .fr-alert--info { background: rgb(21 101 192 / 0.92); }
 .fr-alert--warning { background: rgb(240 170 20 / 0.94); color: #1d1600; }
@@ -47,3 +47,11 @@
 @keyframes fr-pulse { 50% { box-shadow: 0 0 0 0.5vw rgb(198 40 40 / 0.35); } }
 
 .fr-conn { position: absolute; top: 1vw; right: 1.5vw; font-size: 0.9vw; opacity: 0.7; }
+
+/* Always-on doorbell camera, top right. Highlights while a person is detected. */
+.fr-camera { position: absolute; top: 2vw; right: 3.2vw; width: 24vw; aspect-ratio: 16 / 9; border-radius: 1vw; overflow: hidden; background: #000; box-shadow: 0 0.3vw 1.2vw rgb(0 0 0 / 0.5); outline: 0.2vw solid rgb(255 255 255 / 0.15); transition: outline-color 0.3s; }
+.fr-camera .hd-doorbell-media { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; }
+.fr-camera-label { position: absolute; left: 0; right: 0; bottom: 0; padding: 0.4vw 0.8vw; font-size: 0.9vw; background: linear-gradient(to top, rgb(0 0 0 / 0.7), transparent); }
+.fr-camera.is-alert { outline: 0.3vw solid #ffcc33; animation: fr-cam-pulse 1.6s ease-in-out infinite; }
+.fr-camera.is-alert .fr-camera-label { font-weight: 500; color: #ffcc33; font-size: 1.1vw; }
+@keyframes fr-cam-pulse { 50% { outline-color: rgb(255 204 51 / 0.35); } }

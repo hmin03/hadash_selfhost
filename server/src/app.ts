@@ -89,7 +89,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const cfg = store.get();
     const display = cfg.displays.find((d) => d.id === id);
     const url = cfg.connections.go2rtc.url;
-    if (!display?.doorbell.enabled || !display.doorbell.stream || !url) return null;
+    if (!display || !(display.doorbell.enabled || display.doorbell.persistent) || !display.doorbell.stream || !url) return null;
     return { url, stream: display.doorbell.stream };
   };
 
