@@ -117,3 +117,14 @@
   .bt-col > * { flex: 1; }
   .bt-tags { flex-wrap: wrap; }
 }
+
+/* ---------- Doodle look ---------- */
+/* Colour layer: fills only, nudged off the lines like crayon. */
+.bt-dd-color * { stroke: none; }
+/* Main pencil line: outlines only, a bit heavier. */
+.bt-dd-ink * { fill: none !important; stroke-linecap: round; stroke-linejoin: round; }
+.bt-dd-ink [stroke="#2b2118"] { stroke-width: 2.4px; }
+/* Second, lighter pencil pass. */
+.bt-dd-sketch * { fill: none !important; stroke: #2b2118 !important; stroke-width: 0.9px !important; opacity: 0.45; }
+/* Line icons and check boxes get the same wobble. */
+.bt-wx-icon, .bt-fc-icon, .bt-tag-icon, .bt-box { filter: url(#bt-wobble-sm); }

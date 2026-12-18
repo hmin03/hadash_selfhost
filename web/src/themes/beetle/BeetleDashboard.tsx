@@ -7,7 +7,7 @@ import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from ".
 import { useAgenda, useForecast, useNow, useTasks } from "../../display/data.js";
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
 import type { ThemeProps } from "../../display/theme.js";
-import { BeetleArt, StageArt, stageFor } from "./art.js";
+import { BeetleArt, DoodleDefs, StageArt, stageFor } from "./art.js";
 import { beetleOfTheDay, type BeetleFact } from "./facts.js";
 import "@fontsource/caveat/600.css";
 import "@fontsource/caveat/700.css";
@@ -230,6 +230,7 @@ export function BeetleDashboard(props: ThemeProps) {
 
   return (
     <div class="bt">
+      <DoodleDefs />
       <header class="bt-head">
         <h1>{config.display.name}'s Field Journal</h1>
         <div class="bt-clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>

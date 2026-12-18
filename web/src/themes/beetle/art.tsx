@@ -1,4 +1,59 @@
+import type { ComponentChildren } from "preact";
 import type { BeetleFact } from "./facts.js";
+
+const INK = "#2b2118";
+
+/**
+ * Shared SVG filters that make clean vector lines look hand-drawn. Render
+ * once per page; the drawings and weather icons reference them by id.
+ * "bt-wobble" bends lines a little; "bt-wobble-2" uses a different seed so
+ * the second sketch pass never lines up exactly with the first.
+ */
+export function DoodleDefs() {
+  return (
+    <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
+      <filter id="bt-wobble" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" />
+        <feDisplacementMap in="SourceGraphic" scale="4.5" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id="bt-wobble-2" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="11" />
+        <feDisplacementMap in="SourceGraphic" scale="6" xChannelSelector="G" yChannelSelector="R" />
+      </filter>
+      <filter id="bt-wobble-sm" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="5" />
+        <feDisplacementMap in="SourceGraphic" scale="2.6" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </svg>
+  );
+}
+
+/**
+ * Draws a picture the way a kid's doodle looks: colours slightly off the
+ * lines, a wobbly main outline, and a lighter second pencil pass.
+ */
+function Doodle(props: { children: ComponentChildren }) {
+  return (
+    <>
+      <g class="bt-dd-color" transform="translate(2.8 2.2)" filter="url(#bt-wobble-2)">
+        {props.children}
+      </g>
+      <g class="bt-dd-ink" filter="url(#bt-wobble)">
+        {props.children}
+      </g>
+      <g class="bt-dd-sketch" transform="translate(-1.4 1)" filter="url(#bt-wobble-2)">
+        {props.children}
+      </g>
+    </>
+  );
+}
+
+/** Loose crayon scribble used for shading. */
+function scribble(x: number, y0: number, y1: number, w: number) {
+  let d = `M${x} ${y0}`;
+  for (let y = y0, i = 0; y < y1; y += 5, i++) d += ` L${x + (i % 2 ? w : 0)} ${y + 5}`;
+  return d;
+}
 
 /**
  * Original top-down beetle illustrations, built from a few shapes so each
@@ -7,8 +62,7 @@ import type { BeetleFact } from "./facts.js";
 export function BeetleArt(props: { beetle: BeetleFact; class?: string }) {
   const b = props.beetle;
   const h = b.horn ?? 1;
-  const id = b.latin.replace(/\W/g, "");
-  const ink = "#2b2118";
+  const ink = INK;
 
   const legs = (
     <g stroke={ink} stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round">
@@ -84,13 +138,7 @@ export function BeetleArt(props: { beetle: BeetleFact; class?: string }) {
   const top = Math.min(4 - 22 * h, -10);
   return (
     <svg class={props.class} viewBox={`0 ${top} 100 ${150 - top}`} role="img" aria-label={b.name}>
-      <defs>
-        <linearGradient id={`shell-${id}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color={b.shell[1]} />
-          <stop offset="0.55" stop-color={b.shell[0]} />
-          <stop offset="1" stop-color={b.shell[0]} />
-        </linearGradient>
-      </defs>
+      <Doodle>
       {legs}
       {/* antennae */}
       <g stroke={ink} stroke-width="1.6" fill="none" stroke-linecap="round">
@@ -108,7 +156,7 @@ export function BeetleArt(props: { beetle: BeetleFact; class?: string }) {
         </g>
       )}
       {/* elytra */}
-      <path d="M36 68 Q50 64 64 68 Q72 96 62 124 Q50 132 38 124 Q28 96 36 68 Z" fill={`url(#shell-${id})`} stroke={ink} stroke-width="1.5" />
+      <path d="M36 68 Q50 64 64 68 Q72 96 62 124 Q50 132 38 124 Q28 96 36 68 Z" fill={b.shell[0]} stroke={ink} stroke-width="1.5" />
       <path d="M50 66 L50 129" stroke={ink} stroke-width="1.4" />
       {b.shape === "goliath" && (
         <g fill="#e9e2cf" opacity="0.85">
@@ -118,8 +166,19 @@ export function BeetleArt(props: { beetle: BeetleFact; class?: string }) {
           <ellipse cx="60" cy="100" rx="2.5" ry="4" />
         </g>
       )}
-      {/* shine */}
-      <path d="M41 74 Q38 92 41 110" stroke="#fff" stroke-opacity="0.35" stroke-width="3" fill="none" stroke-linecap="round" />
+      </Doodle>
+      {/* doodle eyes */}
+      <g filter="url(#bt-wobble)">
+        <circle cx="46" cy="41" r="2.6" fill="#fff" stroke={ink} stroke-width="1" />
+        <circle cx="54" cy="41" r="2.6" fill="#fff" stroke={ink} stroke-width="1" />
+        <circle cx="46.6" cy="41.6" r="1.1" fill={ink} />
+        <circle cx="54.6" cy="41.6" r="1.1" fill={ink} />
+      </g>
+      {/* crayon shading and a shine scribble */}
+      <g class="bt-dd-crayon" filter="url(#bt-wobble-2)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d={scribble(54, 74, 116, 7)} stroke={b.shell[1]} stroke-width="2.2" opacity="0.8" />
+        <path d={scribble(38, 80, 104, 5)} stroke="#fff" stroke-width="2" opacity="0.45" />
+      </g>
     </svg>
   );
 }
@@ -136,33 +195,39 @@ export function stageFor(done: number, total: number): Stage {
 
 /** Life-cycle drawings for the task progress. */
 export function StageArt(props: { stage: Exclude<Stage, "adult">; class?: string }) {
-  const ink = "#2b2118";
+  const ink = INK;
   if (props.stage === "egg") {
     return (
       <svg class={props.class} viewBox="0 0 100 100" role="img" aria-label="egg">
+        <Doodle>
         <ellipse cx="50" cy="58" rx="20" ry="26" fill="#f4ecd6" stroke={ink} stroke-width="2" />
         <path d="M40 50 Q42 42 48 40" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" />
+        </Doodle>
       </svg>
     );
   }
   if (props.stage === "larva") {
     return (
       <svg class={props.class} viewBox="0 0 100 100" role="img" aria-label="grub">
+        <Doodle>
         <path d="M72 38 Q78 70 52 80 Q24 86 22 60 Q22 46 34 44 Q36 64 52 64 Q64 62 60 40 Z" fill="#f1e4c0" stroke={ink} stroke-width="2" />
         <g stroke={ink} stroke-width="1.4" opacity="0.6">
           <path d="M30 52 L38 50 M33 62 L41 58 M40 70 L46 64 M50 74 L53 66 M60 72 L60 64 M68 64 L63 60 M71 54 L64 52" />
         </g>
         <circle cx="66" cy="38" r="8" fill="#c9783a" stroke={ink} stroke-width="2" />
+        </Doodle>
       </svg>
     );
   }
   return (
     <svg class={props.class} viewBox="0 0 100 100" role="img" aria-label="pupa">
+        <Doodle>
       <path d="M50 14 Q68 20 66 48 Q64 78 50 88 Q36 78 34 48 Q32 20 50 14 Z" fill="#c99a5b" stroke={ink} stroke-width="2" />
       <path d="M50 14 Q52 6 50 2" stroke={ink} stroke-width="2.5" fill="none" />
       <g stroke={ink} stroke-width="1.4" opacity="0.55" fill="none">
         <path d="M38 40 Q50 44 62 40 M37 52 Q50 56 63 52 M38 64 Q50 68 62 64 M42 75 Q50 78 58 75" />
       </g>
+        </Doodle>
     </svg>
   );
 }
