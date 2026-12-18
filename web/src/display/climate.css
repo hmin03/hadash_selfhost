@@ -1,0 +1,109 @@
+/*
+ * Thermostat sheet. It sits on the event sheet's classes (ev-backdrop,
+ * ev-sheet, ev-close, ev-sheet-title), so each theme's colours and borders
+ * carry over; everything here draws from currentColor and two accents.
+ */
+.clm-sheet {
+  --clm-heat: #e8603c;
+  --clm-cool: #2f7fd6;
+  --clm-radius: 14px;
+  width: min(40rem, 100%);
+  gap: 1.1rem;
+}
+.clm-sheet button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.clm-sheet button:disabled { cursor: default; opacity: 0.45; }
+
+.clm-now { display: flex; align-items: center; gap: 1.2rem; }
+.clm-now-temp { font-size: 3.6em; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.clm-now-temp small { font-size: 0.5em; vertical-align: top; margin-left: 0.05em; opacity: 0.8; }
+.clm-now-facts { display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.95em; }
+.clm-now-facts > span:first-child { opacity: 0.65; }
+.clm-now-status { font-weight: 600; }
+.clm-now-equip { font-size: 0.9em; opacity: 0.75; }
+
+.clm-sets { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.8rem; }
+.clm-set {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.7rem 0.8rem 0.8rem;
+  border: 2px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: var(--clm-radius);
+}
+.clm-set--heat { border-color: var(--clm-heat); }
+.clm-set--cool { border-color: var(--clm-cool); }
+.clm-set-label { font-size: 0.9em; font-weight: 600; opacity: 0.8; }
+.clm-set--heat .clm-set-label { color: var(--clm-heat); opacity: 1; }
+.clm-set--cool .clm-set-label { color: var(--clm-cool); opacity: 1; }
+.clm-set-row { display: flex; align-items: center; gap: 0.9rem; }
+.clm-set-value { min-width: 3.2ch; text-align: center; font-size: 2.3em; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.clm-set-value small { font-size: 0.45em; vertical-align: top; opacity: 0.8; }
+.clm-sets--small .clm-set-value { font-size: 1.6em; }
+.clm-sheet .clm-step {
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-size: 1.6em !important;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  transition: transform 0.1s ease;
+}
+.clm-sheet .clm-step:active:not(:disabled) { transform: scale(0.92); }
+.clm-sheet .clm-sets--small .clm-step { width: 2.6rem; height: 2.6rem; font-size: 1.3em !important; }
+
+.clm-row { display: flex; flex-direction: column; gap: 0.4rem; }
+.clm-row-label { font-size: 0.85em; font-weight: 600; opacity: 0.65; text-transform: uppercase; letter-spacing: 0.06em; }
+.clm-choices { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.clm-sheet .clm-choice {
+  flex: 1 1 auto;
+  min-width: 5.5rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--clm-radius);
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  background: transparent;
+  font-weight: 500;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.clm-sheet .clm-choice:active:not(:disabled) { transform: scale(0.96); }
+.clm-sheet .clm-choice.is-on { background: color-mix(in srgb, currentColor 16%, transparent); border-color: currentColor; font-weight: 700; }
+.clm-sheet .clm-mode-heat.is-on { border-color: var(--clm-heat); background: color-mix(in srgb, var(--clm-heat) 22%, transparent); }
+.clm-sheet .clm-mode-cool.is-on { border-color: var(--clm-cool); background: color-mix(in srgb, var(--clm-cool) 22%, transparent); }
+.clm-sheet .clm-mode-heat_cool.is-on, .clm-sheet .clm-mode-auto.is-on {
+  border-color: var(--clm-heat);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--clm-heat) 22%, transparent), color-mix(in srgb, var(--clm-cool) 22%, transparent));
+}
+
+.clm-sheet .clm-resume {
+  align-self: flex-start;
+  padding: 0.6rem 1.1rem;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: transparent;
+  font-weight: 600;
+}
+
+/* Per-theme touches. */
+.rpg .clm-sheet { --clm-radius: 0; --clm-heat: #ff8a3c; --clm-cool: #5cc8ff; }
+.rpg .clm-step { border-radius: 0; }
+.rpg .clm-resume { border-radius: 0; }
+.rpg .clm-row-label { color: var(--rpg-dim); opacity: 1; }
+.m3 .clm-sheet { --clm-radius: 16px; }
+.m3 .clm-row-label { color: var(--primary); opacity: 1; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.m3 .clm-choice.is-on:not(.clm-mode-heat, .clm-mode-cool, .clm-mode-heat_cool, .clm-mode-auto) {
+  background: var(--secondary-container, color-mix(in srgb, currentColor 16%, transparent));
+  border-color: transparent;
+}
+.cats .clm-sheet { --clm-radius: 18px; }
+.cats .clm-row-label { color: var(--cats-dim); opacity: 1; }
+.bt .clm-sheet { --clm-radius: 12px; }
+.bt .clm-set, .bt .clm-choice, .bt .clm-step, .bt .clm-resume { border-color: var(--edge, currentColor); }
+.bt .clm-set--heat { border-color: var(--clm-heat); }
+.bt .clm-set--cool { border-color: var(--clm-cool); }
+
+/* Heat/cool range on a room-control tile; tapping it opens the sheet. */
+.ctl-range { flex: 1; font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+.m3-stepper .ctl-range { width: 100%; height: 2.4em; border-radius: 999px; font-weight: 500; }
