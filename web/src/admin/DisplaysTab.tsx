@@ -130,6 +130,15 @@ function DisplayEditor(props: {
             ))}
           </div>
         )}
+        <label class="check">
+          <input
+            type="checkbox"
+            checked={d.showEventLocation}
+            onChange={(e) => set({ showEventLocation: (e.target as HTMLInputElement).checked })}
+          />
+          Show event locations, when the calendar has one
+        </label>
+        {isTablet && <p class="muted">Tap an event on the tablet to see its time, location and notes.</p>}
       </section>
 
       {d.kind === "kid" && (

@@ -4,6 +4,7 @@ import type { AgendaDay } from "../../../../shared/calendar.js";
 import type { PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
+import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { useAgenda, useForecast, useNow, useTasks } from "../../display/data.js";
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
 import type { ThemeProps } from "../../display/theme.js";
@@ -211,7 +212,13 @@ function FieldConditions(props: { conn: Connection | null; entities: HassEntitie
   );
 }
 
-function Expeditions(props: { agenda: AgendaDay[] | null; hasCalendars: boolean; now: Date }) {
+function Expeditions(props: {
+  agenda: AgendaDay[] | null;
+  hasCalendars: boolean;
+  now: Date;
+  showLocation: boolean;
+  tap: EventTap;
+}) {
   const days = (props.agenda ?? []).filter((d, i) => i === 0 || d.events.length > 0).slice(0, 3);
   const label = (d: Date) => {
     const diff = Math.round((d.getTime() - new Date(props.now.getFullYear(), props.now.getMonth(), props.now.getDate()).getTime()) / 86_400_000);
@@ -232,9 +239,9 @@ function Expeditions(props: { agenda: AgendaDay[] | null; hasCalendars: boolean;
             ) : (
               <ul>
                 {d.events.slice(0, 4).map((e) => (
-                  <li key={`${e.title}-${e.start.getTime()}`}>
+                  <li key={`${e.title}-${e.start.getTime()}`} {...props.tap(e)} class="ev-tap">
                     <span class="bt-when">{e.allDay ? "all day" : e.start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>
-                    <span>{e.title}</span>
+                    <EventLabel event={e} showLocation={props.showLocation} />
                   </li>
                 ))}
               </ul>
@@ -293,6 +300,7 @@ export function BeetleDashboard(props: ThemeProps) {
   const [details, setDetails] = useState(false);
   const closeDetails = useMemo(() => () => setDetails(false), []);
   const agenda = useAgenda(conn, config.display.calendars, 7, epoch);
+  const eventDetails = useEventDetails();
   const tiles = config.display.entities.map((e) => toTile(e, entities[e], config.display.entityNames[e]));
 
   return (
@@ -318,7 +326,13 @@ export function BeetleDashboard(props: ThemeProps) {
         <Specimens id={props.id} config={config} beetle={beetle} />
         <div class="bt-col">
           <FieldConditions conn={conn} entities={entities} config={config} />
-          <Expeditions agenda={agenda} hasCalendars={config.display.calendars.length > 0} now={now} />
+          <Expeditions
+          agenda={agenda}
+          hasCalendars={config.display.calendars.length > 0}
+          now={now}
+          showLocation={config.display.showEventLocation}
+          tap={eventDetails.tap}
+        />
         </div>
       </main>
 
@@ -330,6 +344,7 @@ export function BeetleDashboard(props: ThemeProps) {
         </nav>
       )}
 
+      {eventDetails.open && <EventDetails event={eventDetails.open} entities={entities} onClose={eventDetails.close} />}
       {details && <BeetleDetails beetle={beetle} onClose={closeDetails} />}
 
       {status.state !== "connected" && <div class="bt-conn">{status.state === "connecting" ? "Connecting…" : status.message}</div>}

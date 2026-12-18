@@ -5,6 +5,7 @@ import { isDark } from "../../../../shared/sun.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
 import { useAgenda, useForecast, useNow } from "../../display/data.js";
+import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
 import type { ThemeProps } from "../../display/theme.js";
 import "@fontsource/roboto/400.css";
@@ -89,7 +90,13 @@ function dayLabel(d: Date, now: Date) {
   return d.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
 }
 
-function AgendaCard(props: { agenda: AgendaDay[] | null; hasCalendars: boolean; now: Date }) {
+function AgendaCard(props: {
+  agenda: AgendaDay[] | null;
+  hasCalendars: boolean;
+  now: Date;
+  showLocation: boolean;
+  tap: EventTap;
+}) {
   const days = (props.agenda ?? []).filter((d, i) => i === 0 || d.events.length > 0);
   return (
     <section class="m3-card m3-agenda">
@@ -108,11 +115,15 @@ function AgendaCard(props: { agenda: AgendaDay[] | null; hasCalendars: boolean; 
               ) : (
                 <ul>
                   {d.events.map((e) => (
-                    <li key={`${e.title}-${e.start.getTime()}`} class={e.allDay ? "is-allday" : ""}>
+                    <li
+                      key={`${e.title}-${e.start.getTime()}`}
+                      {...props.tap(e)}
+                      class={`ev-tap ${e.allDay ? "is-allday" : ""}`}
+                    >
                       <span class="m3-agenda-time">
                         {e.allDay ? "All day" : e.start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                       </span>
-                      <span class="m3-agenda-title">{e.title}</span>
+                      <EventLabel event={e} showLocation={props.showLocation} class="m3-agenda-title" />
                     </li>
                   ))}
                 </ul>
@@ -179,6 +190,7 @@ export function MaterialDashboard(props: ThemeProps) {
   const now = useNow(10_000);
   const dark = isDark(config.display.themeSchedule, entities["sun.sun"], now);
   const agenda = useAgenda(conn, config.display.calendars, 7, epoch);
+  const eventDetails = useEventDetails();
   const tiles = config.display.entities.map((e) => toTile(e, entities[e], config.display.entityNames[e]));
 
   return (
@@ -209,7 +221,13 @@ export function MaterialDashboard(props: ThemeProps) {
 
       <main class="m3-grid">
         <WeatherCard conn={conn} entities={entities} weatherEntity={config.display.weatherEntity} alertsEntity={config.display.weatherAlertsEntity} />
-        <AgendaCard agenda={agenda} hasCalendars={config.display.calendars.length > 0} now={now} />
+        <AgendaCard
+          agenda={agenda}
+          hasCalendars={config.display.calendars.length > 0}
+          now={now}
+          showLocation={config.display.showEventLocation}
+          tap={eventDetails.tap}
+        />
         <section class="m3-card m3-controls">
           <h2 class="m3-title">Room</h2>
           {tiles.length === 0 ? (
@@ -223,6 +241,8 @@ export function MaterialDashboard(props: ThemeProps) {
           )}
         </section>
       </main>
+
+      {eventDetails.open && <EventDetails event={eventDetails.open} entities={entities} onClose={eventDetails.close} />}
     </div>
   );
 }

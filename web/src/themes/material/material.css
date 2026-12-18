@@ -130,3 +130,10 @@
   .m3-controls { grid-column: span 2; }
 }
 .m3-weather-icon { filter: drop-shadow(0 6px 16px rgba(170, 90, 230, 0.45)); }
+
+/* Event details sheet */
+.m3 .ev-backdrop { background: rgb(0 0 0 / 0.35); backdrop-filter: blur(4px); }
+.m3 .ev-sheet { background: var(--surface-container-high); color: var(--on-surface); border-radius: 28px; box-shadow: var(--shadow); }
+.m3 .ev-sheet-title { font-weight: 500; }
+.m3 .ev-facts dt { color: var(--primary); opacity: 1; font-weight: 500; }
+.m3 .ev-notes { color: var(--on-surface-variant); opacity: 1; }

@@ -56,6 +56,19 @@ describe("control display names", () => {
   });
 });
 
+describe("event location option", () => {
+  it("is off by default and kept when turned on", () => {
+    const c = normalizeConfig({
+      displays: [
+        { id: "a", kind: "parent" },
+        { id: "b", kind: "parent", showEventLocation: true },
+        { id: "c", kind: "parent", showEventLocation: "yes" },
+      ],
+    });
+    expect(c.displays.map((d) => d.showEventLocation)).toEqual([false, true, false]);
+  });
+});
+
 describe("ConfigStore", () => {
   it("masks tokens for the admin page and keeps them when the mask is sent back", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "hadash-"));

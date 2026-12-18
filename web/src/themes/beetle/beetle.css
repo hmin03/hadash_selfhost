@@ -154,3 +154,19 @@
   .bt-col > * { flex: 1; }
   .bt-tags { flex-wrap: wrap; }
 }
+
+/* Event details: a page torn from the journal */
+.bt .ev-backdrop { background: rgb(43 33 24 / 0.45); }
+.bt .ev-sheet {
+  background: #fbf6e9;
+  background-image: repeating-linear-gradient(transparent 0 1.9em, rgb(63 90 44 / 0.08) 1.9em calc(1.9em + 1px));
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 0 1.2rem 3rem rgb(43 33 24 / 0.35);
+}
+.bt .ev-sheet-title { font-family: Caveat, cursive; font-size: 2.2em; color: var(--bark); line-height: 1; }
+.bt .ev-facts dt { font-family: Caveat, cursive; font-size: 1.25em; color: var(--moss); opacity: 1; line-height: 1.1; }
+.bt .ev-notes { font-family: Caveat, cursive; font-size: 1.4em; line-height: 1.15; opacity: 1; }
+.bt .ev-close { color: var(--ink-2); opacity: 1; }
+.bt .ev-loc { font-style: italic; color: var(--ink-2); opacity: 1; }

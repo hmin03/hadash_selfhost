@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAgenda } from "../shared/calendar.js";
+import { buildAgenda, describeWhen, plainText } from "../shared/calendar.js";
 import { hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../shared/weather.js";
 
 describe("parseWeatherAlerts", () => {
@@ -34,7 +34,7 @@ describe("parseWeatherAlerts", () => {
 
 describe("buildAgenda", () => {
   const now = new Date(2026, 11, 18, 9, 0);
-  it("groups by day, keeps titles only, all-day first, de-duplicated", () => {
+  it("groups by day, all-day first, de-duplicated", () => {
     const days = buildAgenda(
       {
         "calendar.family": {
@@ -56,12 +56,84 @@ describe("buildAgenda", () => {
     expect(days[0]?.events[0]?.allDay).toBe(true);
     expect(days[1]?.events).toEqual([]);
     expect(days[2]?.events.map((e) => e.title)).toEqual(["Grandma visit"]);
-    expect(JSON.stringify(days)).not.toContain("secret");
+  });
+
+  it("keeps end, location and a plain-text description, filling gaps from duplicates", () => {
+    const start = new Date(2026, 11, 18, 15, 30);
+    const days = buildAgenda(
+      {
+        "calendar.family": {
+          events: [{ start: start.toISOString(), end: new Date(2026, 11, 18, 16, 30).toISOString(), summary: "Soccer" }],
+        },
+        "calendar.kids": {
+          events: [
+            {
+              start: start.toISOString(),
+              summary: "Soccer",
+              location: " Field 3, Riverside Park ",
+              description: "Bring <b>shin guards</b><br>Snacks: Lee &amp; Sam",
+            },
+          ],
+        },
+      },
+      now,
+      1,
+    );
+    expect(days[0]?.events).toHaveLength(1);
+    expect(days[0]?.events[0]).toMatchObject({
+      calendar: "calendar.family",
+      end: new Date(2026, 11, 18, 16, 30),
+      location: "Field 3, Riverside Park",
+      description: "Bring shin guards\nSnacks: Lee & Sam",
+    });
+  });
+
+  it("leaves location and description empty when the calendar has none", () => {
+    const days = buildAgenda({ "calendar.x": { events: [{ start: "2026-12-18", summary: "Pajama day" }] } }, now, 1);
+    expect(days[0]?.events[0]).toMatchObject({ location: "", description: "", end: null });
   });
 
   it("shows events that started before today on today", () => {
     const days = buildAgenda({ "calendar.x": { events: [{ start: "2026-12-16", summary: "Winter break" }] } }, now, 1);
     expect(days[0]?.events[0]).toMatchObject({ title: "Winter break", allDay: true });
+  });
+});
+
+describe("plainText", () => {
+  it("strips tags and collapses blank lines", () => {
+    expect(plainText("<p>One</p><p>Two</p>\n\n\n<a href=\"x\">link</a>")).toBe("One\nTwo\n\nlink");
+    expect(plainText(undefined)).toBe("");
+  });
+});
+
+describe("describeWhen", () => {
+  const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleString("en-US", o);
+  const long = (d: Date) => fmt(d, { weekday: "long", month: "long", day: "numeric" });
+  const time = (d: Date) => fmt(d, { hour: "numeric", minute: "2-digit" });
+
+  it("gives a time range on one day", () => {
+    const start = new Date(2026, 11, 18, 15, 30);
+    const end = new Date(2026, 11, 18, 16, 30);
+    expect(describeWhen({ start, end, allDay: false }, "en-US")).toBe(`${long(start)} · ${time(start)} – ${time(end)}`);
+  });
+
+  it("treats a one-day all-day event as all day, despite the exclusive end", () => {
+    const start = new Date(2026, 11, 18);
+    expect(describeWhen({ start, end: new Date(2026, 11, 19), allDay: true }, "en-US")).toBe(`${long(start)} · All day`);
+  });
+
+  it("names the last day of a multi-day all-day event", () => {
+    const text = describeWhen({ start: new Date(2026, 11, 16), end: new Date(2026, 11, 20), allDay: true }, "en-US");
+    expect(text).toContain("Dec 16");
+    expect(text).toContain("Dec 19");
+  });
+
+  it("shows real times for a timed event listed as all-day because it started earlier", () => {
+    const start = new Date(2026, 11, 17, 20, 0);
+    const end = new Date(2026, 11, 18, 10, 0);
+    const text = describeWhen({ start, end, allDay: true }, "en-US");
+    expect(text).toContain(time(start));
+    expect(text).toContain(time(end));
   });
 });
 
