@@ -50,6 +50,13 @@ const KIND_LABEL: Record<DisplayKind, string> = {
   generic: "Other",
 };
 
+/** The title each theme shows when none is set, as the input's placeholder. */
+function titlePlaceholder(d: DisplayConfig): string {
+  if (d.theme === "frame") return "No title";
+  if (d.theme === "beetle") return `${d.name}'s Field Journal`;
+  return d.name;
+}
+
 function Field(props: { label: string; hint?: string; children: preact.ComponentChildren }) {
   return (
     <label class="field">
@@ -85,6 +92,14 @@ function DisplayEditor(props: {
         <div class="grid2">
           <Field label="Name">
             <input value={d.name} onInput={(e) => set({ name: (e.target as HTMLInputElement).value })} />
+          </Field>
+          <Field label="Dashboard title" hint={`Shown at the top of the dashboard. Leave blank for the default${d.theme === "frame" ? " (no title)" : ""}.`}>
+            <input
+              value={d.title}
+              maxLength={60}
+              placeholder={titlePlaceholder(d)}
+              onInput={(e) => set({ title: (e.target as HTMLInputElement).value })}
+            />
           </Field>
           <Field label="Type">
             <select value={d.kind} onChange={(e) => set({ kind: (e.target as HTMLSelectElement).value as DisplayKind })}>

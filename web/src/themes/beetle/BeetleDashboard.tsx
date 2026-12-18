@@ -1,7 +1,7 @@
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { agendaDayLabel, type AgendaDay } from "../../../../shared/calendar.js";
-import type { PublicDisplayConfig } from "../../../../shared/types.js";
+import { dashboardTitle, type PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
 import { DueChip } from "../../display/DueChip.js";
@@ -306,7 +306,7 @@ export function BeetleDashboard(props: ThemeProps) {
   return (
     <div class="bt">
       <header class="bt-head">
-        <h1>{config.display.name}'s Field Journal</h1>
+        <h1>{dashboardTitle(config.display, `${config.display.name}'s Field Journal`)}</h1>
         <div class="bt-clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>
         <div class="bt-date">{now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>
       </header>
