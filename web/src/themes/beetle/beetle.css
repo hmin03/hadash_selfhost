@@ -51,7 +51,7 @@
 /* Beetle of the day */
 .bt-specimen { align-items: center; text-align: center; }
 .bt-pin { flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; }
-.bt-beetle-art { height: 100%; max-height: 15em; width: auto; filter: drop-shadow(3px 4px 2px rgb(43 33 24 / 0.25)); }
+.bt-beetle-art { height: 100%; max-height: 15em; width: 100%; max-width: 26em; filter: drop-shadow(3px 4px 2px rgb(43 33 24 / 0.25)); }
 .bt-label { border: 1.5px solid var(--ink); background: #fffaf0; padding: 0.3rem 0.9rem; transform: rotate(-1deg); }
 .bt-name { font-weight: 600; font-size: 1.1em; }
 .bt-latin { font-style: italic; color: var(--ink-2); font-size: 0.9em; }
@@ -117,3 +117,4 @@
   .bt-col > * { flex: 1; }
   .bt-tags { flex-wrap: wrap; }
 }
+

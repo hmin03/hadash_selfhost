@@ -6,6 +6,7 @@ import { CONDITION_LABEL, parseWeatherAlerts, weatherIcon, type ForecastDay } fr
 import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
 import { useAgenda, useForecast, useNow, useTasks, type Task } from "../../display/data.js";
 import type { ThemeProps } from "../../display/theme.js";
+import { Bursts, DarkWorld, LevelUp, type Burst } from "./effects.js";
 import { ControlSprite, HEART, Pixel, WeatherSprite } from "./pixels.js";
 import "@fontsource/pixelify-sans/400.css";
 import "@fontsource/pixelify-sans/700.css";
@@ -97,7 +98,7 @@ function WeatherBox(props: { config: PublicDisplayConfig; conn: Connection | nul
   );
 }
 
-function QuestBox(props: { id: string; config: PublicDisplayConfig }) {
+function QuestBox(props: { id: string; config: PublicDisplayConfig; onComplete: (el: HTMLElement, all: boolean) => void }) {
   const enabled = props.config.hasVikunja && props.config.display.vikunjaProjectId !== null;
   const { tasks, error, toggle } = useTasks(props.id, enabled);
   const [toast, setToast] = useState("");
@@ -107,9 +108,10 @@ function QuestBox(props: { id: string; config: PublicDisplayConfig }) {
   const done = sorted.filter((t) => t.done).length;
   const cursor = sorted.find((t) => !t.done)?.id;
 
-  const onTap = (t: Task) => {
+  const onTap = (t: Task, el: HTMLElement) => {
     toggle(t);
     if (!t.done) {
+      props.onComplete(el, done + 1 === sorted.length);
       setToast(done + 1 === sorted.length ? "* ALL QUESTS COMPLETE! LEVEL UP!" : "* Quest complete! +10 XP");
       clearTimeout(toastTimer.current);
       toastTimer.current = setTimeout(() => setToast(""), 3500);
@@ -138,8 +140,8 @@ function QuestBox(props: { id: string; config: PublicDisplayConfig }) {
           <ul class="rpg-quest-list">
             {sorted.map((t) => (
               <li key={t.id}>
-                <button type="button" class={`rpg-quest ${t.done ? "is-done" : ""}`} onClick={() => onTap(t)}>
-                  <span class="rpg-cursor">{t.id === cursor ? <Pixel rows={HEART} size="1.1rem" /> : t.done ? "✓" : ""}</span>
+                <button type="button" class={`rpg-quest ${t.done ? "is-done" : ""}`} onClick={(e) => onTap(t, e.currentTarget)}>
+                  <span class="rpg-cursor">{t.id === cursor ? <Pixel rows={HEART} size="1.1rem" class="rpg-beat" /> : t.done ? "✓" : ""}</span>
                   <span class="rpg-quest-title">{t.title}</span>
                 </button>
               </li>
@@ -233,15 +235,40 @@ export function RpgDashboard(props: ThemeProps) {
   const now = useNow();
   const agenda = useAgenda(conn, config.display.calendars, 7, epoch);
   const tiles = config.display.entities.map((e) => toTile(e, entities[e]));
+  const [bursts, setBursts] = useState<Burst[]>([]);
+  const [shake, setShake] = useState(0);
+  const [levelUp, setLevelUp] = useState(false);
+
+  const onComplete = (el: HTMLElement, all: boolean) => {
+    const r = el.getBoundingClientRect();
+    const b = { id: Date.now(), x: r.left + 24, y: r.top + r.height / 2 };
+    setBursts((list) => [...list, b]);
+    setTimeout(() => setBursts((list) => list.filter((x) => x.id !== b.id)), 900);
+    setShake(b.id);
+    if (all) setLevelUp(true);
+  };
+  const time = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const [hh, mm] = time.split(":");
 
   return (
-    <div class="rpg">
+    <div class={`rpg ${shake ? "is-shaking" : ""}`} onAnimationEnd={(e) => e.target === e.currentTarget && setShake(0)}>
+      <DarkWorld />
       <header class="rpg-head">
         <div class="rpg-name">
           <span>{config.display.name}</span>
           <span class="rpg-lv">LV {now.getDate()}</span>
         </div>
-        <div class="rpg-clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>
+        <div class="rpg-clock">
+          {mm !== undefined ? (
+            <>
+              {hh}
+              <span class="rpg-colon">:</span>
+              {mm}
+            </>
+          ) : (
+            time
+          )}
+        </div>
         <div class="rpg-date">{now.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }).toUpperCase()}</div>
       </header>
 
@@ -257,7 +284,7 @@ export function RpgDashboard(props: ThemeProps) {
 
       <main class="rpg-main">
         <WeatherBox config={config} conn={conn} entities={entities} />
-        <QuestBox id={props.id} config={config} />
+        <QuestBox id={props.id} config={config} onComplete={onComplete} />
         <ScheduleBox agenda={agenda} hasCalendars={config.display.calendars.length > 0} now={now} />
       </main>
 
@@ -268,6 +295,9 @@ export function RpgDashboard(props: ThemeProps) {
           ))}
         </nav>
       )}
+
+      <Bursts bursts={bursts} />
+      {levelUp && <LevelUp onDone={() => setLevelUp(false)} />}
 
       {status.state !== "connected" && (
         <div class="rpg-conn">{status.state === "connecting" ? "* Connecting..." : `* ${status.message}`}</div>
