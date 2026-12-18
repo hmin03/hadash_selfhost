@@ -131,6 +131,8 @@ Nothing else is needed. The server only ever reads or updates tasks in the proje
 
 Doorbell: enable it per display under **Displays**, pick Frigate's person sensor and the go2rtc stream. Open `/d/<id>?doorbell=test` to preview the pop-up. Stream format defaults to MJPEG, which passes go2rtc's `/api/stream.mjpeg` straight through so the display never decodes video; pick MSE for H.264/H.265 streams. Either way, if the live view fails it falls back to a snapshot each second and retries a minute later.
 
+Kid themes: `cats` (cartoon cats, the default for kidS), `rpg` (pixel-art RPG) and `beetle`. An existing install keeps whatever theme a display already has, so switch kidS to `cats` under **Displays** to try it.
+
 Frame TV: set the display's theme to `frame` and add the Immich Kiosk URL under **Connections**. The radar uses RainViewer's free API (personal use only) and CARTO base map tiles, so the TV's browser needs internet access to `api.rainviewer.com`, `tilecache.rainviewer.com` and `basemaps.cartocdn.com`. The map centres on the home location set in HA.
 
 Backups: settings live in `./data/config.json` (mode 600). Back up that folder.

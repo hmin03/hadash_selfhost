@@ -4,7 +4,7 @@ import type { Catalog, VikunjaProject } from "./api.js";
 import { EntityPicker, EntitySelect } from "./EntityPicker.js";
 
 const THEMES: Record<DisplayKind, string[]> = {
-  kid: ["rpg", "beetle"],
+  kid: ["cats", "rpg", "beetle"],
   parent: ["material"],
   frame: ["frame"],
   generic: ["material"],

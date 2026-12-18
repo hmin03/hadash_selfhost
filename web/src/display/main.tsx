@@ -3,6 +3,7 @@ import { useMemo } from "preact/hooks";
 import { evaluateAlerts } from "../../../shared/alerts.js";
 import { displayIdFromPath } from "../lib/ha.js";
 import { BeetleDashboard } from "../themes/beetle/BeetleDashboard.js";
+import { CatsDashboard } from "../themes/cats/CatsDashboard.js";
 import { FrameDashboard } from "../themes/frame/FrameDashboard.js";
 import { MaterialDashboard } from "../themes/material/MaterialDashboard.js";
 import { RpgDashboard } from "../themes/rpg/RpgDashboard.js";
@@ -18,6 +19,7 @@ import "./display.css";
  * fall back to a simple clock-and-status shell.
  */
 const THEMES: Record<string, (p: ThemeProps) => preact.JSX.Element> = {
+  cats: CatsDashboard,
   rpg: RpgDashboard,
   beetle: BeetleDashboard,
   material: MaterialDashboard,
