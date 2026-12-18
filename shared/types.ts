@@ -5,6 +5,7 @@
  * SECRET_MASK when set, and the public display API never returns them.
  */
 
+import { garageCompanions } from "./garage.js";
 import { thermostatCompanions } from "./thermostat.js";
 
 export const SECRET_MASK = "__hadash_secret_set__";
@@ -99,6 +100,11 @@ export interface DisplayConfig {
    * means the dashboard shows Home Assistant's friendly name.
    */
   entityNames: Record<string, string>;
+  /**
+   * Room-control covers that are garage doors. Tapping one opens garage door
+   * controls (laid out for a ratgdo) instead of toggling it.
+   */
+  garageDoors: string[];
   /** calendar.* entities shown on this display. */
   calendars: string[];
   /** Show each event's location under its title in the calendar list. */
@@ -215,6 +221,11 @@ export function displayEntityAllowlist(
     const extra = thermostatCompanions(e);
     if (extra) ids.add(extra.comfortSelect).add(extra.clearHold);
   }
+  // A ratgdo's light and remote lockout are separate entities on its device.
+  for (const g of display.garageDoors ?? []) {
+    const extra = display.entities.includes(g) ? garageCompanions(g) : null;
+    if (extra) ids.add(extra.light).add(extra.lockRemotes);
+  }
   for (const c of display.calendars) ids.add(c);
   if (display.weatherEntity) ids.add(display.weatherEntity);
   if (display.weatherAlertsEntity) ids.add(display.weatherAlertsEntity);
@@ -252,6 +263,7 @@ export function defaultDisplay(
     areaId: "",
     entities: [],
     entityNames: {},
+    garageDoors: [],
     calendars: [],
     showEventLocation: false,
     calendarDays: kind === "frame" ? 2 : 7,

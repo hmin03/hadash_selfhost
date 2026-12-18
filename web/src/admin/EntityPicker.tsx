@@ -65,6 +65,9 @@ export function EntityPicker(props: {
   /** Display names keyed by entity id. Blank uses the Home Assistant name. */
   names: Record<string, string>;
   onNamesChange: (v: Record<string, string>) => void;
+  /** Covers marked as garage doors. */
+  garageDoors: string[];
+  onGarageDoorsChange: (v: string[]) => void;
 }) {
   const [query, setQuery] = useState("");
   const byId = useMemo(
@@ -125,6 +128,19 @@ export function EntityPicker(props: {
                     props.onNamesChange(next);
                   }}
                 />
+                {id.startsWith("cover.") && (
+                  <label class="check picker-garage" title="Tapping it opens garage door controls (open, stop, close, light, remote lockout) laid out for a ratgdo.">
+                    <input
+                      type="checkbox"
+                      checked={props.garageDoors.includes(id)}
+                      onChange={(e) => {
+                        const on = (e.target as HTMLInputElement).checked;
+                        props.onGarageDoorsChange(on ? [...props.garageDoors, id] : props.garageDoors.filter((x) => x !== id));
+                      }}
+                    />
+                    Garage door
+                  </label>
+                )}
               </span>
               <span class="row-actions">
                 <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">↑</button>

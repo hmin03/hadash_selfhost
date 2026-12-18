@@ -100,6 +100,7 @@ function normalizeDisplay(v: unknown, legacy: boolean): DisplayConfig | null {
     areaId: str(v.areaId),
     entities,
     entityNames: entityNames(v.entityNames, entities),
+    garageDoors: [...new Set(entityList(v.garageDoors))].filter((e) => e.startsWith("cover.") && entities.includes(e)),
     calendars: entityList(v.calendars).filter((e) => e.startsWith("calendar.")),
     showEventLocation: bool(v.showEventLocation, base.showEventLocation),
     calendarDays: Math.min(MAX_LOOKAHEAD_DAYS, Math.max(1, Math.round(num(v.calendarDays, base.calendarDays)))),

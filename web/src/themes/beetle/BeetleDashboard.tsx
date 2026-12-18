@@ -3,10 +3,10 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { agendaDayLabel, type AgendaDay } from "../../../../shared/calendar.js";
 import { dashboardTitle, type PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
-import { nudgeTemperature, setBrightness, rangeText, tapAction, toTile, type Tile } from "../../display/controls.js";
+import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, type Tile } from "../../display/controls.js";
 import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
-import { ClimatePanel, useClimatePanel } from "../../display/ClimatePanel.js";
+import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
 import { useAgenda, useForecast, useNow, useTasks } from "../../display/data.js";
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
 import type { ThemeProps } from "../../display/theme.js";
@@ -259,7 +259,7 @@ function Tag(props: { tile: Tile; conn: Connection | null; onOpen: (entityId: st
   const { tile, conn } = props;
   const [busy, setBusy] = useState(false);
   const press = () => {
-    if (tile.kind === "climate") return props.onOpen(tile.entityId);
+    if (opensSheet(tile)) return props.onOpen(tile.entityId);
     if (!conn) return;
     const p = tapAction(conn, tile);
     if (!p) return;
@@ -309,8 +309,8 @@ export function BeetleDashboard(props: ThemeProps) {
   const closeDetails = useMemo(() => () => setDetails(false), []);
   const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch);
   const eventDetails = useEventDetails();
-  const climate = useClimatePanel();
-  const tiles = config.display.entities.map((e) => toTile(e, entities[e], config.display.entityNames[e]));
+  const sheet = useControlSheet();
+  const tiles = displayTiles(config.display, entities);
 
   return (
     <div class={`bt ${props.dark ? "bt--dark" : ""}`}>
@@ -348,21 +348,13 @@ export function BeetleDashboard(props: ThemeProps) {
       {tiles.length > 0 && (
         <nav class="bt-tags">
           {tiles.map((t) => (
-            <Tag key={t.entityId} tile={t} conn={conn} onOpen={climate.show} />
+            <Tag key={t.entityId} tile={t} conn={conn} onOpen={sheet.show} />
           ))}
         </nav>
       )}
 
       {eventDetails.open && <EventDetails event={eventDetails.open} entities={entities} onClose={eventDetails.close} />}
-      {climate.open && (
-        <ClimatePanel
-          entityId={climate.open}
-          name={tiles.find((t) => t.entityId === climate.open)?.name ?? climate.open}
-          entities={entities}
-          conn={conn}
-          onClose={climate.close}
-        />
-      )}
+      {sheet.open && <ControlSheet entityId={sheet.open} tiles={tiles} entities={entities} conn={conn} onClose={sheet.close} />}
       {details && <BeetleDetails beetle={beetle} onClose={closeDetails} />}
 
       {status.state !== "connected" && <div class="bt-conn">{status.state === "connecting" ? "Connecting…" : status.message}</div>}

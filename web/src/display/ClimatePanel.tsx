@@ -1,14 +1,7 @@
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { moveRange, moveTarget, readThermostat, thermostatActions as act, type Option, type Thermostat } from "./climate.js";
 import "./climate.css";
-
-/** Which thermostat's controls are open, if any. */
-export function useClimatePanel(): { open: string | null; show: (entityId: string) => void; close: () => void } {
-  const [open, setOpen] = useState<string | null>(null);
-  const close = useCallback(() => setOpen(null), []);
-  return { open, show: setOpen, close };
-}
 
 /** Setpoint taps are gathered for this long, then sent as one change. */
 const SEND_AFTER_MS = 800;

@@ -59,6 +59,7 @@ code { background: #eef0f3; padding: 0 0.25rem; border-radius: 0.25rem; }
 .picker-entity { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; min-width: 0; }
 .picker-entity > span { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
 .picker-alias { flex: 1 1 12rem; max-width: 18rem; }
+.picker-garage { flex: none; font-size: 0.9em; white-space: nowrap; }
 .picker-selected .missing { color: var(--bad); text-decoration: line-through; }
 .row-actions { display: inline-flex; gap: 0.25rem; }
 .row-actions button { padding: 0.1rem 0.45rem; }
