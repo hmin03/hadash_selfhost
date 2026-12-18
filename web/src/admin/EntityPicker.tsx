@@ -1,0 +1,161 @@
+import { useMemo, useState } from "preact/hooks";
+import type { Catalog, CatalogEntity } from "./api.js";
+
+const label = (e: CatalogEntity | undefined, id: string) => (e ? `${e.name} (${id})` : id);
+
+/** Single entity chooser backed by the HA catalog, with free text as a fallback. */
+export function EntitySelect(props: {
+  catalog: Catalog | null;
+  value: string;
+  onChange: (v: string) => void;
+  domains?: string[];
+  placeholder?: string;
+}) {
+  const listId = useMemo(() => `ents-${Math.random().toString(36).slice(2)}`, []);
+  const options = (props.catalog?.entities ?? []).filter(
+    (e) => !props.domains || props.domains.includes(e.domain),
+  );
+  return (
+    <>
+      <input
+        type="text"
+        list={listId}
+        value={props.value}
+        placeholder={props.placeholder ?? "entity_id"}
+        onInput={(e) => props.onChange((e.target as HTMLInputElement).value.trim())}
+      />
+      <datalist id={listId}>
+        {options.map((e) => (
+          <option key={e.entity_id} value={e.entity_id}>
+            {e.name}
+          </option>
+        ))}
+      </datalist>
+    </>
+  );
+}
+
+/** Domains that make sense as room controls on a tablet. */
+export const CONTROL_DOMAINS = [
+  "light",
+  "switch",
+  "fan",
+  "climate",
+  "cover",
+  "lock",
+  "media_player",
+  "scene",
+  "script",
+  "input_boolean",
+  "sensor",
+  "binary_sensor",
+  "vacuum",
+  "button",
+];
+
+/**
+ * Ordered multi-select of entities. Suggests the display's area first and
+ * lets you search everything else.
+ */
+export function EntityPicker(props: {
+  catalog: Catalog | null;
+  areaId: string;
+  value: string[];
+  onChange: (v: string[]) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const byId = useMemo(
+    () => new Map((props.catalog?.entities ?? []).map((e) => [e.entity_id, e])),
+    [props.catalog],
+  );
+  const selected = new Set(props.value);
+
+  const suggestions = (props.catalog?.entities ?? []).filter(
+    (e) => props.areaId && e.area_id === props.areaId && CONTROL_DOMAINS.includes(e.domain) && !selected.has(e.entity_id),
+  );
+
+  const q = query.trim().toLowerCase();
+  const results = q
+    ? (props.catalog?.entities ?? [])
+        .filter(
+          (e) =>
+            !selected.has(e.entity_id) &&
+            (e.entity_id.includes(q) || e.name.toLowerCase().includes(q)),
+        )
+        .slice(0, 30)
+    : [];
+
+  const move = (i: number, d: -1 | 1) => {
+    const next = [...props.value];
+    const j = i + d;
+    if (j < 0 || j >= next.length) return;
+    [next[i], next[j]] = [next[j]!, next[i]!];
+    props.onChange(next);
+  };
+
+  return (
+    <div class="picker">
+      {props.value.length === 0 ? (
+        <p class="muted">No entities yet.</p>
+      ) : (
+        <ol class="picker-selected">
+          {props.value.map((id, i) => (
+            <li key={id}>
+              <span class={byId.size && !byId.has(id) ? "missing" : ""} title={byId.size && !byId.has(id) ? "Not found in Home Assistant" : ""}>
+                {label(byId.get(id), id)}
+              </span>
+              <span class="row-actions">
+                <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">↑</button>
+                <button type="button" onClick={() => move(i, 1)} disabled={i === props.value.length - 1} aria-label="Move down">↓</button>
+                <button type="button" onClick={() => props.onChange(props.value.filter((x) => x !== id))} aria-label="Remove">✕</button>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {suggestions.length > 0 && (
+        <div class="picker-suggest">
+          <div class="picker-suggest-head">
+            <strong>In this area</strong>
+            <button type="button" onClick={() => props.onChange([...props.value, ...suggestions.map((e) => e.entity_id)])}>
+              Add all ({suggestions.length})
+            </button>
+          </div>
+          <div class="chips">
+            {suggestions.map((e) => (
+              <button type="button" class="chip" key={e.entity_id} onClick={() => props.onChange([...props.value, e.entity_id])}>
+                + {e.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <input
+        type="search"
+        placeholder={props.catalog ? "Search all entities…" : "Connect Home Assistant to search entities"}
+        value={query}
+        disabled={!props.catalog}
+        onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
+      />
+      {results.length > 0 && (
+        <ul class="picker-results">
+          {results.map((e) => (
+            <li key={e.entity_id}>
+              <button
+                type="button"
+                onClick={() => {
+                  props.onChange([...props.value, e.entity_id]);
+                  setQuery("");
+                }}
+              >
+                {e.name} <span class="muted">{e.entity_id}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

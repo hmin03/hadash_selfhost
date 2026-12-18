@@ -1,0 +1,105 @@
+import { useState } from "preact/hooks";
+import { SECRET_MASK, type Connections } from "../../../shared/types.js";
+import { api } from "./api.js";
+
+type Service = "ha" | "vikunja" | "go2rtc";
+
+function SecretInput(props: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  const isSet = props.value === SECRET_MASK;
+  return isSet ? (
+    <div class="secret-set">
+      <span>Saved ••••••••</span>
+      <button type="button" onClick={() => props.onChange("")}>Replace</button>
+    </div>
+  ) : (
+    <input
+      type="password"
+      autocomplete="off"
+      placeholder={props.placeholder}
+      value={props.value}
+      onInput={(e) => props.onChange((e.target as HTMLInputElement).value)}
+    />
+  );
+}
+
+function TestButton(props: { service: Service; body: { url: string; token?: string } }) {
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    setResult(null);
+    try {
+      setResult(await api.test(props.service, props.body));
+    } catch (e) {
+      setResult({ ok: false, message: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div class="test-row">
+      <button type="button" onClick={run} disabled={busy || !props.body.url}>
+        {busy ? "Testing…" : "Test connection"}
+      </button>
+      {result && <span class={result.ok ? "ok" : "bad"}>{result.message}</span>}
+    </div>
+  );
+}
+
+export function ConnectionsTab(props: {
+  value: Connections;
+  onChange: (c: Connections) => void;
+}) {
+  const c = props.value;
+  const set = <K extends keyof Connections>(key: K, patch: Partial<Connections[K]>) =>
+    props.onChange({ ...c, [key]: { ...c[key], ...patch } });
+
+  return (
+    <div class="cards">
+      <section class="card">
+        <h2>Home Assistant</h2>
+        <label>
+          URL
+          <input type="url" placeholder="http://192.168.1.10:8123" value={c.ha.url} onInput={(e) => set("ha", { url: (e.target as HTMLInputElement).value })} />
+        </label>
+        <label>
+          Long-lived access token
+          <SecretInput value={c.ha.token} placeholder="Profile → Security → Long-lived access tokens" onChange={(token) => set("ha", { token })} />
+        </label>
+        <TestButton service="ha" body={{ url: c.ha.url, token: c.ha.token }} />
+      </section>
+
+      <section class="card">
+        <h2>Vikunja</h2>
+        <label>
+          URL
+          <input type="url" placeholder="http://192.168.1.10:3456" value={c.vikunja.url} onInput={(e) => set("vikunja", { url: (e.target as HTMLInputElement).value })} />
+        </label>
+        <label>
+          API token
+          <SecretInput value={c.vikunja.token} placeholder="Settings → API Tokens (projects and tasks access)" onChange={(token) => set("vikunja", { token })} />
+        </label>
+        <TestButton service="vikunja" body={{ url: c.vikunja.url, token: c.vikunja.token }} />
+      </section>
+
+      <section class="card">
+        <h2>Frigate go2rtc</h2>
+        <label>
+          go2rtc URL
+          <input type="url" placeholder="http://192.168.1.10:1984" value={c.go2rtc.url} onInput={(e) => set("go2rtc", { url: (e.target as HTMLInputElement).value })} />
+        </label>
+        <p class="muted">Used for the doorbell pop-up. This is go2rtc's own API port (1984 by default), not Frigate's UI port.</p>
+        <TestButton service="go2rtc" body={{ url: c.go2rtc.url }} />
+      </section>
+
+      <section class="card">
+        <h2>Immich Kiosk</h2>
+        <label>
+          Kiosk URL
+          <input type="url" placeholder="http://192.168.1.10:3000" value={c.immichKiosk.url} onInput={(e) => set("immichKiosk", { url: (e.target as HTMLInputElement).value })} />
+        </label>
+        <p class="muted">Shown full-screen behind the Frame TV overlays. Include any query options you want, for example ?duration=60.</p>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,14 @@
+services:
+  hadash:
+    build: .
+    image: hadash-selfhost:latest
+    container_name: hadash
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+    environment:
+      TZ: America/Chicago
+      # Optional. Without it, /admin asks you to choose a password on first visit.
+      # ADMIN_PASSWORD: change-me

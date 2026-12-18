@@ -1,0 +1,15 @@
+html, body { margin: 0; height: 100%; background: #111; color: #eee; font-family: system-ui, sans-serif; overflow: hidden; }
+.hd-root { height: 100vh; display: flex; flex-direction: column; }
+.hd-shell { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; text-align: center; }
+.hd-clock { font-size: 6rem; font-weight: 200; line-height: 1; }
+.hd-date { font-size: 1.5rem; opacity: 0.8; }
+.hd-shell h1 { font-weight: 500; margin: 2rem 0 0; }
+.hd-status { opacity: 0.8; }
+.hd-status--error, .hd-error { color: #ff8a80; }
+.hd-note { opacity: 0.5; font-size: 0.9rem; }
+
+.hd-alerts { display: flex; flex-direction: column; }
+.hd-alert { padding: 0.75rem 1.25rem; font-size: 1.25rem; font-weight: 600; }
+.hd-alert--critical { background: #c62828; color: #fff; }
+.hd-alert--warning { background: #f9a825; color: #1d1d1d; }
+.hd-alert--info { background: #1565c0; color: #fff; }

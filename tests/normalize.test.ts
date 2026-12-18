@@ -1,0 +1,50 @@
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { normalizeConfig } from "../server/src/config/normalize.js";
+import { ConfigStore } from "../server/src/config/store.js";
+import { SECRET_MASK } from "../shared/types.js";
+
+describe("normalizeConfig", () => {
+  it("seeds the five planned displays when there is no config", () => {
+    expect(normalizeConfig(undefined).displays.map((d) => d.id)).toEqual(["kidS", "kidL", "parentS", "parentH", "frame"]);
+  });
+
+  it("drops bad ids, bad URLs and unknown displays in alert rules", () => {
+    const c = normalizeConfig({
+      connections: { ha: { url: "javascript:alert(1)", token: "t" }, vikunja: { url: "http://v:3456/", token: "" } },
+      displays: [
+        { id: "kidS", kind: "kid", entities: ["light.a", "not an entity", "light.a"], calendars: ["calendar.x", "light.a"] },
+        { id: "../etc", kind: "kid" },
+      ],
+      alertRules: [{ id: "r", entityId: "sensor.x", displays: ["kidS", "ghost"] }],
+    });
+    expect(c.connections.ha.url).toBe("");
+    expect(c.connections.vikunja.url).toBe("http://v:3456");
+    expect(c.displays.map((d) => d.id)).toEqual(["kidS"]);
+    expect(c.displays[0]?.entities).toEqual(["light.a"]);
+    expect(c.displays[0]?.calendars).toEqual(["calendar.x"]);
+    expect(c.alertRules[0]?.displays).toEqual(["kidS"]);
+  });
+});
+
+describe("ConfigStore", () => {
+  it("masks tokens for the admin page and keeps them when the mask is sent back", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "hadash-"));
+    const store = await ConfigStore.open(dir);
+    const cfg = store.get();
+    await store.update({ ...cfg, connections: { ...cfg.connections, ha: { url: "http://ha:8123", token: "secret-token" } } });
+
+    const masked = store.masked();
+    expect(masked.connections.ha.token).toBe(SECRET_MASK);
+    expect(JSON.stringify(masked)).not.toContain("secret-token");
+
+    await store.update(masked);
+    expect(store.get().connections.ha.token).toBe("secret-token");
+    expect(JSON.parse(await readFile(path.join(dir, "config.json"), "utf8")).connections.ha.token).toBe("secret-token");
+
+    const pub = store.publicDisplay("kidS");
+    expect(JSON.stringify(pub)).not.toContain("secret-token");
+  });
+});
