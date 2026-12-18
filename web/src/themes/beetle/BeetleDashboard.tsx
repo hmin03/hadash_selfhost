@@ -13,9 +13,10 @@ import { BeetleArt, StageArt, stageFor } from "./art.js";
 import { beetleOfTheDay, type BeetleFact, type DailyBeetle } from "./facts.js";
 import "@fontsource/caveat/600.css";
 import "@fontsource/caveat/700.css";
-import "@fontsource/lora/400.css";
-import "@fontsource/lora/400-italic.css";
-import "@fontsource/lora/600.css";
+import "@fontsource/fredoka/400.css";
+import "@fontsource/fredoka/500.css";
+import "@fontsource/fredoka/600.css";
+import "@fontsource/fredoka/700.css";
 import "./beetle.css";
 import { WeatherFx, isNightFromSun } from "../../display/WeatherFx.js";
 
@@ -166,7 +167,7 @@ function FieldConditions(props: { conn: Connection | null; entities: HassEntitie
   const today = forecast[0];
   return (
     <Page title="Field conditions" class="bt-weather wxfx-host">
-      {weatherEntity && <WeatherFx condition={entity?.state} night={isNightFromSun(props.entities)} look="sketch" />}
+      {weatherEntity && <WeatherFx condition={entity?.state} night={isNightFromSun(props.entities)} look="cartoon" />}
       {!weatherEntity ? (
         <p class="bt-muted">Choose a weather entity in /admin.</p>
       ) : (

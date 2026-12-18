@@ -1,28 +1,43 @@
-/* Beetle theme: a naturalist's field journal. */
+/* Beetle theme: a cartoon bug-explorer's sticker book.
+   Thick ink outlines, chunky offset shadows, bright garden colours and
+   bouncy rounded type. --line is the outline colour and --ink the text
+   colour; they're the same by day and split at night. */
 .bt {
-  --paper: #f3ead2;
-  --paper-2: #ebdfc0;
-  --ink: #2b2118;
-  --ink-2: #6b5a45;
-  --moss: #3f5a2c;
-  --moss-2: #6d8a4a;
-  --bark: #7a4e2d;
-  --shell: #2e7d6f;
-  --amber: #c98a1b;
-  --rust: #a8431f;
+  --paper: #e3f3c9;
+  --dot: rgb(91 165 60 / 0.16);
+  --card: #fffdf3;
+  --ink: #23301b;
+  --ink-2: #5d6b4e;
+  --line: #23301b;
+  --edge: var(--line);
+  --shade: var(--line);
+  --leaf: #7ccb52;
+  --leaf-2: #d7f0bf;
+  --moss: #2f7d32;
+  --sun: #ffd23f;
+  --sun-2: #fff1b8;
+  --sky: #6ec8f0;
+  --sky-2: #d9f1fb;
+  --coral: #ff8a65;
+  --coral-2: #ffe0d4;
+  --berry: #b0479f;
+  --shell: #1f8fc0;
+  --amber: #d98a00;
+  --rust: #d9452b;
+  --pop: 0.32rem;
   position: fixed;
   inset: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.8rem;
-  padding: 0.9rem 1.2rem 1rem;
+  gap: 0.9rem;
+  padding: 0.8rem 1.2rem 1rem;
   background:
-    radial-gradient(circle at 15% 10%, rgb(255 255 255 / 0.35), transparent 40%),
-    radial-gradient(circle at 85% 90%, rgb(122 78 45 / 0.12), transparent 45%),
-    repeating-linear-gradient(0deg, transparent 0 31px, rgb(63 90 44 / 0.07) 31px 32px),
+    radial-gradient(circle, var(--dot) 0.22rem, transparent 0.26rem) 0 0 / 1.6rem 1.6rem,
+    radial-gradient(circle, var(--dot) 0.22rem, transparent 0.26rem) 0.8rem 0.8rem / 1.6rem 1.6rem,
     var(--paper);
   color: var(--ink);
-  font-family: Lora, Georgia, serif;
+  font-family: Fredoka, "Comic Sans MS", system-ui, sans-serif;
+  font-weight: 500;
   font-size: clamp(13px, 1.3vw, 20px);
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -31,40 +46,143 @@
 .bt button { font: inherit; color: inherit; border: none; background: none; cursor: pointer; padding: 0; }
 .bt ul { list-style: none; margin: 0; padding: 0; }
 .bt p, .bt h1, .bt h2, .bt h3 { margin: 0; }
-.bt-muted { color: var(--ink-2); font-style: italic; }
+.bt-muted { color: var(--ink-2); }
 .hd-icon { width: 1em; height: 1em; display: block; }
 
-.bt-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; border-bottom: 2px solid var(--moss); padding-bottom: 0.4rem; }
-.bt-head h1 { font-family: Caveat, cursive; font-size: 2.3em; color: var(--moss); font-weight: 700; }
-.bt-clock { font-family: Caveat, cursive; font-size: 3em; font-weight: 700; line-height: 0.9; }
-.bt-date { justify-self: end; font-style: italic; color: var(--ink-2); }
+/* Header: a big outlined title, the clock on a sunny sticker, the date on a pill. */
+.bt-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; }
+.bt-head h1 {
+  font-size: 2.2em;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--leaf);
+  /* An outline drawn with shadows, so it hugs the letters without eating them. */
+  text-shadow:
+    2px 0 0 var(--edge), -2px 0 0 var(--edge), 0 2px 0 var(--edge), 0 -2px 0 var(--edge),
+    1.5px 1.5px 0 var(--edge), -1.5px 1.5px 0 var(--edge), 1.5px -1.5px 0 var(--edge), -1.5px -1.5px 0 var(--edge),
+    4px 5px 0 var(--shade);
+  letter-spacing: 0.01em;
+}
+.bt-clock {
+  font-size: 2.6em;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0.12em 0.55em 0.16em;
+  background: var(--sun);
+  color: var(--line);
+  border: 3px solid var(--edge);
+  border-radius: 999px;
+  box-shadow: var(--pop) var(--pop) 0 var(--shade);
+  transform: rotate(-1.5deg);
+}
+.bt-date { justify-self: end; padding: 0.3em 0.9em; background: var(--card); border: 3px solid var(--edge); border-radius: 999px; box-shadow: 0.2rem 0.2rem 0 var(--shade); font-weight: 600; }
 
-.bt-banners { display: flex; flex-direction: column; gap: 0.4rem; }
-.bt-banner { padding: 0.5rem 1rem; border: 2px dashed var(--amber); background: #fff4d6; font-weight: 600; transform: rotate(-0.3deg); }
-.bt-banner--critical { border-color: var(--rust); background: #fbe1d6; color: var(--rust); }
+/* Alerts: comic-book callouts. */
+.bt-banners { display: flex; flex-direction: column; gap: 0.5rem; }
+.bt-banner { padding: 0.5rem 1rem; border: 3px solid var(--edge); border-radius: 1rem; background: var(--sun-2); font-weight: 600; box-shadow: 0.25rem 0.25rem 0 var(--shade); transform: rotate(-0.4deg); }
+.bt-banner::before { content: "!"; display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; margin-right: 0.6em; border: 2.5px solid var(--edge); border-radius: 50%; background: var(--sun); color: var(--line); font-weight: 700; }
+.bt-banner--critical { background: var(--coral-2); color: var(--rust); }
+.bt-banner--critical::before { background: var(--coral); }
 
-.bt-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 1rem; }
-.bt-col { display: flex; flex-direction: column; gap: 1rem; min-height: 0; }
-.bt-page { position: relative; background: rgb(255 255 255 / 0.45); border: 1.5px solid rgb(107 90 69 / 0.35); border-radius: 6px; padding: 0.9rem 1rem; box-shadow: 2px 3px 0 rgb(107 90 69 / 0.15); display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; overflow: hidden; }
-.bt-h { font-family: Caveat, cursive; font-size: 1.7em; font-weight: 700; color: var(--bark); line-height: 1; }
+.bt-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 1.1rem; }
+.bt-col { display: flex; flex-direction: column; gap: 1.1rem; min-height: 0; }
+
+/* Cards: thick outline, chunky offset shadow, polka dots in the card's colour. */
+.bt-page {
+  --accent: var(--leaf);
+  --accent-2: var(--leaf-2);
+  position: relative;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent) 0.16rem, transparent 0.2rem) 0 0 / 1.3rem 1.3rem,
+    var(--card);
+  border: 3px solid var(--edge);
+  border-radius: 1.4rem;
+  padding: 0.8rem 1rem 0.9rem;
+  box-shadow: var(--pop) var(--pop) 0 var(--shade);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  overflow: hidden;
+}
+.bt-tasks { --accent: var(--sun); --accent-2: var(--sun-2); }
+.bt-weather { --accent: var(--sky); --accent-2: var(--sky-2); }
+.bt-cal { --accent: var(--coral); --accent-2: var(--coral-2); }
+/* Card titles are sticker tabs in the card's colour. */
+.bt-h {
+  align-self: flex-start;
+  font-size: 1.25em;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--line);
+  background: var(--accent, var(--leaf));
+  padding: 0.2em 0.85em 0.25em;
+  border: 3px solid var(--edge);
+  border-radius: 999px;
+  box-shadow: 0.18rem 0.2rem 0 var(--shade);
+  transform: rotate(-2deg);
+}
 
 /* Beetle of the day */
 .bt-specimen { align-items: center; text-align: center; }
-.bt-pin { flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; }
-.bt-beetle-art { height: 100%; max-height: 15em; width: auto; filter: drop-shadow(3px 4px 2px rgb(43 33 24 / 0.25)); }
-.bt-label { border: 1.5px solid var(--ink); background: #fffaf0; padding: 0.3rem 0.9rem; transform: rotate(-1deg); }
-.bt-name { font-weight: 600; font-size: 1.1em; }
-.bt-latin { font-style: italic; color: var(--ink-2); font-size: 0.9em; }
-.bt-notes { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.7rem; margin: 0; text-align: left; font-size: 0.9em; }
-.bt-notes dt { font-family: Caveat, cursive; font-size: 1.25em; color: var(--moss); line-height: 1.1; }
+.bt-specimen .bt-h { align-self: center; }
+.bt-pin { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: center; }
+/* A sunburst behind the beetle. */
+.bt-pin::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100%, 15em);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(var(--sun-2) 0 15deg, color-mix(in srgb, var(--sun) 55%, var(--sun-2)) 15deg 30deg);
+  border: 3px solid var(--edge);
+  box-shadow: 0.25rem 0.25rem 0 var(--shade);
+  animation: bt-spin 60s linear infinite;
+}
+/* The drawings stay as drawn; a white sticker outline makes them pop, by day and by night. */
+.bt-beetle-art {
+  position: relative;
+  height: 100%;
+  max-height: 15em;
+  width: auto;
+  filter:
+    drop-shadow(2.5px 0 0 #fff) drop-shadow(-2.5px 0 0 #fff) drop-shadow(0 2.5px 0 #fff) drop-shadow(0 -2.5px 0 #fff)
+    drop-shadow(0 0 1px var(--shade)) drop-shadow(4px 5px 0 rgb(0 0 0 / 0.28));
+}
+.bt-pin .bt-beetle-art { max-height: 12.5em; animation: bt-wiggle 3.2s ease-in-out infinite; transform-origin: 50% 80%; }
+.bt-label { border: 3px solid var(--edge); background: var(--card); border-radius: 0.9rem; padding: 0.3rem 1rem 0.35rem; box-shadow: 0.2rem 0.22rem 0 var(--shade); transform: rotate(-2deg); }
+.bt-name { font-weight: 700; font-size: 1.15em; line-height: 1.15; }
+.bt-latin { font-style: italic; font-weight: 400; color: var(--ink-2); font-size: 0.85em; }
+.bt-notes { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 0.6rem; margin: 0; text-align: left; font-size: 0.9em; align-items: center; }
+.bt-notes dt { justify-self: end; padding: 0 0.6em; font-size: 0.85em; font-weight: 700; color: var(--line); background: var(--leaf-2); border: 2px solid var(--edge); border-radius: 999px; line-height: 1.5; }
 .bt-notes dd { margin: 0; }
-.bt-fact { font-family: Caveat, cursive; font-size: 1.45em; line-height: 1.15; color: var(--ink); }
-.bt-specimen-tap { all: unset; box-sizing: border-box; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.bt-specimen-tap:active .bt-beetle-art { transform: scale(0.97); }
-.bt-more { font-family: Caveat, cursive; font-size: 1.1em; color: var(--moss); opacity: 0.8; }
+/* The fun fact is a speech bubble from the beetle. */
+.bt-fact {
+  position: relative;
+  margin-top: 0.4rem;
+  padding: 0.45rem 0.9rem 0.5rem;
+  background: var(--card);
+  border: 3px solid var(--edge);
+  border-radius: 1.1rem;
+  font-family: Caveat, cursive;
+  font-weight: 700;
+  font-size: 1.45em;
+  line-height: 1.1;
+  color: var(--ink);
+  box-shadow: 0.2rem 0.22rem 0 var(--shade);
+}
+.bt-fact::before, .bt-fact::after { content: ""; position: absolute; left: 50%; border: solid transparent; }
+.bt-fact::before { bottom: 100%; margin-left: -0.75rem; border-width: 0 0.75rem 0.9rem; border-bottom-color: var(--edge); }
+.bt-fact::after { bottom: calc(100% - 4px); margin-left: -0.5rem; border-width: 0 0.5rem 0.62rem; border-bottom-color: var(--card); }
+.bt-specimen-tap { all: unset; box-sizing: border-box; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.55rem; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.bt-specimen-tap:active .bt-pin .bt-beetle-art { animation: bt-boing 0.4s ease; }
+.bt-more { font-size: 0.85em; font-weight: 600; color: var(--line); background: var(--leaf); padding: 0.15em 0.8em; border: 2.5px solid var(--edge); border-radius: 999px; box-shadow: 0.15rem 0.15rem 0 var(--shade); }
 
-/* Beetle details sheet */
-.bt-sheet-backdrop { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 3vmin; background: rgb(43 33 24 / 0.45); animation: bt-fade 0.2s ease; }
+/* Beetle details sheet: a giant sticker page that boings in. */
+.bt-sheet-backdrop { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 3vmin; background: rgb(35 48 27 / 0.45); animation: bt-fade 0.2s ease; }
 .bt-sheet {
   position: relative;
   width: min(60rem, 100%);
@@ -74,81 +192,124 @@
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: 1.5rem;
   padding: 1.6rem 1.8rem;
-  background: #fbf6e9;
-  background-image: repeating-linear-gradient(transparent 0 1.9em, rgb(63 90 44 / 0.08) 1.9em calc(1.9em + 1px));
-  border: 1.5px solid var(--ink);
-  border-radius: 6px;
-  box-shadow: 0 1.2rem 3rem rgb(43 33 24 / 0.35);
-  animation: bt-rise 0.25s ease;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--leaf) 16%, transparent) 0.16rem, transparent 0.2rem) 0 0 / 1.3rem 1.3rem,
+    var(--card);
+  border: 4px solid var(--edge);
+  border-radius: 1.8rem;
+  box-shadow: 0.6rem 0.6rem 0 var(--shade);
+  animation: bt-pop-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-.bt-sheet-close { position: absolute; top: 0.4rem; right: 0.7rem; font: inherit; font-size: 2em; line-height: 1; color: var(--ink-2); background: none; border: none; cursor: pointer; padding: 0.2rem 0.5rem; }
+.bt .bt-sheet-close, .bt .ev-close {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.8rem;
+  width: 2.2em;
+  height: 2.2em;
+  display: grid;
+  place-items: center;
+  font: inherit;
+  font-size: 1.2em;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--line);
+  background: var(--coral);
+  border: 3px solid var(--edge);
+  border-radius: 50%;
+  box-shadow: 0.15rem 0.15rem 0 var(--shade);
+  cursor: pointer;
+  padding: 0;
+}
 .bt-sheet-art { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; }
 .bt-sheet-art .bt-beetle-art { height: auto; width: 100%; max-height: 22em; }
 .bt-sheet-text { display: flex; flex-direction: column; gap: 0.7rem; }
-.bt-sheet .bt-notes { font-size: 1em; row-gap: 0.4rem; }
-.bt-h-sm { font-size: 1.4em; margin-top: 0.3rem; }
-.bt-facts { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 0.45rem; font-family: Caveat, cursive; font-size: 1.4em; line-height: 1.15; }
+.bt-sheet .bt-notes { font-size: 1em; row-gap: 0.45rem; }
+.bt-h-sm { --accent: var(--sun); font-size: 1.05em; margin-top: 0.3rem; }
+.bt-facts { margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; font-family: Caveat, cursive; font-weight: 700; font-size: 1.4em; line-height: 1.1; }
+.bt-facts li { position: relative; padding-left: 1.4em; }
+.bt-facts li::before { content: ""; position: absolute; left: 0.1em; top: 0.28em; width: 0.75em; height: 0.75em; border: 2px solid var(--edge); border-radius: 50%; background: var(--sun); }
 @keyframes bt-fade { from { opacity: 0; } }
-@keyframes bt-rise { from { transform: translateY(1.5rem); opacity: 0; } }
+@keyframes bt-pop-in { from { transform: scale(0.7) rotate(-3deg); opacity: 0; } }
 @media (orientation: portrait) { .bt-sheet { grid-template-columns: 1fr; } .bt-sheet-art .bt-beetle-art { max-height: 14em; } }
 
 /* Tasks */
-.bt-growth { display: flex; gap: 0.9rem; align-items: center; padding: 0.5rem; background: rgb(109 138 74 / 0.12); border-radius: 6px; }
-.bt-stage-art { width: 5em; height: 5em; flex: 0 0 auto; }
-.bt-stage-name { font-family: Caveat, cursive; font-size: 1.5em; color: var(--moss); font-weight: 700; line-height: 1; }
+.bt-growth { display: flex; gap: 0.9rem; align-items: center; padding: 0.55rem 0.8rem; background: var(--sun-2); border: 3px solid var(--edge); border-radius: 1rem; }
+.bt-stage-art { width: 5em; height: 5em; flex: 0 0 auto; animation: bt-wiggle 2.6s ease-in-out infinite; }
+.bt-stage-name { font-size: 1.3em; color: var(--moss); font-weight: 700; line-height: 1.1; }
 .bt-growth p { font-size: 0.95em; }
-.bt-steps { display: flex; gap: 0.35rem; margin-top: 0.4rem; }
-.bt-step { width: 1.6em; height: 0.45em; border-radius: 99px; background: rgb(63 90 44 / 0.2); }
-.bt-step.is-now, .bt-step:has(~ .is-now) { background: var(--moss); }
-.bt-checklist { display: flex; flex-direction: column; overflow-y: auto; }
-.bt-checklist button { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.5rem 0.2rem; text-align: left; border-bottom: 1px dashed rgb(107 90 69 / 0.35); font-size: 1.08em; }
-.bt-box { flex: 0 0 auto; width: 1.4em; height: 1.4em; border: 2px solid var(--ink); border-radius: 3px; display: grid; place-items: center; font-family: Caveat, cursive; font-size: 1.2em; font-weight: 700; color: var(--moss); line-height: 1; }
-.bt-checklist .is-done .bt-task { text-decoration: line-through; color: var(--ink-2); }
-.bt-due { margin-left: auto; flex: none; padding: 0 0.45rem; border: 1px solid var(--bark); border-radius: 0.3rem; color: var(--bark); font-size: 0.8em; font-style: italic; }
-.bt-due.is-overdue { border-color: var(--rust); color: var(--rust); }
-.bt-checklist .is-done .bt-box { background: rgb(109 138 74 / 0.2); }
+.bt-steps { display: flex; gap: 0.35rem; margin-top: 0.45rem; }
+.bt-step { width: 1.9em; height: 0.75em; border-radius: 99px; border: 2px solid var(--edge); background: var(--card); }
+.bt-step.is-now, .bt-step:has(~ .is-now) { background: var(--leaf); }
+.bt-checklist { display: flex; flex-direction: column; gap: 0.15rem; overflow-y: auto; padding: 0.1rem 0.3rem 0.3rem 0; }
+.bt-checklist button { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.45rem 0.3rem; text-align: left; border-bottom: 2.5px dotted color-mix(in srgb, var(--edge) 30%, transparent); font-size: 1.08em; }
+.bt-box { flex: 0 0 auto; width: 1.55em; height: 1.55em; border: 3px solid var(--edge); border-radius: 50%; background: var(--card); box-shadow: 0.12rem 0.14rem 0 var(--shade); display: grid; place-items: center; font-size: 1.05em; font-weight: 700; color: #fff; line-height: 1; }
+.bt-checklist button:active .bt-box { transform: translate(0.1rem, 0.12rem); box-shadow: none; }
+.bt-checklist .is-done .bt-task { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--ink-2); }
+.bt-checklist .is-done .bt-box { background: var(--leaf); color: var(--line); animation: bt-boing 0.4s ease; }
+.bt-due { margin-left: auto; flex: none; padding: 0 0.55rem; border: 2px solid var(--edge); border-radius: 999px; background: var(--sky-2); color: var(--line); font-size: 0.78em; font-weight: 600; }
+.bt-due.is-overdue { background: var(--coral); }
 
 /* Weather */
 .bt-wx-now { display: flex; align-items: center; gap: 0.8rem; }
-.bt-wx-icon { font-size: 3.6em; color: var(--shell); stroke-width: 1.5; }
-.bt-wx-temp { font-size: 2.4em; font-weight: 600; line-height: 1; }
-.bt-wx-cond { font-style: italic; color: var(--ink-2); text-transform: capitalize; }
-.bt-wx-hilo { margin-left: auto; display: flex; flex-direction: column; font-family: Caveat, cursive; font-size: 1.3em; text-align: right; }
-.bt-alert { font-weight: 600; color: var(--amber); }
-.bt-alert--extreme, .bt-alert--severe { color: var(--rust); }
-.bt-forecast { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: 0.85em; }
+.bt-wx-icon { font-size: 3.6em; color: var(--shell); stroke-width: 2.2; }
+.bt-wx-temp { font-size: 2.5em; font-weight: 700; line-height: 1; }
+.bt-wx-cond { color: var(--ink-2); font-weight: 600; text-transform: capitalize; }
+.bt-wx-hilo { margin-left: auto; display: flex; flex-direction: column; gap: 0.25rem; align-items: flex-end; font-size: 0.85em; font-weight: 600; }
+.bt-wx-hilo span { padding: 0 0.6em; border: 2px solid var(--edge); border-radius: 999px; background: var(--card); }
+.bt-wx-hilo span:first-child { background: var(--coral-2); }
+.bt-wx-hilo span:last-child { background: var(--sky-2); }
+.bt-alert { align-self: flex-start; font-weight: 600; font-size: 0.9em; padding: 0.1em 0.7em; border: 2px solid var(--edge); border-radius: 999px; background: var(--sun); color: var(--line); }
+.bt-alert--extreme, .bt-alert--severe { background: var(--coral); }
+.bt-forecast { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: 0.85em; font-weight: 600; }
 .bt-forecast > div { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; }
-.bt-fc-icon { font-size: 1.7em; color: var(--shell); }
-.bt-hourly { display: grid; grid-template-columns: repeat(6, 1fr); text-align: center; font-size: 0.78em; padding: 0.35rem 0; border-top: 1.5px dashed var(--ink-2); border-bottom: 1.5px dashed var(--ink-2); }
+.bt-fc-icon { font-size: 1.7em; color: var(--shell); stroke-width: 2.2; }
+.bt-hourly { display: grid; grid-template-columns: repeat(6, 1fr); text-align: center; font-size: 0.78em; padding: 0.35rem 0.2rem; background: color-mix(in srgb, var(--sky-2) 80%, transparent); border: 2.5px solid var(--edge); border-radius: 1rem; }
 .bt-hourly > div { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; }
-.bt-hour { color: var(--ink-2); font-style: italic; }
-.bt-hr-icon { font-size: 1.6em; color: var(--shell); }
-.bt-rain { color: var(--ink-2); font-size: 0.9em; }
+.bt-hour { color: var(--ink-2); font-weight: 600; }
+.bt-hr-icon { font-size: 1.6em; color: var(--shell); stroke-width: 2.2; }
+.bt-rain { color: var(--shell); font-weight: 600; font-size: 0.9em; }
 
 /* Calendar */
 .bt-cal { flex: 1; overflow-y: auto; }
-.bt-day h3 { font-family: Caveat, cursive; font-size: 1.3em; color: var(--moss); line-height: 1.1; }
-.bt-day li { display: flex; gap: 0.6rem; font-size: 0.95em; padding: 0.1rem 0; }
-.bt-when { flex: 0 0 4.8em; color: var(--ink-2); font-style: italic; }
+.bt-day + .bt-day { margin-top: 0.25rem; }
+.bt-day h3 { display: inline-block; margin-bottom: 0.15rem; font-size: 0.85em; font-weight: 700; color: var(--line); padding: 0 0.7em; background: var(--coral-2); border: 2px solid var(--edge); border-radius: 999px; line-height: 1.45; }
+.bt-day li { display: flex; gap: 0.6rem; font-size: 0.95em; padding: 0.12rem 0; }
+.bt-when { flex: 0 0 4.8em; color: var(--rust); font-weight: 600; }
 
-/* Room controls as specimen tags */
-.bt-tags { display: flex; gap: 0.8rem; overflow-x: auto; padding: 0.2rem 0.1rem 0.3rem; }
-.bt-tag { position: relative; flex: 1 0 9rem; max-width: 14rem; display: flex; flex-direction: column; background: #fffaf0; border: 1.5px solid var(--ink-2); border-radius: 4px 14px 14px 4px; padding-left: 0.8rem; box-shadow: 2px 2px 0 rgb(107 90 69 / 0.2); transition: background 0.2s, transform 0.1s; }
-.bt-tag.is-on { background: #e4eccd; border-color: var(--moss); }
+/* Room controls: chunky buttons that squish when pressed. */
+.bt-tags { display: flex; gap: 0.8rem; overflow-x: auto; padding: 0.2rem 0.4rem 0.5rem 0.1rem; }
+.bt-tag {
+  position: relative;
+  flex: 1 0 9rem;
+  max-width: 14rem;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 3px solid var(--edge);
+  border-radius: 1.2rem;
+  box-shadow: 0.25rem 0.3rem 0 var(--shade);
+  transition: background 0.2s, transform 0.08s, box-shadow 0.08s;
+}
+.bt-tag.is-on { background: var(--leaf-2); }
 .bt-tag.is-off { opacity: 0.5; }
-.bt-tag.is-busy { transform: rotate(-1.5deg); }
-.bt-tag-hole { position: absolute; left: 0.3rem; top: 50%; width: 0.55rem; height: 0.55rem; margin-top: -0.28rem; border-radius: 50%; border: 1.5px solid var(--ink-2); background: var(--paper); }
-.bt-tag-main { display: flex !important; align-items: center; gap: 0.6rem; padding: 0.6rem 0.6rem 0.6rem 0.4rem !important; text-align: left; }
-.bt-tag-icon { font-size: 1.7em; color: var(--bark); flex: 0 0 auto; }
-.bt-tag.is-on .bt-tag-icon { color: var(--moss); }
+.bt-tag.is-busy, .bt-tag:has(.bt-tag-main:active) { transform: translate(0.2rem, 0.25rem); box-shadow: 0.05rem 0.05rem 0 var(--shade); }
+/* A little indicator light, lit when the thing is on. */
+.bt-tag-hole { position: absolute; top: 0.5rem; right: 0.55rem; width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 2px solid var(--edge); background: var(--card); }
+.bt-tag.is-on .bt-tag-hole { background: var(--sun); box-shadow: 0 0 0.45rem var(--sun); }
+.bt-tag-main { display: flex !important; align-items: center; gap: 0.6rem; padding: 0.55rem 1.3rem 0.55rem 0.55rem !important; text-align: left; }
+.bt-tag-icon { font-size: 1.15em; width: 2em; height: 2em; padding: 0.42em; flex: 0 0 auto; color: var(--line); background: var(--sky-2); border: 2.5px solid var(--edge); border-radius: 50%; }
+.bt-tag.is-on .bt-tag-icon { background: var(--sun); }
 .bt-tag-text { display: flex; flex-direction: column; min-width: 0; }
-.bt-tag-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bt-tag-state { font-family: Caveat, cursive; font-size: 1.2em; line-height: 1; color: var(--ink-2); }
-.bt-tag-steps { display: flex; border-top: 1px dashed var(--ink-2); }
-.bt-tag-steps > * { flex: 1; text-align: center; padding: 0.2rem 0 !important; font-weight: 600; }
-.bt-tag-steps > * + * { border-left: 1px dashed var(--ink-2) !important; }
+.bt-tag-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+.bt-tag-state { font-size: 0.85em; font-weight: 600; line-height: 1.2; color: var(--ink-2); }
+.bt-tag-steps { display: flex; border-top: 2.5px solid var(--edge); }
+.bt-tag-steps > * { flex: 1; text-align: center; padding: 0.15rem 0 !important; font-weight: 700; font-size: 1.1em; }
+.bt-tag-steps > * + * { border-left: 2.5px solid var(--edge) !important; }
+.bt-tag-steps button:active { background: color-mix(in srgb, var(--line) 12%, transparent) !important; }
+.bt-tag-steps > :first-child:is(button) { border-bottom-left-radius: 0.9rem; }
+.bt-tag-steps > :last-child:is(button) { border-bottom-right-radius: 0.9rem; }
 
-.bt-conn { position: fixed; right: 1rem; bottom: 0.4rem; font-style: italic; color: var(--ink-2); font-size: 0.85em; }
+.bt-conn { position: fixed; right: 1rem; bottom: 0.4rem; padding: 0.1em 0.8em; color: var(--line); background: var(--sun); border: 2px solid var(--edge); border-radius: 999px; font-size: 0.85em; font-weight: 600; }
 
 @media (orientation: portrait) {
   .bt-main { grid-template-columns: 1fr 1fr; grid-template-rows: 3fr 2fr; }
@@ -157,55 +318,62 @@
   .bt-tags { flex-wrap: wrap; }
 }
 
-/* Event details: a page torn from the journal */
-.bt .ev-backdrop { background: rgb(43 33 24 / 0.45); }
+/* Event details: the same sticker page as the beetle details. */
+.bt .ev-backdrop { background: rgb(35 48 27 / 0.45); }
 .bt .ev-sheet {
-  background: #fbf6e9;
-  background-image: repeating-linear-gradient(transparent 0 1.9em, rgb(63 90 44 / 0.08) 1.9em calc(1.9em + 1px));
-  color: var(--ink);
-  border: 1.5px solid var(--ink);
-  border-radius: 6px;
-  box-shadow: 0 1.2rem 3rem rgb(43 33 24 / 0.35);
-}
-.bt .ev-sheet-title { font-family: Caveat, cursive; font-size: 2.2em; color: var(--bark); line-height: 1; }
-.bt .ev-facts dt { font-family: Caveat, cursive; font-size: 1.25em; color: var(--moss); opacity: 1; line-height: 1.1; }
-.bt .ev-notes { font-family: Caveat, cursive; font-size: 1.4em; line-height: 1.15; opacity: 1; }
-.bt .ev-close { color: var(--ink-2); opacity: 1; }
-.bt .ev-loc { font-style: italic; color: var(--ink-2); opacity: 1; }
-
-/* Dark mode: the field journal by lantern light. Dark moss-brown pages, cream ink, brighter greens and ambers. */
-.bt--dark {
-  --paper: #1d1f17;
-  --paper-2: #262a1e;
-  --ink: #efe3c6;
-  --ink-2: #b9a985;
-  --moss: #a8c788;
-  --moss-2: #8fae68;
-  --bark: #e3ab78;
-  --shell: #6fc6b4;
-  --amber: #e8b04a;
-  --rust: #f08c66;
   background:
-    radial-gradient(circle at 15% 10%, rgb(255 214 140 / 0.07), transparent 40%),
-    radial-gradient(circle at 85% 90%, rgb(0 0 0 / 0.25), transparent 45%),
-    repeating-linear-gradient(0deg, transparent 0 31px, rgb(168 199 136 / 0.06) 31px 32px),
-    var(--paper);
+    radial-gradient(circle, color-mix(in srgb, var(--coral) 16%, transparent) 0.16rem, transparent 0.2rem) 0 0 / 1.3rem 1.3rem,
+    var(--card);
+  color: var(--ink);
+  border: 4px solid var(--edge);
+  border-radius: 1.8rem;
+  box-shadow: 0.6rem 0.6rem 0 var(--shade);
+  animation: bt-pop-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-.bt--dark .bt-page { background: rgb(255 248 230 / 0.05); border-color: rgb(239 227 198 / 0.18); box-shadow: 2px 3px 0 rgb(0 0 0 / 0.35); }
-.bt--dark .bt-banner { background: #3a3018; }
-.bt--dark .bt-banner--critical { background: #432218; }
-.bt--dark .bt-label, .bt--dark .bt-tag { background: #2a2d21; }
-.bt--dark .bt-tag { box-shadow: 2px 2px 0 rgb(0 0 0 / 0.35); }
-.bt--dark .bt-tag.is-on { background: #34421f; }
-.bt--dark .bt-growth { background: rgb(168 199 136 / 0.1); }
-.bt--dark .bt-step { background: rgb(168 199 136 / 0.2); }
-.bt--dark .bt-checklist button { border-bottom-color: rgb(239 227 198 / 0.18); }
-.bt--dark .bt-checklist .is-done .bt-box { background: rgb(168 199 136 / 0.22); }
-/* The beetles are mostly black: a soft lantern glow keeps them from vanishing into the page. */
-.bt--dark .bt-beetle-art { filter: drop-shadow(0 0 0.5rem rgb(255 228 170 / 0.32)) drop-shadow(0 0 1.5px rgb(255 240 210 / 0.55)); }
+.bt .ev-sheet-title { font-size: 1.9em; font-weight: 700; color: var(--ink); line-height: 1.1; padding-right: 2.5rem; }
+.bt .ev-facts dt { font-size: 0.85em; font-weight: 700; color: var(--line); opacity: 1; justify-self: start; padding: 0 0.6em; background: var(--coral-2); border: 2px solid var(--edge); border-radius: 999px; line-height: 1.5; }
+.bt .ev-notes { font-family: Caveat, cursive; font-weight: 700; font-size: 1.4em; line-height: 1.15; opacity: 1; }
+.bt .ev-close { opacity: 1; }
+.bt .ev-loc { color: var(--ink-2); opacity: 1; }
+
+@keyframes bt-spin { to { rotate: 360deg; } }
+@keyframes bt-wiggle {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  25% { transform: translateY(-4%) rotate(-3deg); }
+  50% { transform: translateY(0) rotate(0); }
+  75% { transform: translateY(-2%) rotate(3deg); }
+}
+@keyframes bt-boing { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 70% { transform: scale(0.92); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .bt *, .bt *::before { animation: none !important; transition: none !important; }
+}
+
+/* Dark mode: the garden at night. Deep green-blue pages, cream text, the
+   same bright stickers, and outlines in near-black so shapes still read. */
+.bt--dark {
+  --paper: #13241f;
+  --dot: rgb(150 220 160 / 0.08);
+  --card: #213a32;
+  --ink: #f4efd8;
+  --ink-2: #b9c7ae;
+  --line: #10201a;
+  --edge: #e8e2c6;
+  --shade: rgb(0 0 0 / 0.55);
+  --leaf: #8fd468;
+  --leaf-2: #3c5e3a;
+  --moss: #b6e58f;
+  --sun: #ffd84f;
+  --sun-2: #4a4526;
+  --sky: #6fcbf2;
+  --sky-2: #234e5e;
+  --coral: #ff9a78;
+  --coral-2: #5e3a30;
+  --shell: #7fd6ff;
+  --amber: #ffc24a;
+  --rust: #ffab8f;
+}
+/* Pills that sit on a dark tint need cream text; pills on bright fills keep dark text. */
+.bt--dark :is(.bt-notes dt, .bt-day h3, .bt-due:not(.is-overdue), .ev-facts dt, .bt-banner, .bt-tag-icon) { color: var(--ink); }
+.bt--dark .bt-tag.is-on .bt-tag-icon { color: var(--line); }
+.bt--dark .bt-pin::before { background: repeating-conic-gradient(#2f4a3e 0 15deg, #3a5a4a 15deg 30deg); }
 .bt--dark .bt-sheet-backdrop, .bt--dark .ev-backdrop { background: rgb(0 0 0 / 0.6); }
-.bt--dark .bt-sheet, .bt--dark .ev-sheet {
-  background: #23261c;
-  background-image: repeating-linear-gradient(transparent 0 1.9em, rgb(168 199 136 / 0.07) 1.9em calc(1.9em + 1px));
-  box-shadow: 0 1.2rem 3rem rgb(0 0 0 / 0.6);
-}
