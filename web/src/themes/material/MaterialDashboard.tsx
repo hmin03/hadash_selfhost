@@ -12,6 +12,7 @@ import "@fontsource/roboto/400.css";
 import "@fontsource/roboto/500.css";
 import "@fontsource/roboto/300.css";
 import "./material.css";
+import { WeatherFx, isNightFromSun } from "../../display/WeatherFx.js";
 
 const round = (n: unknown) => (typeof n === "number" ? Math.round(n) : null);
 
@@ -33,7 +34,8 @@ function WeatherCard(props: { conn: Connection | null; entities: HassEntities; w
     );
   }
   return (
-    <section class="m3-card m3-weather">
+    <section class="m3-card m3-weather wxfx-host">
+      <WeatherFx condition={entity?.state} night={isNightFromSun(props.entities)} look="soft" />
       <div class="m3-weather-now">
         <WeatherGlyph icon={weatherIcon(entity?.state)} class="m3-weather-icon" />
         <div>

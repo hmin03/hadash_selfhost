@@ -12,6 +12,7 @@ import { Bursts, CatWorld, Purrfect, type Burst } from "./effects.js";
 import "@fontsource/fredoka/400.css";
 import "@fontsource/fredoka/600.css";
 import "./cats.css";
+import { WeatherFx, isNightFromSun } from "../../display/WeatherFx.js";
 
 /** Reveal text one character at a time whenever it changes. */
 function useTypewriter(text: string, cps = 40) {
@@ -78,7 +79,8 @@ function WeatherCard(props: { config: PublicDisplayConfig; conn: Connection | nu
     );
   }
   return (
-    <Card title="Weather" tone="sky" class="cats-weather">
+    <Card title="Weather" tone="sky" class="cats-weather wxfx-host">
+      <WeatherFx condition={entity?.state} night={isNightFromSun(props.entities)} look="cartoon" />
       <div class="cats-weather-now">
         <Mascot weather={entity ? icon : undefined} size="5.8rem" />
         <div class="cats-weather-stat">

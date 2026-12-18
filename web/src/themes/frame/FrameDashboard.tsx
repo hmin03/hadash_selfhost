@@ -11,6 +11,7 @@ import "@fontsource/roboto/300.css";
 import "@fontsource/roboto/400.css";
 import "@fontsource/roboto/500.css";
 import "./frame.css";
+import { WeatherFx, isNightFromSun } from "../../display/WeatherFx.js";
 
 const round = (n: unknown) => (typeof n === "number" ? Math.round(n) : null);
 
@@ -102,7 +103,8 @@ export function FrameDashboard(props: ThemeProps) {
         {home && <RadarMap lat={home.lat} lon={home.lon} />}
         {weather && (
           <div class="fr-weather">
-            <div class="fr-now">
+            <div class="fr-now wxfx-host">
+              <WeatherFx condition={weather.state} night={isNightFromSun(entities)} look="photo" />
               <WeatherGlyph icon={weatherIcon(weather.state)} class="fr-now-icon" />
               <div>
                 <div class="fr-temp">{round(weather.attributes.temperature) ?? "--"}°</div>

@@ -16,6 +16,7 @@ import "@fontsource/lora/400.css";
 import "@fontsource/lora/400-italic.css";
 import "@fontsource/lora/600.css";
 import "./beetle.css";
+import { WeatherFx, isNightFromSun } from "../../display/WeatherFx.js";
 
 const round = (n: unknown) => (typeof n === "number" ? Math.round(n) : null);
 
@@ -162,7 +163,8 @@ function FieldConditions(props: { conn: Connection | null; entities: HassEntitie
   const alerts = parseWeatherAlerts(weatherAlertsEntity ? props.entities[weatherAlertsEntity] : undefined);
   const today = forecast[0];
   return (
-    <Page title="Field conditions" class="bt-weather">
+    <Page title="Field conditions" class="bt-weather wxfx-host">
+      {weatherEntity && <WeatherFx condition={entity?.state} night={isNightFromSun(props.entities)} look="sketch" />}
       {!weatherEntity ? (
         <p class="bt-muted">Choose a weather entity in /admin.</p>
       ) : (

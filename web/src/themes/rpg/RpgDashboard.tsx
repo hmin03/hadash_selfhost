@@ -12,6 +12,7 @@ import { ControlSprite, HEART, Pixel, WeatherSprite } from "./pixels.js";
 import "@fontsource/pixelify-sans/400.css";
 import "@fontsource/pixelify-sans/700.css";
 import "./rpg.css";
+import { WeatherFx, isNightFromSun } from "../../display/WeatherFx.js";
 
 
 /** Reveal text one character at a time whenever it changes. */
@@ -74,7 +75,8 @@ function WeatherBox(props: { config: PublicDisplayConfig; conn: Connection | nul
     );
   }
   return (
-    <Box title="WEATHER" class="rpg-weather">
+    <Box title="WEATHER" class="rpg-weather wxfx-host">
+      <WeatherFx condition={entity?.state} night={isNightFromSun(props.entities)} look="pixel" />
       <div class="rpg-weather-now">
         <WeatherSprite icon={weatherIcon(entity?.state)} size="5.5rem" class="rpg-float" />
         <div class="rpg-temp">{round(entity?.attributes.temperature) ?? "--"}°</div>

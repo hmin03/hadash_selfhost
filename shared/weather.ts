@@ -129,3 +129,49 @@ export function hourLabel(datetime: string, now: Date): string {
   if (d.getTime() <= now.getTime()) return "Now";
   return d.toLocaleTimeString([], { hour: "numeric" }).replace(/\s/g, "");
 }
+
+/** The pieces a weather panel's background animation is built from. */
+export type FxLayer = "sun" | "moon" | "stars" | "clouds" | "overcast" | "rain" | "heavy" | "snow" | "flash" | "fog" | "wind";
+
+/**
+ * Which animation layers show for an HA weather condition, back to front.
+ * `night` swaps the sun for the moon and stars where HA has no night
+ * variant of its own (partly cloudy, windy). Unknown conditions animate
+ * nothing.
+ */
+export function weatherScene(condition: string | undefined, night: boolean): FxLayer[] {
+  const sky: FxLayer[] = night ? ["moon", "stars"] : ["sun"];
+  switch (condition) {
+    case "sunny":
+      return night ? ["moon", "stars"] : ["sun"];
+    case "clear-night":
+      return ["moon", "stars"];
+    case "partlycloudy":
+      return [...sky, "clouds"];
+    case "cloudy":
+      return ["overcast"];
+    case "rainy":
+      return ["clouds", "rain"];
+    case "pouring":
+      return ["overcast", "heavy"];
+    case "lightning":
+      return ["overcast", "flash"];
+    case "lightning-rainy":
+    case "hail":
+      return ["overcast", "flash", "heavy"];
+    case "exceptional":
+      return ["overcast", "flash", "wind"];
+    case "snowy":
+      return ["clouds", "snow"];
+    case "snowy-rainy":
+      return ["clouds", "rain", "snow"];
+    case "fog":
+      return ["fog"];
+    case "windy":
+      return ["wind"];
+    case "windy-variant":
+      return ["clouds", "wind"];
+    default:
+      return [];
+  }
+}
