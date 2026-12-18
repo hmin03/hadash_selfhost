@@ -77,7 +77,7 @@ Open `http://<host>:8080/admin`.
    - **Vikunja:** URL and an API token with the permissions listed below.
    - **go2rtc:** Frigate's go2rtc URL, for example `http://192.168.1.10:1984`.
    - **Immich Kiosk:** the full kiosk URL the Frame TV should show, including any query options you use.
-3. Under **Displays**, set each display's HA area, room-control entities, calendars, weather and weather alerts entities, Vikunja project, doorbell settings and theme schedule.
+3. Under **Displays**, set each display's HA area, room-control entities, calendars and how far ahead they look, weather and weather alerts entities, Vikunja project and task look-ahead by due date, doorbell settings and theme schedule.
 4. Under **Alerts**, add smart home alert rules, for example "Roborock error is not `none`", and tick which displays show each one.
 5. Press **Save**. Displays pick up the changes within a minute, without a reload.
 
@@ -122,7 +122,7 @@ In Vikunja, go to **Settings > API Tokens**, create a token, and tick only these
 | --- | --- | --- |
 | projects | `read_all` | Listing projects in the admin page, and **Test connection** |
 | projects_views | `read_all` | Finding each project's list view |
-| tasks | `read_all` | Loading today's open tasks and the ones finished today |
+| tasks | `read_all` | Loading open tasks (filtered by the display's due-date look-ahead) and the ones finished today |
 | tasks | `read_one`, `update` | Ticking a task done or undone from a tablet |
 
 Nothing else is needed. The server only ever reads or updates tasks in the project chosen for each display. If a Vikunja upgrade renames a permission and you get a 401 or 403, compare the list above with the checkboxes on the API token page. Set the token to expire far in the future, or remember to replace it in **Connections** when it expires.

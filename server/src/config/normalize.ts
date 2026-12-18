@@ -42,6 +42,8 @@ const entity = (v: unknown) => {
 };
 
 export const MAX_ENTITY_NAME = 60;
+/** Longest calendar or task look-ahead, in days. */
+export const MAX_LOOKAHEAD_DAYS = 30;
 
 /** Keep aliases only for the display's own entities, trimmed and non-blank. */
 function entityNames(v: unknown, entities: string[]): Record<string, string> {
@@ -83,10 +85,13 @@ function normalizeDisplay(v: unknown): DisplayConfig | null {
     entityNames: entityNames(v.entityNames, entities),
     calendars: entityList(v.calendars).filter((e) => e.startsWith("calendar.")),
     showEventLocation: bool(v.showEventLocation, base.showEventLocation),
+    calendarDays: Math.min(MAX_LOOKAHEAD_DAYS, Math.max(1, Math.round(num(v.calendarDays, base.calendarDays)))),
     weatherEntity: entity(v.weatherEntity),
     weatherAlertsEntity: entity(v.weatherAlertsEntity),
     vikunjaProjectId:
       typeof projectId === "number" && Number.isInteger(projectId) && projectId > 0 ? projectId : null,
+    taskDays: Math.min(MAX_LOOKAHEAD_DAYS, Math.max(0, Math.round(num(v.taskDays, base.taskDays)))),
+    showUndatedTasks: bool(v.showUndatedTasks, base.showUndatedTasks),
     doorbell: {
       enabled: bool(doorbell.enabled, base.doorbell.enabled),
       persistent: bool(doorbell.persistent, base.doorbell.persistent),

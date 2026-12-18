@@ -86,12 +86,21 @@ export interface DisplayConfig {
   calendars: string[];
   /** Show each event's location under its title in the calendar list. */
   showEventLocation: boolean;
+  /** How many days of events the calendar looks ahead, today included (1–30). */
+  calendarDays: number;
   /** weather.* entity. */
   weatherEntity: string;
   /** Sensor holding weather alerts (e.g. NWS alerts integration). */
   weatherAlertsEntity: string;
   /** Vikunja project id for this display's task list, or null. */
   vikunjaProjectId: number | null;
+  /**
+   * Show open tasks due within this many days, today and overdue included.
+   * 0 shows every open task.
+   */
+  taskDays: number;
+  /** With a task look-ahead, also show open tasks that have no due date. */
+  showUndatedTasks: boolean;
   doorbell: DoorbellSettings;
   themeSchedule: ThemeSchedule;
 }
@@ -173,9 +182,12 @@ export function defaultDisplay(
     entityNames: {},
     calendars: [],
     showEventLocation: false,
+    calendarDays: kind === "frame" ? 2 : 7,
     weatherEntity: "",
     weatherAlertsEntity: "",
     vikunjaProjectId: null,
+    taskDays: 0,
+    showUndatedTasks: true,
     doorbell: {
       enabled: kind === "parent",
       persistent: kind === "frame",

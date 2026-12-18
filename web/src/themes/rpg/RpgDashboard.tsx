@@ -1,9 +1,10 @@
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { AgendaDay } from "../../../../shared/calendar.js";
+import { agendaDayLabel, type AgendaDay } from "../../../../shared/calendar.js";
 import type { PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon, type ForecastDay } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, tapAction, toTile, type Tile } from "../../display/controls.js";
+import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { useAgenda, useForecast, useNow, useTasks, type Task } from "../../display/data.js";
 import type { ThemeProps } from "../../display/theme.js";
@@ -159,6 +160,7 @@ function QuestBox(props: { id: string; config: PublicDisplayConfig; onComplete: 
                 <button type="button" class={`rpg-quest ${t.done ? "is-done" : ""}`} onClick={(e) => onTap(t, e.currentTarget)}>
                   <span class="rpg-cursor">{t.id === cursor ? <Pixel rows={HEART} size="1.1rem" class="rpg-beat" /> : t.done ? "✓" : ""}</span>
                   <span class="rpg-quest-title">{t.title}</span>
+                  {!t.done && <DueChip due={t.due} class="rpg-due" upper />}
                 </button>
               </li>
             ))}
@@ -170,13 +172,6 @@ function QuestBox(props: { id: string; config: PublicDisplayConfig; onComplete: 
   );
 }
 
-function dayLabel(d: Date, now: Date) {
-  const diff = Math.round((d.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
-  if (diff === 0) return "TODAY";
-  if (diff === 1) return "TOMORROW";
-  return d.toLocaleDateString([], { weekday: "long" }).toUpperCase();
-}
-
 function ScheduleBox(props: {
   agenda: AgendaDay[] | null;
   hasCalendars: boolean;
@@ -184,7 +179,7 @@ function ScheduleBox(props: {
   showLocation: boolean;
   tap: EventTap;
 }) {
-  const days = (props.agenda ?? []).filter((d, i) => i === 0 || d.events.length > 0).slice(0, 4);
+  const days = (props.agenda ?? []).filter((d, i) => i === 0 || d.events.length > 0);
   return (
     <Box title="SCHEDULE" class="rpg-schedule">
       {!props.hasCalendars ? (
@@ -192,9 +187,10 @@ function ScheduleBox(props: {
       ) : props.agenda === null ? (
         <p class="rpg-dim">* Checking the calendar...</p>
       ) : (
-        days.map((d) => (
+        <div class="rpg-days">
+        {days.map((d) => (
           <div key={d.date.getTime()} class="rpg-day">
-            <h3>{dayLabel(d.date, props.now)}</h3>
+            <h3>{agendaDayLabel(d.date, props.now).toUpperCase()}</h3>
             {d.events.length === 0 ? (
               <p class="rpg-dim">* Nothing planned.</p>
             ) : (
@@ -210,7 +206,8 @@ function ScheduleBox(props: {
               </ul>
             )}
           </div>
-        ))
+        ))}
+        </div>
       )}
     </Box>
   );
@@ -255,7 +252,7 @@ function ControlButton(props: { tile: Tile; conn: Connection | null }) {
 export function RpgDashboard(props: ThemeProps) {
   const { config, conn, entities, status, epoch } = props;
   const now = useNow();
-  const agenda = useAgenda(conn, config.display.calendars, 7, epoch);
+  const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch);
   const eventDetails = useEventDetails();
   const tiles = config.display.entities.map((e) => toTile(e, entities[e], config.display.entityNames[e]));
   const [bursts, setBursts] = useState<Burst[]>([]);
