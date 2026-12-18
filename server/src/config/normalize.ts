@@ -150,6 +150,7 @@ export function normalizeConfig(input: unknown): AppConfig {
   const vikunja = isObj(c.vikunja) ? c.vikunja : {};
   const go2rtc = isObj(c.go2rtc) ? c.go2rtc : {};
   const immich = isObj(c.immichKiosk) ? c.immichKiosk : {};
+  const carto = isObj(c.carto) ? c.carto : {};
 
   const displays: DisplayConfig[] = [];
   const seen = new Set<string>();
@@ -180,6 +181,7 @@ export function normalizeConfig(input: unknown): AppConfig {
       vikunja: { url: normalizeUrl(vikunja.url), token: str(vikunja.token) },
       go2rtc: { url: normalizeUrl(go2rtc.url) },
       immichKiosk: { url: normalizeUrl(immich.url) },
+      carto: { apiKey: str(carto.apiKey).trim() },
     },
     displays,
     alertRules: rules,

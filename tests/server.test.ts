@@ -2,6 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { createServer, type Server } from "node:http";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
@@ -15,6 +16,9 @@ let app: FastifyInstance;
 let base: string;
 let ha: Awaited<ReturnType<typeof startFakeHa>>;
 let cookie = "";
+let cartoServer: Server;
+const cartoRequests: string[] = [];
+const CARTO_KEY = "carto-secret-key";
 
 async function call(method: string, url: string, body?: unknown, headers: Record<string, string> = {}) {
   const res = await fetch(`${base}${url}`, {
@@ -47,8 +51,18 @@ async function openProxy(display: string) {
 
 beforeAll(async () => {
   ha = await startFakeHa(TOKEN);
+  // Fake CARTO: a tile for the right key, CARTO's "API KEY REQUIRED" 401 otherwise.
+  cartoServer = createServer((req, res) => {
+    cartoRequests.push(req.url ?? "");
+    const ok = new URL(req.url ?? "/", "http://x").searchParams.get("key") === CARTO_KEY;
+    res.writeHead(ok ? 200 : 401, { "content-type": "image/png" }).end(ok ? "PNGDATA" : "");
+  });
+  await new Promise<void>((r) => cartoServer.listen(0, "127.0.0.1", r));
   const dir = await mkdtemp(path.join(tmpdir(), "hadash-it-"));
-  app = await buildApp({ dataDir: dir });
+  app = await buildApp({
+    dataDir: dir,
+    cartoBaseUrl: `http://127.0.0.1:${(cartoServer.address() as AddressInfo).port}`,
+  });
   await app.listen({ port: 0, host: "127.0.0.1" });
   base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
 });
@@ -56,6 +70,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app.close();
   await ha.close();
+  cartoServer.close();
 });
 
 describe("admin", () => {
@@ -140,5 +155,45 @@ describe("display API and HA proxy", () => {
   it("rejects unknown displays", async () => {
     const { next } = await openProxy("ghost");
     expect(await next((m) => m.type === "auth_invalid")).toBeTruthy();
+  });
+});
+
+describe("CARTO base map tiles", () => {
+  it("adds the saved key server-side and never shows it to displays", async () => {
+    expect((await call("GET", "/api/tiles/carto/7/37/48.png")).status).toBe(404);
+    expect((await call("GET", "/api/displays/frame")).body.hasCartoKey).toBe(false);
+
+    const cfg = (await call("GET", "/api/admin/config")).body as AppConfig;
+    cfg.connections.carto = { apiKey: ` ${CARTO_KEY} ` };
+    const saved = await call("PUT", "/api/admin/config", cfg);
+    expect(saved.body.connections.carto.apiKey).toBe(SECRET_MASK);
+
+    // Saving the form again with the mask keeps the key.
+    await call("PUT", "/api/admin/config", saved.body);
+
+    const pub = await call("GET", "/api/displays/frame");
+    expect(pub.body.hasCartoKey).toBe(true);
+    expect(JSON.stringify(pub.body)).not.toContain(CARTO_KEY);
+
+    const res = await fetch(`${base}/api/tiles/carto/7/37/48@2x.png`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect(await res.text()).toBe("PNGDATA");
+    expect(cartoRequests.at(-1)).toBe(`/dark_all/7/37/48@2x.png?key=${CARTO_KEY}`);
+
+    // The second request comes from the cache.
+    const before = cartoRequests.length;
+    expect((await fetch(`${base}/api/tiles/carto/7/37/48@2x.png`)).status).toBe(200);
+    expect(cartoRequests.length).toBe(before);
+
+    expect((await call("GET", "/api/tiles/carto/7/200/48.png")).status).toBe(400);
+    expect((await call("GET", "/api/tiles/carto/7/37/../48.png")).status).not.toBe(200);
+  });
+
+  it("reports a rejected key as a bad gateway", async () => {
+    const cfg = (await call("GET", "/api/admin/config")).body as AppConfig;
+    cfg.connections.carto = { apiKey: "wrong" };
+    await call("PUT", "/api/admin/config", cfg);
+    expect((await call("GET", "/api/tiles/carto/7/37/48.png")).status).toBe(502);
   });
 });

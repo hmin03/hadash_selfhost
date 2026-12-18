@@ -4,7 +4,8 @@ import { tilesForView } from "../../../../shared/tiles.js";
 /**
  * Animated rain radar centred on home, drawn from plain map tiles so it
  * needs no map library. Radar: RainViewer's free Weather Maps API (personal
- * use, past 2 hours, zoom ≤ 7, Universal Blue palette). Base map: CARTO.
+ * use, past 2 hours, zoom ≤ 7, Universal Blue palette). Base map: CARTO, through
+ * the server's /api/tiles/carto proxy, which adds the admin's API key.
  */
 
 const VIEW_W = 480;
@@ -47,7 +48,7 @@ function useRadarFrames() {
   return data;
 }
 
-export function RadarMap(props: { lat: number; lon: number }) {
+export function RadarMap(props: { lat: number; lon: number; hasCartoKey: boolean }) {
   const data = useRadarFrames();
   const [frame, setFrame] = useState(0);
   const wrap = useRef<HTMLDivElement>(null);
@@ -90,7 +91,13 @@ export function RadarMap(props: { lat: number; lon: number }) {
             key={`b${t.x}-${t.y}`}
             class="fr-tile"
             style={{ left: t.left, top: t.top }}
-            src={`https://basemaps.cartocdn.com/dark_all/${ZOOM}/${t.x}/${t.y}${hiRes ? "@2x" : ""}.png`}
+            src={
+              // With a saved key the server fetches the tile; without one CARTO
+              // shows its "API KEY REQUIRED" tile, which tells the admin what to do.
+              props.hasCartoKey
+                ? `/api/tiles/carto/${ZOOM}/${t.x}/${t.y}${hiRes ? "@2x" : ""}.png`
+                : `https://basemaps.cartocdn.com/dark_all/${ZOOM}/${t.x}/${t.y}${hiRes ? "@2x" : ""}.png`
+            }
             alt=""
           />
         ))}

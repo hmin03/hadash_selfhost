@@ -10,6 +10,7 @@ import { normalizeUrl, DISPLAY_ID_RE } from "./config/normalize.js";
 import { ConfigStore } from "./config/store.js";
 import { fetchCatalog, haCommands, HaError } from "./ha/client.js";
 import { relayToHa } from "./ha/proxy.js";
+import { CARTO_BASE_URL, CartoTiles, parseTile } from "./integrations/carto.js";
 import { listGo2rtcStreams } from "./integrations/go2rtc.js";
 import { go2rtcWsUrl, relayToGo2rtc } from "./integrations/go2rtc-proxy.js";
 import { listProjectTasks, listVikunjaProjects, setTaskDone } from "./integrations/vikunja.js";
@@ -22,6 +23,8 @@ export interface AppOptions {
   /** Set the Secure flag on the session cookie (when served over HTTPS). */
   secureCookies?: boolean;
   logger?: boolean;
+  /** CARTO basemaps host. Tests point it at a fake server. */
+  cartoBaseUrl?: string;
 }
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
@@ -173,6 +176,28 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       });
     },
   );
+
+  // Base map tiles for the radar, fetched with the saved CARTO key so the key
+  // never reaches the displays.
+  const carto = new CartoTiles(opts.cartoBaseUrl ?? CARTO_BASE_URL);
+  let cartoKey = store.get().connections.carto.apiKey;
+  store.onChange((c) => {
+    if (c.connections.carto.apiKey !== cartoKey) carto.clear();
+    cartoKey = c.connections.carto.apiKey;
+  });
+
+  app.get<{ Params: { z: string; x: string; file: string } }>("/api/tiles/carto/:z/:x/:file", async (req, reply) => {
+    const tile = parseTile(req.params.z, req.params.x, req.params.file);
+    if (!tile) return reply.code(400).send({ error: "Bad tile" });
+    const { apiKey } = store.get().connections.carto;
+    if (!apiKey) return reply.code(404).send({ error: "No CARTO API key saved" });
+    try {
+      const t = await carto.get(tile, apiKey);
+      return reply.header("Content-Type", t.type).header("Cache-Control", "public, max-age=86400").send(t.body);
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message });
+    }
+  });
 
   // ---- Admin ---------------------------------------------------------------
 

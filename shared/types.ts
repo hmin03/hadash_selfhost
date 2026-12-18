@@ -35,11 +35,21 @@ export interface ImmichKioskConnection {
   url: string;
 }
 
+export interface CartoConnection {
+  /**
+   * CARTO basemaps API key (carto.com/basemaps/apikey), used for the Frame
+   * TV radar's base map. The server adds it to tile requests, so it never
+   * reaches the displays.
+   */
+  apiKey: string;
+}
+
 export interface Connections {
   ha: HaConnection;
   vikunja: VikunjaConnection;
   go2rtc: Go2rtcConnection;
   immichKiosk: ImmichKioskConnection;
+  carto: CartoConnection;
 }
 
 export interface DoorbellSettings {
@@ -153,6 +163,8 @@ export interface PublicDisplayConfig {
   immichKioskUrl: string;
   hasVikunja: boolean;
   hasGo2rtc: boolean;
+  /** A CARTO key is saved, so base map tiles come from /api/tiles/carto. */
+  hasCartoKey: boolean;
 }
 
 /** The dashboard's title: the admin-set title, or the theme's default when blank. */
@@ -232,6 +244,7 @@ export function defaultConfig(): AppConfig {
       vikunja: { url: "", token: "" },
       go2rtc: { url: "" },
       immichKiosk: { url: "" },
+      carto: { apiKey: "" },
     },
     displays: [
       defaultDisplay("kidS", "kidS", "kid", "cats"),
