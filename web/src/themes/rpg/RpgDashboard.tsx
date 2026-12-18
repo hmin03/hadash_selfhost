@@ -234,7 +234,7 @@ export function RpgDashboard(props: ThemeProps) {
   const { config, conn, entities, status, epoch } = props;
   const now = useNow();
   const agenda = useAgenda(conn, config.display.calendars, 7, epoch);
-  const tiles = config.display.entities.map((e) => toTile(e, entities[e]));
+  const tiles = config.display.entities.map((e) => toTile(e, entities[e], config.display.entityNames[e]));
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [shake, setShake] = useState(0);
   const [levelUp, setLevelUp] = useState(false);

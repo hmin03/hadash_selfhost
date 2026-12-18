@@ -166,7 +166,15 @@ function DisplayEditor(props: {
               {d.areaId && !props.catalog?.areas.some((a) => a.area_id === d.areaId) && <option value={d.areaId}>{d.areaId}</option>}
             </select>
           </Field>
-          <EntityPicker catalog={props.catalog} areaId={d.areaId} value={d.entities} onChange={(entities) => set({ entities })} />
+          <p class="muted">Type a display name next to a control to rename it on this dashboard. Leave it blank to use the Home Assistant name.</p>
+          <EntityPicker
+            catalog={props.catalog}
+            areaId={d.areaId}
+            value={d.entities}
+            onChange={(entities) => set({ entities })}
+            names={d.entityNames}
+            onNamesChange={(entityNames) => set({ entityNames })}
+          />
         </section>
       )}
 

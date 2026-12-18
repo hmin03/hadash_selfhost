@@ -41,6 +41,19 @@ const entity = (v: unknown) => {
   return ENTITY_ID_RE.test(s) ? s : "";
 };
 
+export const MAX_ENTITY_NAME = 60;
+
+/** Keep aliases only for the display's own entities, trimmed and non-blank. */
+function entityNames(v: unknown, entities: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!isObj(v)) return out;
+  for (const id of entities) {
+    const name = str(v[id]).replace(/\s+/g, " ").slice(0, MAX_ENTITY_NAME).trim();
+    if (name) out[id] = name;
+  }
+  return out;
+}
+
 /** Strip a trailing slash so URL joins are predictable. Only http(s) is accepted. */
 export function normalizeUrl(v: unknown): string {
   const s = str(v).replace(/\/+$/, "");
@@ -62,10 +75,12 @@ function normalizeDisplay(v: unknown): DisplayConfig | null {
   const doorbell = isObj(v.doorbell) ? v.doorbell : {};
   const schedule = isObj(v.themeSchedule) ? v.themeSchedule : {};
   const projectId = v.vikunjaProjectId;
+  const entities = entityList(v.entities);
   return {
     ...base,
     areaId: str(v.areaId),
-    entities: entityList(v.entities),
+    entities,
+    entityNames: entityNames(v.entityNames, entities),
     calendars: entityList(v.calendars).filter((e) => e.startsWith("calendar.")),
     weatherEntity: entity(v.weatherEntity),
     weatherAlertsEntity: entity(v.weatherAlertsEntity),

@@ -62,6 +62,9 @@ export function EntityPicker(props: {
   areaId: string;
   value: string[];
   onChange: (v: string[]) => void;
+  /** Display names keyed by entity id. Blank uses the Home Assistant name. */
+  names: Record<string, string>;
+  onNamesChange: (v: Record<string, string>) => void;
 }) {
   const [query, setQuery] = useState("");
   const byId = useMemo(
@@ -101,8 +104,27 @@ export function EntityPicker(props: {
         <ol class="picker-selected">
           {props.value.map((id, i) => (
             <li key={id}>
-              <span class={byId.size && !byId.has(id) ? "missing" : ""} title={byId.size && !byId.has(id) ? "Not found in Home Assistant" : ""}>
-                {label(byId.get(id), id)}
+              <span class="picker-num">{i + 1}.</span>
+              <span class="picker-entity">
+                <span class={byId.size && !byId.has(id) ? "missing" : ""} title={byId.size && !byId.has(id) ? "Not found in Home Assistant" : ""}>
+                  {label(byId.get(id), id)}
+                </span>
+                <input
+                  type="text"
+                  class="picker-alias"
+                  maxLength={60}
+                  value={props.names[id] ?? ""}
+                  placeholder={byId.get(id)?.name ?? "Display name"}
+                  aria-label={`Display name for ${id}`}
+                  title="Name shown on the dashboard. Leave blank to use the Home Assistant name."
+                  onInput={(e) => {
+                    const next = { ...props.names };
+                    const v = (e.target as HTMLInputElement).value;
+                    if (v.trim()) next[id] = v;
+                    else delete next[id];
+                    props.onNamesChange(next);
+                  }}
+                />
               </span>
               <span class="row-actions">
                 <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">↑</button>

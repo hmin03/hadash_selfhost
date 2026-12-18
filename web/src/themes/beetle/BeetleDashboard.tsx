@@ -278,7 +278,7 @@ export function BeetleDashboard(props: ThemeProps) {
   const [details, setDetails] = useState(false);
   const closeDetails = useMemo(() => () => setDetails(false), []);
   const agenda = useAgenda(conn, config.display.calendars, 7, epoch);
-  const tiles = config.display.entities.map((e) => toTile(e, entities[e]));
+  const tiles = config.display.entities.map((e) => toTile(e, entities[e], config.display.entityNames[e]));
 
   return (
     <div class="bt">
