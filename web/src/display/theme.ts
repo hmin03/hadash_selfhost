@@ -12,4 +12,6 @@ export interface ThemeProps {
   status: ConnectionStatus;
   epoch: number;
   alerts: ActiveAlert[];
+  /** Light or dark right now, from the display's light/dark setting (auto follows the sun). */
+  dark: boolean;
 }

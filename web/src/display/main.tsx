@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { useEffect, useMemo } from "preact/hooks";
 import { evaluateAlerts } from "../../../shared/alerts.js";
+import { isDark } from "../../../shared/sun.js";
 import { dashboardTitle } from "../../../shared/types.js";
 import { displayIdFromPath } from "../lib/ha.js";
 import { BeetleDashboard } from "../themes/beetle/BeetleDashboard.js";
@@ -31,6 +32,12 @@ function Display({ id }: { id: string }) {
   const { config, error } = useDisplayConfig(id);
   const ha = useHa(id);
   const now = useNow();
+  const dark = config ? isDark(config.display.themeSchedule, ha.entities["sun.sun"], now) : false;
+
+  // Lets shared overlays (doorbell, event details) match the dashboard.
+  useEffect(() => {
+    document.documentElement.dataset.mode = dark ? "dark" : "light";
+  }, [dark]);
 
   const alerts = useMemo(
     () => (config ? evaluateAlerts(config.alertRules, id, ha.entities) : []),
@@ -50,7 +57,7 @@ function Display({ id }: { id: string }) {
     if (Theme) {
       return (
         <>
-          <Theme id={id} config={config} conn={ha.conn} entities={ha.entities} status={ha.status} epoch={ha.epoch} alerts={alerts} />
+          <Theme id={id} config={config} conn={ha.conn} entities={ha.entities} status={ha.status} epoch={ha.epoch} alerts={alerts} dark={dark} />
           {doorbell.open && <DoorbellOverlay displayId={id} format={config.display.doorbell.format} onClose={doorbell.dismiss} />}
         </>
       );

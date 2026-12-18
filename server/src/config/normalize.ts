@@ -73,7 +73,16 @@ export function normalizeUrl(v: unknown): string {
   }
 }
 
-function normalizeDisplay(v: unknown): DisplayConfig | null {
+/**
+ * Before version 2, admin showed the light/dark setting only for parent and
+ * generic displays, so kid and frame displays carry a "light" they never
+ * chose. Those start from their theme's original look instead.
+ */
+function legacyMode(kind: DisplayKind, stored: ThemeMode, base: ThemeMode): ThemeMode {
+  return kind === "kid" || kind === "frame" ? base : stored;
+}
+
+function normalizeDisplay(v: unknown, legacy: boolean): DisplayConfig | null {
   if (!isObj(v)) return null;
   const id = str(v.id);
   if (!DISPLAY_ID_RE.test(id)) return null;
@@ -107,7 +116,9 @@ function normalizeDisplay(v: unknown): DisplayConfig | null {
       timeoutSec: Math.min(600, Math.max(5, Math.round(num(doorbell.timeoutSec, 30)))),
     },
     themeSchedule: {
-      mode: oneOf(schedule.mode, MODES, base.themeSchedule.mode),
+      mode: legacy
+        ? legacyMode(kind, oneOf(schedule.mode, MODES, base.themeSchedule.mode), base.themeSchedule.mode)
+        : oneOf(schedule.mode, MODES, base.themeSchedule.mode),
       offsetMin: Math.min(240, Math.max(-240, Math.round(num(schedule.offsetMin, 0)))),
     },
   };
@@ -143,8 +154,9 @@ export function normalizeConfig(input: unknown): AppConfig {
   const displays: DisplayConfig[] = [];
   const seen = new Set<string>();
   const rawDisplays = Array.isArray(input.displays) ? input.displays : defaults.displays;
+  const legacy = input.version !== 2;
   for (const d of rawDisplays) {
-    const nd = normalizeDisplay(d);
+    const nd = normalizeDisplay(d, legacy);
     if (nd && !seen.has(nd.id)) {
       seen.add(nd.id);
       displays.push(nd);
@@ -162,7 +174,7 @@ export function normalizeConfig(input: unknown): AppConfig {
   }
 
   return {
-    version: 1,
+    version: 2,
     connections: {
       ha: { url: normalizeUrl(ha.url), token: str(ha.token) },
       vikunja: { url: normalizeUrl(vikunja.url), token: str(vikunja.token) },

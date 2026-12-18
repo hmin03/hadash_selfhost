@@ -59,3 +59,14 @@
 .fr-camera.is-alert { outline: 0.3vw solid #ffcc33; animation: fr-cam-pulse 1.6s ease-in-out infinite; }
 .fr-camera.is-alert .fr-camera-label { font-weight: 500; color: #ffcc33; font-size: 1.1vw; }
 @keyframes fr-cam-pulse { 50% { outline-color: rgb(255 204 51 / 0.35); } }
+
+/* Light mode: a pale frosted scrim with dark text, for bright rooms and bright photos. */
+.fr--light .fr-scrim { background: linear-gradient(to top, rgb(250 248 244 / 0.86), rgb(250 248 244 / 0.5) 55%, transparent); }
+.fr--light .fr-left, .fr--light .fr-right { color: #1b1c20; text-shadow: 0 0 0.6vw rgb(255 255 255 / 0.7); }
+.fr--light .fr-now-icon { filter: drop-shadow(0 0.1vw 0.3vw rgb(255 255 255 / 0.7)); }
+.fr--light .fr-hours { border-bottom-color: rgb(27 28 32 / 0.25); }
+.fr--light .fr-radar { box-shadow: 0 0.3vw 1.2vw rgb(0 0 0 / 0.25); }
+/* The radar and camera captions sit on their own images, so they keep light text. */
+.fr--light .fr-radar-meta, .fr--light .fr-camera-label { color: #fff; text-shadow: none; }
+.fr--light .fr-conn { color: #1b1c20; }
+.fr--light .fr-photos--empty { color: #666; background: radial-gradient(circle at 30% 30%, #f4f1ea, #d9d5cc); }

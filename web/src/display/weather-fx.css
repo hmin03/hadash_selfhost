@@ -188,6 +188,30 @@
 @keyframes wxfx-drift-photo { to { transform: translate3d(calc(100% + 8vw), 0, 0); } }
 .wxfx--photo .wxfx-cloud { animation-name: wxfx-drift-photo; }
 
+/* ---------- Light / dark variants ---------- */
+/* RPG in light mode: ink-dark clouds, fog and wind on parchment. */
+.rpg--light .wxfx--pixel {
+  --wxfx-rain: #2a78d6; --wxfx-snow: #8fb4d8; --wxfx-cloud: rgb(29 27 42 / 0.06); --wxfx-star: #9a6400;
+  --wxfx-flash: rgb(255 240 170 / 0.45); --wxfx-bolt: #c48a00; --wxfx-fog: rgb(29 27 42 / 0.1); --wxfx-wind: rgb(29 27 42 / 0.35);
+}
+/* Cats after dark: dimmer clouds and fog so the cards stay calm. */
+.cats--dark .wxfx--cartoon {
+  --wxfx-cloud: rgb(124 198 255 / 0.16); --wxfx-cloud-edge: rgb(0 0 0 / 0.45);
+  --wxfx-fog: rgb(140 150 180 / 0.28); --wxfx-flash: rgb(255 246 200 / 0.3);
+}
+/* Beetle journal by lantern light: chalky strokes instead of ink. */
+.bt--dark .wxfx--sketch {
+  --wxfx-rain: rgb(111 198 180 / 0.5); --wxfx-snow-edge: rgb(239 227 198 / 0.35);
+  --wxfx-cloud: rgb(239 227 198 / 0.1); --wxfx-cloud-edge: rgb(239 227 198 / 0.3);
+  --wxfx-sun: #e8b04a; --wxfx-moon: #efe3c6; --wxfx-star: rgb(239 227 198 / 0.75); --wxfx-flash: rgb(255 240 200 / 0.25); --wxfx-bolt: #e8b04a;
+  --wxfx-fog: rgb(239 227 198 / 0.1); --wxfx-wind: rgb(239 227 198 / 0.35);
+}
+/* Frame TV light mode: the effects sit on a pale scrim, so they go dark. */
+.fr--light .wxfx--photo {
+  --wxfx-rain: rgb(40 70 110 / 0.5); --wxfx-cloud: rgb(30 34 40 / 0.12); --wxfx-fog: rgb(30 34 40 / 0.12);
+  --wxfx-wind: rgb(30 34 40 / 0.4); --wxfx-star: #8a6d1c; --wxfx-flash: rgb(255 240 180 / 0.3);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wxfx { display: none; }
 }

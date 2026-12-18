@@ -54,7 +54,7 @@ export function FrameDashboard(props: ThemeProps) {
   const upcoming = today.filter((e) => e.allDay || e.start.getTime() > now.getTime() - 30 * 60_000);
 
   return (
-    <div class="fr">
+    <div class={`fr ${props.dark ? "" : "fr--light"}`}>
       {config.immichKioskUrl ? (
         <iframe class="fr-photos" src={config.immichKioskUrl} title="Photos" allow="autoplay; fullscreen" />
       ) : (

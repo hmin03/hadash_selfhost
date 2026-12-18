@@ -136,3 +136,31 @@ describe("dashboard title", () => {
     expect(dashboardTitle({ ...d, title: "Bug Lab" }, "kidL's Field Journal")).toBe("Bug Lab");
   });
 });
+
+describe("light/dark defaults", () => {
+  it("starts each display from its theme's original look", () => {
+    const modes = Object.fromEntries(normalizeConfig(undefined).displays.map((d) => [d.id, d.themeSchedule.mode]));
+    expect(modes).toEqual({ kidS: "light", kidL: "light", parentS: "auto", parentH: "auto", frame: "dark" });
+    expect(normalizeConfig({ version: 2, displays: [{ id: "k", kind: "kid", theme: "rpg" }] }).displays[0].themeSchedule.mode).toBe("dark");
+  });
+
+  it("moves version 1 kid and frame displays to their theme's look, and keeps parent choices", () => {
+    const c = normalizeConfig({
+      version: 1,
+      displays: [
+        { id: "kidS", kind: "kid", theme: "rpg", themeSchedule: { mode: "light", offsetMin: 0 } },
+        { id: "kidL", kind: "kid", theme: "beetle", themeSchedule: { mode: "light", offsetMin: 0 } },
+        { id: "frame", kind: "frame", theme: "frame", themeSchedule: { mode: "light", offsetMin: 0 } },
+        { id: "parentS", kind: "parent", theme: "material", themeSchedule: { mode: "light", offsetMin: 15 } },
+      ],
+    });
+    expect(c.version).toBe(2);
+    expect(c.displays.map((d) => d.themeSchedule.mode)).toEqual(["dark", "light", "dark", "light"]);
+    expect(c.displays[3].themeSchedule.offsetMin).toBe(15);
+  });
+
+  it("keeps a version 2 choice of light for a dark-first theme", () => {
+    const c = normalizeConfig({ version: 2, displays: [{ id: "kidS", kind: "kid", theme: "rpg", themeSchedule: { mode: "light" } }] });
+    expect(c.displays[0].themeSchedule.mode).toBe("light");
+  });
+});
