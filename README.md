@@ -30,7 +30,7 @@ Then open `http://<host>:8080/admin`:
 4. Under **Alerts**, add smart home alert rules and tick which displays show each one.
 5. Point each tablet's kiosk browser at its `/d/<id>` URL.
 
-Doorbell: enable it per display under **Displays**, pick Frigate's person sensor and the go2rtc stream. Open `/d/<id>?doorbell=test` to preview the pop-up.
+Doorbell: enable it per display under **Displays**, pick Frigate's person sensor and the go2rtc stream. Open `/d/<id>?doorbell=test` to preview the pop-up. Stream format defaults to MJPEG, which passes go2rtc's `/api/stream.mjpeg` straight through so the display never decodes video; pick MSE for H.264/H.265 streams. Either way, if the live view fails it falls back to a snapshot each second and retries a minute later.
 
 Frame TV: set the display's theme to `frame` and add the Immich Kiosk URL under **Connections**. The radar uses RainViewer's free API (personal use only) and CARTO base map tiles, so the TV's browser needs internet access to `api.rainviewer.com`, `tilecache.rainviewer.com` and `basemaps.cartocdn.com`. The map centres on the home location set in HA.
 

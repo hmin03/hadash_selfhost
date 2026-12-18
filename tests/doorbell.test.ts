@@ -19,6 +19,11 @@ beforeAll(async () => {
   const { createServer } = await import("node:http");
   const http = createServer((req, res) => {
     upstreamRequests.push(req.url ?? "");
+    if (req.url?.startsWith("/api/stream.mjpeg")) {
+      res.writeHead(200, { "content-type": "multipart/x-mixed-replace; boundary=frame" });
+      res.end("--frame\r\nContent-Type: image/jpeg\r\n\r\nJPEG\r\n");
+      return;
+    }
     res.writeHead(200, { "content-type": "image/jpeg" });
     res.end(Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
   });
@@ -37,9 +42,9 @@ beforeAll(async () => {
   const store = await ConfigStore.open(dir);
   const cfg = store.get();
   cfg.connections.go2rtc = { url: `http://127.0.0.1:${(http.address() as AddressInfo).port}` };
-  cfg.displays.find((d) => d.id === "parentS")!.doorbell = { enabled: true, persistent: false, stream: "front_door", personEntity: "binary_sensor.person", timeoutSec: 30 };
-  cfg.displays.find((d) => d.id === "frame")!.doorbell = { enabled: false, persistent: true, stream: "front_door_sub", personEntity: "", timeoutSec: 30 };
-  cfg.displays.find((d) => d.id === "parentH")!.doorbell = { enabled: false, persistent: false, stream: "front_door", personEntity: "", timeoutSec: 30 };
+  cfg.displays.find((d) => d.id === "parentS")!.doorbell = { enabled: true, persistent: false, stream: "front_door", format: "mse", personEntity: "binary_sensor.person", timeoutSec: 30 };
+  cfg.displays.find((d) => d.id === "frame")!.doorbell = { enabled: false, persistent: true, stream: "front_door_sub", format: "mjpeg", personEntity: "", timeoutSec: 30 };
+  cfg.displays.find((d) => d.id === "parentH")!.doorbell = { enabled: false, persistent: false, stream: "front_door", format: "mjpeg", personEntity: "", timeoutSec: 30 };
   await store.update(cfg);
   app = await buildApp({ dataDir: dir });
   await app.listen({ port: 0, host: "127.0.0.1" });
@@ -66,6 +71,17 @@ describe("doorbell proxy", () => {
   it("serves the always-on view's stream without the pop-up enabled", async () => {
     expect((await fetch(`http://${base}/api/displays/frame/doorbell.jpg`)).status).toBe(200);
     expect(upstreamRequests).toContain("/api/frame.jpeg?src=front_door_sub");
+  });
+
+  it("passes the MJPEG stream through for the configured stream only", async () => {
+    const res = await fetch(`http://${base}/api/displays/frame/doorbell.mjpeg?src=other_camera`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("multipart/x-mixed-replace; boundary=frame");
+    expect(await res.text()).toContain("JPEG");
+    expect(upstreamRequests).toContain("/api/stream.mjpeg?src=front_door_sub");
+    expect(upstreamRequests.some((u) => u.includes("other_camera"))).toBe(false);
+    expect((await fetch(`http://${base}/api/displays/kidS/doorbell.mjpeg`)).status).toBe(404);
+    expect((await fetch(`http://${base}/api/displays/parentH/doorbell.mjpeg`)).status).toBe(404);
   });
 
   it("relays MSE for the configured stream only and drops other client messages", async () => {

@@ -187,7 +187,7 @@ function DisplayEditor(props: {
             <div class="grid2">
               <Field
                 label="go2rtc stream"
-                hint={d.kind === "frame" ? "For an always-on view, Frigate's low-resolution substream is easier on the Pi." : undefined}
+                hint={d.kind === "frame" && d.doorbell.format === "mse" ? "For an always-on H.264 view, Frigate's low-resolution substream is easier on the Pi." : undefined}
               >
                 {props.streams ? (
                   <select value={d.doorbell.stream} onChange={(e) => set({ doorbell: { ...d.doorbell, stream: (e.target as HTMLSelectElement).value } })}>
@@ -199,6 +199,15 @@ function DisplayEditor(props: {
                 ) : (
                   <input value={d.doorbell.stream} placeholder="doorbell" onInput={(e) => set({ doorbell: { ...d.doorbell, stream: (e.target as HTMLInputElement).value } })} />
                 )}
+              </Field>
+              <Field label="Stream format" hint="MJPEG for MJPEG cameras (no video decoding on the device). MSE for H.264/H.265 streams.">
+                <select
+                  value={d.doorbell.format}
+                  onChange={(e) => set({ doorbell: { ...d.doorbell, format: (e.target as HTMLSelectElement).value as "mjpeg" | "mse" } })}
+                >
+                  <option value="mjpeg">MJPEG</option>
+                  <option value="mse">MSE (H.264 / H.265)</option>
+                </select>
               </Field>
               <Field
                 label="Person detected entity"

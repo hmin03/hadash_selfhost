@@ -37,38 +37,59 @@ export function useDoorbell(display: DisplayConfig | undefined, entities: HassEn
 }
 
 /**
- * Live view: MSE stream when possible, otherwise a snapshot refreshed every
- * second. After a stream failure it retries the live stream every minute,
- * so an always-on view recovers from go2rtc or network restarts.
+ * Live view of the doorbell camera.
+ *
+ * - "mjpeg": an <img> on the server's MJPEG passthrough. Reconnects every
+ *   30 minutes so a silently stalled stream can't freeze the view.
+ * - "mse": go2rtc's MSE stream into a <video>.
+ *
+ * Either way, a failure falls back to a snapshot refreshed every second and
+ * retries the live stream a minute later.
  */
-export function DoorbellVideo({ displayId, class: cls }: { displayId: string; class?: string }) {
+export function DoorbellVideo(props: { displayId: string; format: "mjpeg" | "mse"; class?: string }) {
+  const { displayId, format } = props;
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [fallback, setFallback] = useState(!mseSupported());
+  const [fallback, setFallback] = useState(format === "mse" && !mseSupported());
   const [tick, setTick] = useState(0);
+  const [session, setSession] = useState(() => Date.now());
+  const base = `/api/displays/${encodeURIComponent(displayId)}`;
+  const cls = `hd-doorbell-media ${props.class ?? ""}`;
 
   useEffect(() => {
-    if (fallback || !videoRef.current) return;
+    if (fallback || format !== "mse" || !videoRef.current) return;
     return playGo2rtc(videoRef.current, displayId, () => setFallback(true));
-  }, [displayId, fallback]);
+  }, [displayId, fallback, format]);
+
+  useEffect(() => {
+    if (fallback || format !== "mjpeg") return;
+    const t = setInterval(() => setSession(Date.now()), 30 * 60_000);
+    return () => clearInterval(t);
+  }, [fallback, format]);
 
   useEffect(() => {
     if (!fallback) return;
     const t = setInterval(() => setTick((n) => n + 1), 1000);
-    const retry = mseSupported() ? setTimeout(() => setFallback(false), 60_000) : undefined;
+    const canRetry = format === "mjpeg" || mseSupported();
+    const retry = canRetry
+      ? setTimeout(() => {
+          setSession(Date.now());
+          setFallback(false);
+        }, 60_000)
+      : undefined;
     return () => {
       clearInterval(t);
       clearTimeout(retry);
     };
-  }, [fallback]);
+  }, [fallback, format]);
 
-  return fallback ? (
-    <img class={`hd-doorbell-media ${cls ?? ""}`} src={`/api/displays/${encodeURIComponent(displayId)}/doorbell.jpg?t=${tick}`} alt="Doorbell camera" />
-  ) : (
-    <video ref={videoRef} class={`hd-doorbell-media ${cls ?? ""}`} autoplay muted playsInline />
-  );
+  if (fallback) return <img class={cls} src={`${base}/doorbell.jpg?t=${tick}`} alt="Doorbell camera" />;
+  if (format === "mjpeg") {
+    return <img key={session} class={cls} src={`${base}/doorbell.mjpeg?s=${session}`} alt="Doorbell camera" onError={() => setFallback(true)} />;
+  }
+  return <video ref={videoRef} class={cls} autoplay muted playsInline />;
 }
 
-export function DoorbellOverlay(props: { displayId: string; onClose: () => void; dark?: boolean }) {
+export function DoorbellOverlay(props: { displayId: string; format: "mjpeg" | "mse"; onClose: () => void; dark?: boolean }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
@@ -85,7 +106,7 @@ export function DoorbellOverlay(props: { displayId: string; onClose: () => void;
             Close
           </button>
         </header>
-        <DoorbellVideo displayId={props.displayId} />
+        <DoorbellVideo displayId={props.displayId} format={props.format} />
       </div>
     </div>
   );

@@ -42,7 +42,7 @@ function Display({ id }: { id: string }) {
       return (
         <>
           <Theme id={id} config={config} conn={ha.conn} entities={ha.entities} status={ha.status} epoch={ha.epoch} alerts={alerts} />
-          {doorbell.open && <DoorbellOverlay displayId={id} onClose={doorbell.dismiss} />}
+          {doorbell.open && <DoorbellOverlay displayId={id} format={config.display.doorbell.format} onClose={doorbell.dismiss} />}
         </>
       );
     }

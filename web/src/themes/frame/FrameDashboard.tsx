@@ -69,7 +69,7 @@ export function FrameDashboard(props: ThemeProps) {
 
       {showCamera && (
         <section class={`fr-camera ${personHere ? "is-alert" : ""}`}>
-          <DoorbellVideo displayId={props.id} />
+          <DoorbellVideo displayId={props.id} format={doorbell.format} />
           <div class="fr-camera-label">{personHere ? "Someone's at the door" : "Front door"}</div>
         </section>
       )}
