@@ -3,6 +3,7 @@ import { useMemo } from "preact/hooks";
 import { evaluateAlerts } from "../../../shared/alerts.js";
 import { displayIdFromPath } from "../lib/ha.js";
 import { BeetleDashboard } from "../themes/beetle/BeetleDashboard.js";
+import { FrameDashboard } from "../themes/frame/FrameDashboard.js";
 import { MaterialDashboard } from "../themes/material/MaterialDashboard.js";
 import { RpgDashboard } from "../themes/rpg/RpgDashboard.js";
 import { DoorbellOverlay, useDoorbell } from "./Doorbell.js";
@@ -20,6 +21,7 @@ const THEMES: Record<string, (p: ThemeProps) => preact.JSX.Element> = {
   rpg: RpgDashboard,
   beetle: BeetleDashboard,
   material: MaterialDashboard,
+  frame: FrameDashboard,
 };
 
 function Display({ id }: { id: string }) {

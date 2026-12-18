@@ -32,6 +32,8 @@ Then open `http://<host>:8080/admin`:
 
 Doorbell: enable it per display under **Displays**, pick Frigate's person sensor and the go2rtc stream. Open `/d/<id>?doorbell=test` to preview the pop-up.
 
+Frame TV: set the display's theme to `frame` and add the Immich Kiosk URL under **Connections**. The radar uses RainViewer's free API (personal use only) and CARTO base map tiles, so the TV's browser needs internet access to `api.rainviewer.com`, `tilecache.rainviewer.com` and `basemaps.cartocdn.com`. The map centres on the home location set in HA.
+
 Settings live in `./data/config.json` (mode 600). Back up that folder.
 
 ## How the HA proxy protects your token
@@ -66,4 +68,4 @@ Layout:
 1. ~~Foundation and admin page~~
 2. ~~kidS reference dashboard (RPG theme): weather and alerts, calendar, Vikunja tasks, room controls~~
 3. ~~kidL (beetle theme), then ParentS and ParentH (Material 3 with sun-based light and dark, Frigate doorbell pop-up)~~
-4. Frame TV: Immich Kiosk background with weather, radar, calendar and alert overlays
+4. ~~Frame TV: Immich Kiosk background with weather, radar, calendar and alert overlays~~
