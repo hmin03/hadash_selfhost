@@ -7,6 +7,7 @@ import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, disp
 import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
+import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
 import { useAgenda, useForecast, useNow, useTasks } from "../../display/data.js";
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
 import type { ThemeProps } from "../../display/theme.js";
@@ -255,8 +256,9 @@ function Expeditions(props: {
   );
 }
 
-function Tag(props: { tile: Tile; conn: Connection | null; onOpen: (entityId: string) => void }) {
+function Tag(props: { tile: Tile; conn: Connection | null; onOpen: (entityId: string) => void; media?: MediaContext }) {
   const { tile, conn } = props;
+  const mini = useMini(tile, props.media);
   const [busy, setBusy] = useState(false);
   const press = () => {
     if (opensSheet(tile)) return props.onOpen(tile.entityId);
@@ -268,6 +270,23 @@ function Tag(props: { tile: Tile; conn: Connection | null; onOpen: (entityId: st
   };
   const value =
     tile.kind === "climate" && tile.current !== null ? `${Math.round(tile.current)}°` : tile.brightness !== null ? `${tile.brightness}%` : tile.stateText;
+  if (mini) {
+    const t = miniText(mini, tile.name);
+    return (
+      <div class="bt-tag is-on is-mini">
+        <span class="bt-tag-hole" />
+        <button type="button" class="bt-tag-main" onClick={() => props.onOpen(tile.entityId)} aria-label={`${tile.name}: open the player`}>
+          <MiniArt mini={mini} />
+          <span class="bt-tag-text">
+            <span class="bt-tag-name">{t.title}</span>
+            <span class="bt-tag-state">{t.sub}</span>
+          </span>
+        </button>
+        <MiniProgress mini={mini} />
+        <MiniTransport mini={mini} class="bt-tag-steps" />
+      </div>
+    );
+  }
   return (
     <div class={`bt-tag ${tile.active ? "is-on" : ""} ${tile.unavailable ? "is-off" : ""} ${busy ? "is-busy" : ""}`}>
       <span class="bt-tag-hole" />
@@ -310,6 +329,7 @@ export function BeetleDashboard(props: ThemeProps) {
   const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch);
   const eventDetails = useEventDetails();
   const sheet = useControlSheet();
+  const media: MediaContext = { displayId: props.id, entities, maPlayers: props.maPlayers, conn };
   const tiles = displayTiles(config.display, entities, props.maPlayers);
 
   return (
@@ -348,7 +368,7 @@ export function BeetleDashboard(props: ThemeProps) {
       {tiles.length > 0 && (
         <nav class="bt-tags">
           {tiles.map((t) => (
-            <Tag key={t.entityId} tile={t} conn={conn} onOpen={sheet.show} />
+            <Tag key={t.entityId} tile={t} conn={conn} onOpen={sheet.show} media={media} />
           ))}
         </nav>
       )}

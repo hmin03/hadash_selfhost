@@ -6,6 +6,7 @@ import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, disp
 import { useAgenda, useForecast, useNow } from "../../display/data.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
+import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
 import { dashboardTitle } from "../../../../shared/types.js";
 import type { ThemeProps } from "../../display/theme.js";
@@ -139,8 +140,9 @@ function AgendaCard(props: {
   );
 }
 
-function ControlTile(props: { tile: Tile; conn: Connection | null; onOpen: (entityId: string) => void }) {
+function ControlTile(props: { tile: Tile; conn: Connection | null; onOpen: (entityId: string) => void; media?: MediaContext }) {
   const { tile, conn } = props;
+  const mini = useMini(tile, props.media);
   const [pressed, setPressed] = useState(false);
   const press = () => {
     if (opensSheet(tile)) return props.onOpen(tile.entityId);
@@ -156,6 +158,22 @@ function ControlTile(props: { tile: Tile; conn: Connection | null; onOpen: (enti
       : tile.brightness !== null
         ? `${tile.brightness}%`
         : tile.stateText;
+  if (mini) {
+    const t = miniText(mini, tile.name);
+    return (
+      <div class={`m3-tile is-on is-mini ${mini.player.playing ? "" : "is-paused"}`}>
+        <button type="button" class="m3-tile-main" onClick={() => props.onOpen(tile.entityId)} aria-label={`${tile.name}: open the player`}>
+          <MiniArt mini={mini} />
+          <span class="m3-tile-text">
+            <span class="m3-tile-name">{t.title}</span>
+            <span class="m3-tile-state">{t.sub}</span>
+          </span>
+        </button>
+        <MiniProgress mini={mini} />
+        <MiniTransport mini={mini} class="m3-stepper" />
+      </div>
+    );
+  }
   return (
     <div class={`m3-tile ${tile.active ? "is-on" : ""} ${tile.unavailable ? "is-unavailable" : ""} ${pressed ? "is-pressed" : ""}`}>
       <button type="button" class="m3-tile-main" onClick={press} disabled={tile.kind === "readonly" || tile.unavailable}>
@@ -201,6 +219,7 @@ export function MaterialDashboard(props: ThemeProps) {
   const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch);
   const eventDetails = useEventDetails();
   const sheet = useControlSheet();
+  const media: MediaContext = { displayId: props.id, entities, maPlayers: props.maPlayers, conn };
   const tiles = displayTiles(config.display, entities, props.maPlayers);
 
   return (
@@ -245,7 +264,7 @@ export function MaterialDashboard(props: ThemeProps) {
           ) : (
             <div class="m3-tiles">
               {tiles.map((t) => (
-                <ControlTile key={t.entityId} tile={t} conn={conn} onOpen={sheet.show} />
+                <ControlTile key={t.entityId} tile={t} conn={conn} onOpen={sheet.show} media={media} />
               ))}
             </div>
           )}

@@ -7,6 +7,7 @@ import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, disp
 import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
+import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
 import { useAgenda, useForecast, useNow, useTasks, type Task } from "../../display/data.js";
 import type { ThemeProps } from "../../display/theme.js";
 import { ControlIcon, Fish, Heart, Mascot, Paw, PeekCat, WeatherIconArt } from "./art.js";
@@ -237,8 +238,9 @@ function ScheduleCard(props: {
   );
 }
 
-function ControlButton(props: { tile: Tile; conn: Connection | null; onOpen: (entityId: string) => void }) {
+function ControlButton(props: { tile: Tile; conn: Connection | null; onOpen: (entityId: string) => void; media?: MediaContext }) {
   const { tile, conn } = props;
+  const mini = useMini(tile, props.media);
   const [busy, setBusy] = useState(false);
   const press = () => {
     if (opensSheet(tile)) return props.onOpen(tile.entityId);
@@ -248,6 +250,20 @@ function ControlButton(props: { tile: Tile; conn: Connection | null; onOpen: (en
     setBusy(true);
     p.catch(() => {}).finally(() => setTimeout(() => setBusy(false), 300));
   };
+  if (mini) {
+    const t = miniText(mini, tile.name);
+    return (
+      <div class="cats-ctl is-on is-mini">
+        <button type="button" class="cats-ctl-main" onClick={() => props.onOpen(tile.entityId)} aria-label={`${tile.name}: open the player`}>
+          <MiniArt mini={mini} class="cats-ctl-icon" />
+          <span class="cats-ctl-name">{t.title}</span>
+          <span class="cats-ctl-state">{t.sub}</span>
+        </button>
+        <MiniProgress mini={mini} />
+        <MiniTransport mini={mini} class="cats-ctl-steps" />
+      </div>
+    );
+  }
   return (
     <div class={`cats-ctl ${tile.active ? "is-on" : ""} ${tile.unavailable ? "is-off" : ""} ${busy ? "is-busy" : ""}`}>
       <button type="button" class="cats-ctl-main" onClick={press} disabled={tile.kind === "readonly" || tile.unavailable}>
@@ -287,6 +303,7 @@ export function CatsDashboard(props: ThemeProps) {
   const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch);
   const eventDetails = useEventDetails();
   const sheet = useControlSheet();
+  const media: MediaContext = { displayId: props.id, entities, maPlayers: props.maPlayers, conn };
   const tiles = displayTiles(config.display, entities, props.maPlayers);
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [hop, setHop] = useState(0);
@@ -350,7 +367,7 @@ export function CatsDashboard(props: ThemeProps) {
       {tiles.length > 0 && (
         <nav class="cats-controls">
           {tiles.map((t) => (
-            <ControlButton key={t.entityId} tile={t} conn={conn} onOpen={sheet.show} />
+            <ControlButton key={t.entityId} tile={t} conn={conn} onOpen={sheet.show} media={media} />
           ))}
         </nav>
       )}
