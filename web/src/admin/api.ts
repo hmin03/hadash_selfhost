@@ -61,7 +61,8 @@ export const api = {
   catalog: () => request<Catalog>("GET", "/api/admin/ha/catalog"),
   maPlayers: (body: { url: string; token: string; displayId: string }) =>
     request<MaPlayerChoice[]>("POST", "/api/admin/musicassistant/players", body),
-  vikunjaProjects: () => request<VikunjaProject[]>("GET", "/api/admin/vikunja/projects"),
+  vikunjaProjects: (body: { url: string; token: string; displayId: string }) =>
+    request<VikunjaProject[]>("POST", "/api/admin/vikunja/projects", body),
   go2rtcStreams: () => request<string[]>("GET", "/api/admin/go2rtc/streams"),
   logs: () => request<{ level: LogLevel; entries: LogEntry[] }>("GET", "/api/admin/logs"),
   setLogLevel: (level: LogLevel) => request<{ level: LogLevel }>("PUT", "/api/admin/logs/level", { level }),

@@ -2,7 +2,7 @@ import { render } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { AppConfig } from "../../../shared/types.js";
 import { AlertsTab } from "./AlertsTab.js";
-import { api, ApiError, type AdminStatus, type Catalog, type VikunjaProject } from "./api.js";
+import { api, ApiError, type AdminStatus, type Catalog } from "./api.js";
 import { ConnectionsTab } from "./ConnectionsTab.js";
 import { DisplaysTab } from "./DisplaysTab.js";
 import { LoggingTab } from "./LoggingTab.js";
@@ -45,7 +45,6 @@ function Admin(props: { onLoggedOut: () => void }) {
   const [tab, setTab] = useState<Tab>("displays");
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [catalogError, setCatalogError] = useState("");
-  const [projects, setProjects] = useState<VikunjaProject[] | null>(null);
   const [streams, setStreams] = useState<string[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
@@ -64,9 +63,6 @@ function Admin(props: { onLoggedOut: () => void }) {
       setCatalog(null);
       setCatalogError("Home Assistant isn't set up yet. Add it under Connections.");
     }
-    if (cfg.connections.vikunja.url && cfg.connections.vikunja.token) {
-      api.vikunjaProjects().then(setProjects).catch(() => setProjects(null));
-    } else setProjects(null);
     if (cfg.connections.go2rtc.url) {
       api.go2rtcStreams().then(setStreams).catch(() => setStreams(null));
     } else setStreams(null);
@@ -139,9 +135,9 @@ function Admin(props: { onLoggedOut: () => void }) {
           <DisplaysTab
             displays={draft.displays}
             catalog={catalog}
-            projects={projects}
             streams={streams}
             musicAssistantUrl={draft.connections.musicAssistant.url}
+            vikunjaUrl={draft.connections.vikunja.url}
             onChange={(displays) =>
               setDraft({
                 ...draft,

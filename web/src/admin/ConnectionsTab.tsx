@@ -86,11 +86,9 @@ export function ConnectionsTab(props: {
           URL
           <input type="url" placeholder="http://192.168.1.10:3456" value={c.vikunja.url} onInput={(e) => set("vikunja", { url: (e.target as HTMLInputElement).value })} />
         </label>
-        <label>
-          API token
-          <SecretInput value={c.vikunja.token} placeholder="Settings → API Tokens (projects and tasks access)" onChange={(token) => set("vikunja", { token })} />
-        </label>
-        <TestButton service="vikunja" body={{ url: c.vikunja.url, token: c.vikunja.token }} />
+        <p class="muted">
+          Used for the kids' task lists. Each display has its own Vikunja API token: create one per tablet under <strong>Settings → API Tokens</strong> in Vikunja, and paste it on that display's page under <strong>Displays</strong>, where you can test it.
+        </p>
       </section>
 
       <section class="card">

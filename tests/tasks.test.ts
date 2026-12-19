@@ -5,7 +5,9 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../server/src/app.js";
 import { ConfigStore } from "../server/src/config/store.js";
+import { normalizeConfig } from "../server/src/config/normalize.js";
 import { descriptionText } from "../server/src/integrations/vikunja.js";
+import { defaultConfig, SECRET_MASK } from "../shared/types.js";
 import { startFakeVikunja, task } from "./fake-vikunja.js";
 
 let app: FastifyInstance;
@@ -21,8 +23,10 @@ beforeAll(async () => {
   // Seed config directly, as the admin page would.
   const store = await ConfigStore.open(dir);
   const cfg = store.get();
-  cfg.connections.vikunja = { url: vik.url, token: "vtoken" };
-  cfg.displays.find((d) => d.id === "kidS")!.vikunjaProjectId = 7;
+  cfg.connections.vikunja = { url: vik.url };
+  Object.assign(cfg.displays.find((d) => d.id === "kidS")!, { vikunjaProjectId: 7, vikunjaToken: "vtoken" });
+  // kidL picks a project but has the wrong token, so it can't reach Vikunja.
+  Object.assign(cfg.displays.find((d) => d.id === "kidL")!, { vikunjaProjectId: 7, vikunjaToken: "other" });
   await store.update(cfg);
   app = await buildApp({ dataDir: dir });
 });
@@ -62,8 +66,8 @@ describe("display task endpoints", () => {
       const dir = await mkdtemp(path.join(tmpdir(), "hadash-tasks-"));
       const store = await ConfigStore.open(dir);
       const cfg = store.get();
-      cfg.connections.vikunja = { url: vik.url, token: "vtoken" };
-      Object.assign(cfg.displays.find((d) => d.id === "kidS")!, { vikunjaProjectId: 7, ...patch });
+      cfg.connections.vikunja = { url: vik.url };
+      Object.assign(cfg.displays.find((d) => d.id === "kidS")!, { vikunjaProjectId: 7, vikunjaToken: "vtoken", ...patch });
       await store.update(cfg);
       const a = await buildApp({ dataDir: dir });
       try {
@@ -88,8 +92,46 @@ describe("display task endpoints", () => {
   it("refuses tasks from other projects and displays without a project", async () => {
     expect((await app.inject({ method: "POST", url: "/api/displays/kidS/tasks/3", payload: { done: true } })).statusCode).toBe(403);
     expect(vik.tasks.find((t) => t.id === 3)?.done).toBe(false);
-    expect((await app.inject({ method: "GET", url: "/api/displays/kidL/tasks" })).statusCode).toBe(404);
+    expect((await app.inject({ method: "GET", url: "/api/displays/parentS/tasks" })).statusCode).toBe(404);
     expect((await app.inject({ method: "POST", url: "/api/displays/kidS/tasks/1", payload: { done: "yes" } })).statusCode).toBe(400);
+  });
+});
+
+describe("Vikunja tokens per display", () => {
+  it("uses each display's own token", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/displays/kidL/tasks" });
+    expect(res.statusCode).toBe(502);
+    expect(res.json().error).toMatch(/token/i);
+  });
+
+  it("keeps the tokens out of the public display config", async () => {
+    const pub = (await app.inject({ method: "GET", url: "/api/displays/kidS" })).json();
+    expect(JSON.stringify(pub)).not.toContain("vtoken");
+    expect(pub.hasVikunja).toBe(true);
+    expect((await app.inject({ method: "GET", url: "/api/displays/parentS" })).json().hasVikunja).toBe(false);
+  });
+
+  it("masks the tokens for the admin page and keeps them on a masked save", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "hadash-tasks-"));
+    const store = await ConfigStore.open(dir);
+    const cfg = store.get();
+    cfg.displays.find((d) => d.id === "kidS")!.vikunjaToken = "vtoken";
+    await store.update(cfg);
+    const masked = store.masked();
+    expect(masked.displays.find((d) => d.id === "kidS")!.vikunjaToken).toBe(SECRET_MASK);
+    expect(masked.displays.find((d) => d.id === "kidL")!.vikunjaToken).toBe("");
+    await store.update(masked);
+    expect(store.get().displays.find((d) => d.id === "kidS")!.vikunjaToken).toBe("vtoken");
+  });
+
+  it("moves an old shared token onto the displays that show tasks", () => {
+    const base = defaultConfig();
+    base.displays.find((d) => d.id === "kidS")!.vikunjaProjectId = 7;
+    const legacy = { ...base, connections: { ...base.connections, vikunja: { url: "http://v:3456", token: "shared" } } };
+    const c = normalizeConfig(legacy);
+    expect(c.displays.find((d) => d.id === "kidS")!.vikunjaToken).toBe("shared");
+    expect(c.displays.find((d) => d.id === "kidL")!.vikunjaToken).toBe("");
+    expect(c.connections.vikunja).toEqual({ url: "http://v:3456" });
   });
 });
 

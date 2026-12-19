@@ -46,13 +46,11 @@ export class ConfigStore {
     const next = normalizeConfig(input);
     const prev = this.config.connections;
     if (next.connections.ha.token === SECRET_MASK) next.connections.ha.token = prev.ha.token;
-    if (next.connections.vikunja.token === SECRET_MASK)
-      next.connections.vikunja.token = prev.vikunja.token;
     if (next.connections.carto.apiKey === SECRET_MASK) next.connections.carto.apiKey = prev.carto.apiKey;
     for (const d of next.displays) {
-      if (d.musicAssistantToken === SECRET_MASK) {
-        d.musicAssistantToken = this.config.displays.find((p) => p.id === d.id)?.musicAssistantToken ?? "";
-      }
+      const was = this.config.displays.find((p) => p.id === d.id);
+      if (d.musicAssistantToken === SECRET_MASK) d.musicAssistantToken = was?.musicAssistantToken ?? "";
+      if (d.vikunjaToken === SECRET_MASK) d.vikunjaToken = was?.vikunjaToken ?? "";
     }
     this.config = next;
     await this.persist();
@@ -69,13 +67,13 @@ export class ConfigStore {
     const display = this.config.displays.find((d) => d.id === id);
     if (!display) return null;
     const c = this.config.connections;
-    const { musicAssistantToken, ...shown } = display;
+    const { musicAssistantToken, vikunjaToken, ...shown } = display;
     return {
-      // The token stays on the server; the display only learns whether one is set.
-      display: { ...shown, musicAssistantToken: "" },
+      // Tokens stay on the server; the display only learns whether one is set.
+      display: { ...shown, musicAssistantToken: "", vikunjaToken: "" },
       alertRules: this.config.alertRules.filter((r) => r.enabled && r.displays.includes(id)),
       immichKioskUrl: c.immichKiosk.url,
-      hasVikunja: Boolean(c.vikunja.url && c.vikunja.token),
+      hasVikunja: Boolean(c.vikunja.url && vikunjaToken),
       hasGo2rtc: Boolean(c.go2rtc.url),
       hasCartoKey: Boolean(c.carto.apiKey),
       hasMusicAssistant: Boolean(c.musicAssistant.url && musicAssistantToken),
@@ -92,8 +90,10 @@ export class ConfigStore {
 export function maskSecrets(config: AppConfig): AppConfig {
   const copy: AppConfig = structuredClone(config);
   if (copy.connections.ha.token) copy.connections.ha.token = SECRET_MASK;
-  if (copy.connections.vikunja.token) copy.connections.vikunja.token = SECRET_MASK;
   if (copy.connections.carto.apiKey) copy.connections.carto.apiKey = SECRET_MASK;
-  for (const d of copy.displays) if (d.musicAssistantToken) d.musicAssistantToken = SECRET_MASK;
+  for (const d of copy.displays) {
+    if (d.musicAssistantToken) d.musicAssistantToken = SECRET_MASK;
+    if (d.vikunjaToken) d.vikunjaToken = SECRET_MASK;
+  }
   return copy;
 }
