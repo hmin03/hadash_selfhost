@@ -53,6 +53,7 @@ The defaults work for most setups:
 - **Port:** the container listens on 8080. Change the left side of `"8080:8080"` to use another host port.
 - **`TZ`:** set this to your time zone. It decides what "today" means for calendars and tasks.
 - **`ADMIN_PASSWORD`:** optional. Without it, the admin page asks you to choose a password on your first visit.
+- **`LOG_LEVEL`:** optional starting log level (`trace`, `debug`, `info`, `warn`, `error` or `fatal`; default `info`). Once you pick a level on the admin page's Logging tab, that choice wins and is kept in `data/logging.json`.
 - **`SECURE_COOKIES: "true"`:** set this only if you serve the site over HTTPS behind a reverse proxy.
 - **Reaching HA from the container:** if HA runs with `network_mode: host`, use the host's LAN IP in the admin page (for example `http://192.168.1.10:8123`). Don't use `localhost`, because inside the container that means the container itself. To use a name instead, add this under the `hadash` service and use `http://host.docker.internal:8123`:
 
@@ -68,6 +69,8 @@ docker compose up -d --build
 docker compose ps        # should show "healthy" after about 10 seconds
 docker compose logs -f   # optional: watch the logs
 ```
+
+The admin page's **Logging** tab shows the same logs live, with a level picker, filters, pause and download. It keeps the last 2,000 lines in memory.
 
 ### 5. Configure it in the admin page
 

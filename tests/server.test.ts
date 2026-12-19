@@ -256,3 +256,55 @@ describe("CARTO base map tiles", () => {
     expect((await call("GET", "/api/tiles/carto/7/37/48.png")).status).toBe(502);
   });
 });
+
+describe("logging", () => {
+  it("needs a login", async () => {
+    const saved = cookie;
+    cookie = "";
+    expect((await call("GET", "/api/admin/logs")).status).toBe(401);
+    expect((await call("PUT", "/api/admin/logs/level", { level: "debug" })).status).toBe(401);
+    const stream = await fetch(`${base}/api/admin/logs/stream`);
+    expect(stream.status).toBe(401);
+    cookie = saved;
+  });
+
+  it("keeps recent lines and changes the level", async () => {
+    await call("GET", "/api/displays");
+    const res = await call("GET", "/api/admin/logs");
+    expect(res.body.level).toBe("info");
+    const urls = res.body.entries.map((e: { data?: { req?: { url?: string } } }) => e.data?.req?.url);
+    expect(urls).toContain("/api/displays");
+    // Secrets never reach the log.
+    expect(JSON.stringify(res.body)).not.toContain(TOKEN);
+
+    expect((await call("PUT", "/api/admin/logs/level", { level: "loud" })).status).toBe(400);
+    expect((await call("PUT", "/api/admin/logs/level", { level: "warn" })).body).toEqual({ level: "warn" });
+    const last = (await call("GET", "/api/admin/logs")).body.entries.at(-1).seq;
+    await call("GET", "/api/displays");
+    const after = (await call("GET", "/api/admin/logs")).body;
+    expect(after.level).toBe("warn");
+    expect(after.entries.filter((e: { seq: number }) => e.seq > last)).toEqual([]);
+
+    await call("PUT", "/api/admin/logs/level", { level: "info" });
+    expect((await call("DELETE", "/api/admin/logs")).status).toBe(200);
+  });
+
+  it("streams new lines live", async () => {
+    const abort = new AbortController();
+    const res = await fetch(`${base}/api/admin/logs/stream?since=999999999`, { headers: { cookie }, signal: abort.signal });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/event-stream");
+    const reader = res.body!.getReader();
+    await call("GET", "/api/displays/nope");
+    let text = "";
+    const deadline = Date.now() + 3000;
+    while (!text.includes("/api/displays/nope") && Date.now() < deadline) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      text += new TextDecoder().decode(value);
+    }
+    abort.abort();
+    expect(text).toMatch(/^id: \d+\ndata: \{/m);
+    expect(text).toContain("/api/displays/nope");
+  });
+});

@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildApp } from "./app.js";
+import { isLogLevel } from "./logs.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = here.includes(`${path.sep}dist${path.sep}`)
@@ -13,6 +14,7 @@ const app = await buildApp({
   adminPassword: process.env.ADMIN_PASSWORD,
   secureCookies: process.env.SECURE_COOKIES === "true",
   logger: true,
+  logLevel: isLogLevel(process.env.LOG_LEVEL) ? process.env.LOG_LEVEL : undefined,
 });
 
 const port = Number(process.env.PORT ?? 8080);
