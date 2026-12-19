@@ -13,8 +13,17 @@ import { relayToHa } from "./ha/proxy.js";
 import { CARTO_BASE_URL, CartoTiles, parseTile } from "./integrations/carto.js";
 import { listGo2rtcStreams } from "./integrations/go2rtc.js";
 import { go2rtcWsUrl, relayToGo2rtc } from "./integrations/go2rtc-proxy.js";
-import { fetchImage, fetchPlayerArt, MusicAssistant, NotMusicAssistantError } from "./integrations/music-assistant.js";
-import { isMediaKind, LIBRARY_KINDS } from "../../shared/media.js";
+import {
+  fetchImage,
+  fetchPlayerArt,
+  ImageRegistry,
+  MaError,
+  MusicAssistant,
+  NotMusicAssistantError,
+  parsePlayerCommand,
+  testMusicAssistant,
+} from "./integrations/music-assistant.js";
+import { isMaPlayerId, isMediaKind, LIBRARY_KINDS } from "../../shared/media.js";
 import { listProjectTasks, listVikunjaProjects, setTaskDone } from "./integrations/vikunja.js";
 import { isLogLevel, LogBuffer, loadLogLevel, saveLogLevel } from "./logs.js";
 import type { LogLevel } from "../../shared/logs.js";
@@ -163,43 +172,96 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     }
   });
 
-  // Media players: cover art, and Music Assistant's library, search and
-  // queue. Only media players configured for the display can be named.
+  // Media players. Music Assistant players ("ma:<player id>" room controls)
+  // come straight from Music Assistant with the display's own token: live
+  // state, library, search, queue and controls. Home Assistant media players
+  // only need cover art from here. Only players configured for the display
+  // can be named.
   const mediaPlayer = (id: string, entity: unknown) => {
     const display = store.get().displays.find((d) => d.id === id);
-    if (!display || typeof entity !== "string" || !entity.startsWith("media_player.")) return null;
+    if (!display || typeof entity !== "string" || !(entity.startsWith("media_player.") || isMaPlayerId(entity))) return null;
     return display.entities.includes(entity) ? entity : null;
   };
-  const music = new MusicAssistant(
-    () => store.get().connections.ha,
-    (key) => `/api/media/image/${key}`,
-  );
+  const images = new ImageRegistry((key) => `/api/media/image/${key}`);
+  const maUrl = () => store.get().connections.musicAssistant.url;
+  const musicByDisplay = new Map<string, MusicAssistant>();
+  const music = (displayId: string) => {
+    let m = musicByDisplay.get(displayId);
+    if (!m) {
+      m = new MusicAssistant(
+        () => ({ url: maUrl(), token: store.get().displays.find((d) => d.id === displayId)?.musicAssistantToken ?? "" }),
+        images,
+        (msg) => app.log.info({ display: displayId }, msg),
+      );
+      musicByDisplay.set(displayId, m);
+    }
+    return m;
+  };
+  // A removed display's connection closes. A changed URL or token drops the
+  // connection, and it reconnects with the new one (right away for live state).
+  let maKeys = new Map(store.get().displays.map((d) => [d.id, `${store.get().connections.musicAssistant.url}\n${d.musicAssistantToken}`]));
+  store.onChange((c) => {
+    const next = new Map(c.displays.map((d) => [d.id, `${c.connections.musicAssistant.url}\n${d.musicAssistantToken}`]));
+    for (const [id, m] of musicByDisplay) {
+      if (!next.has(id)) {
+        m.client.close();
+        musicByDisplay.delete(id);
+      } else if (next.get(id) !== maKeys.get(id)) {
+        m.client.close();
+      }
+    }
+    maKeys = next;
+  });
+  const mediaStreams = new Set<() => void>();
+  app.addHook("onClose", async () => {
+    for (const stop of [...mediaStreams]) stop();
+    for (const m of musicByDisplay.values()) m.client.close();
+  });
+
   const mediaError = (reply: FastifyReply, err: unknown) => {
     reply.log.warn({ err }, `Media request failed: ${(err as Error).message}`);
     if (err instanceof NotMusicAssistantError) return reply.code(409).send({ error: err.message, code: "not_music_assistant" });
+    if (err instanceof MaError && err.code === "not_configured") return reply.code(409).send({ error: err.message, code: "not_configured" });
+    if (err instanceof MaError && err.code === "auth_invalid") return reply.code(502).send({ error: err.message, code: "auth_invalid" });
     if (err instanceof HaError && err.code === "not_configured") return reply.code(409).send({ error: err.message });
     return reply.code(502).send({ error: (err as Error).message });
   };
+  const unknownPlayer = (reply: FastifyReply) => reply.code(404).send({ error: "That media player is not configured for this display" });
 
   type MediaQuery = { entity?: string; type?: string; favorite?: string; q?: string; offset?: string };
 
-  app.get<{ Params: { id: string }; Querystring: MediaQuery }>("/api/displays/:id/media/info", async (req, reply) => {
-    const entity = mediaPlayer(req.params.id, req.query.entity);
-    if (!entity) return reply.code(404).send({ error: "That media player is not configured for this display" });
-    try {
-      return { musicAssistant: (await music.configEntry(entity)) !== null };
-    } catch (err) {
-      return mediaError(reply, err);
-    }
+  // Live state of the display's Music Assistant players, as server-sent events.
+  app.get<{ Params: { id: string } }>("/api/displays/:id/media/players", (req, reply) => {
+    const displayId = req.params.id;
+    const display = store.get().displays.find((d) => d.id === displayId);
+    if (!display) return reply.code(404).send({ error: "Unknown display" });
+    reply.hijack();
+    const res = reply.raw;
+    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", "X-Accel-Buffering": "no" });
+    res.write(": connected\n\n");
+    const ids = () => store.get().displays.find((d) => d.id === displayId)?.entities.filter(isMaPlayerId) ?? [];
+    const m = music(displayId);
+    const send = () => res.write(`data: ${JSON.stringify(m.states(ids()))}\n\n`);
+    const unsubscribe = ids().length && m.client.configured() ? m.subscribe(send) : () => {};
+    if (!ids().length || !m.client.configured()) send();
+    const ping = setInterval(() => res.write(": ping\n\n"), 25_000);
+    const stop = () => {
+      clearInterval(ping);
+      unsubscribe();
+      mediaStreams.delete(stop);
+      res.end();
+    };
+    mediaStreams.add(stop);
+    req.raw.on("close", stop);
   });
 
   app.get<{ Params: { id: string }; Querystring: MediaQuery }>("/api/displays/:id/media/library", async (req, reply) => {
     const entity = mediaPlayer(req.params.id, req.query.entity);
-    if (!entity) return reply.code(404).send({ error: "That media player is not configured for this display" });
+    if (!entity) return unknownPlayer(reply);
     const kind = req.query.type;
     if (!isMediaKind(kind) || !LIBRARY_KINDS.includes(kind)) return reply.code(400).send({ error: "Unknown media type" });
     try {
-      return await music.library(entity, kind, {
+      return await music(req.params.id).library(entity, kind, {
         favorite: req.query.favorite === "1",
         search: req.query.q,
         offset: Number(req.query.offset) || 0,
@@ -211,11 +273,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
   app.get<{ Params: { id: string }; Querystring: MediaQuery }>("/api/displays/:id/media/search", async (req, reply) => {
     const entity = mediaPlayer(req.params.id, req.query.entity);
-    if (!entity) return reply.code(404).send({ error: "That media player is not configured for this display" });
+    if (!entity) return unknownPlayer(reply);
     const q = (req.query.q ?? "").trim().slice(0, 200);
     if (!q) return reply.code(400).send({ error: "Nothing to search for" });
     try {
-      return await music.search(entity, q);
+      return await music(req.params.id).search(entity, q);
     } catch (err) {
       return mediaError(reply, err);
     }
@@ -223,19 +285,33 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
   app.get<{ Params: { id: string }; Querystring: MediaQuery }>("/api/displays/:id/media/queue", async (req, reply) => {
     const entity = mediaPlayer(req.params.id, req.query.entity);
-    if (!entity) return reply.code(404).send({ error: "That media player is not configured for this display" });
+    if (!entity) return unknownPlayer(reply);
     try {
-      return await music.queue(entity);
+      return await music(req.params.id).queue(entity);
     } catch (err) {
       return mediaError(reply, err);
     }
   });
 
-  // The playing item's cover art. The display adds the picture's URL as a
-  // cache key, so the art can be cached until the track changes.
+  // Playback, volume, queue and play commands for a Music Assistant player.
+  app.post<{ Params: { id: string }; Body: Record<string, unknown> }>("/api/displays/:id/media/command", async (req, reply) => {
+    const entity = mediaPlayer(req.params.id, req.body?.entity);
+    if (!entity) return unknownPlayer(reply);
+    const cmd = parsePlayerCommand(req.body);
+    if (!cmd) return reply.code(400).send({ error: "Unknown media command" });
+    try {
+      await music(req.params.id).run(entity, cmd);
+      return { ok: true };
+    } catch (err) {
+      return mediaError(reply, err);
+    }
+  });
+
+  // The playing item's cover art, from Home Assistant. The display adds the
+  // picture's URL as a cache key, so the art can be cached until the track changes.
   app.get<{ Params: { id: string }; Querystring: MediaQuery }>("/api/displays/:id/media/art", async (req, reply) => {
     const entity = mediaPlayer(req.params.id, req.query.entity);
-    if (!entity) return reply.code(404).send({ error: "That media player is not configured for this display" });
+    if (!entity) return unknownPlayer(reply);
     try {
       const art = await fetchPlayerArt(store.get().connections.ha, entity);
       if (!art) return reply.code(404).send({ error: "No cover art" });
@@ -248,7 +324,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   // Library, search and queue images. Keys are handed out in those responses,
   // so this only fetches images Music Assistant pointed us at.
   app.get<{ Params: { key: string } }>("/api/media/image/:key", async (req, reply) => {
-    const src = music.imageSource(req.params.key);
+    const src = images.get(req.params.key);
     if (!src) return reply.code(404).send({ error: "Unknown image" });
     try {
       const img = await fetchImage(src);
@@ -423,6 +499,35 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       try {
         const streams = await listGo2rtcStreams(normalizeUrl(req.body?.url));
         return { ok: true, message: `Connected. Streams: ${streams.join(", ") || "none"}` };
+      } catch (err) {
+        return reply.code(502).send({ ok: false, message: (err as Error).message });
+      }
+    });
+
+    // Music Assistant's players, for the room control picker, with a display's token.
+    admin.post<{ Body: { url?: unknown; token?: unknown; displayId?: unknown } }>("/api/admin/musicassistant/players", async (req, reply) => {
+      const url = normalizeUrl(req.body?.url);
+      const saved = store.get().displays.find((d) => d.id === req.body?.displayId)?.musicAssistantToken ?? "";
+      const token = resolveToken(req.body?.token, saved);
+      if (!url || !token) return reply.code(400).send({ error: "Enter the Music Assistant URL and this display's token" });
+      const m = new MusicAssistant(() => ({ url, token }), images);
+      try {
+        return await m.choices();
+      } catch (err) {
+        return reply.code(502).send({ error: (err as Error).message });
+      } finally {
+        m.client.close();
+      }
+    });
+
+    // Test a display's Music Assistant token against the Music Assistant URL.
+    admin.post<{ Body: { url?: unknown; token?: unknown; displayId?: unknown } }>("/api/admin/test/musicassistant", async (req, reply) => {
+      const url = normalizeUrl(req.body?.url);
+      const saved = store.get().displays.find((d) => d.id === req.body?.displayId)?.musicAssistantToken ?? "";
+      const token = resolveToken(req.body?.token, saved);
+      if (!url || !token) return reply.code(400).send({ ok: false, message: "Enter the Music Assistant URL and this display's token" });
+      try {
+        return { ok: true, message: await testMusicAssistant({ url, token }) };
       } catch (err) {
         return reply.code(502).send({ ok: false, message: (err as Error).message });
       }

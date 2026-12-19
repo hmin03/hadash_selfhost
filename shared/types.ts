@@ -47,8 +47,17 @@ export interface CartoConnection {
   apiKey: string;
 }
 
+export interface MusicAssistantConnection {
+  /**
+   * Base URL of the Music Assistant server, e.g. http://192.168.1.10:8095.
+   * Each display has its own token (DisplayConfig.musicAssistantToken).
+   */
+  url: string;
+}
+
 export interface Connections {
   ha: HaConnection;
+  musicAssistant: MusicAssistantConnection;
   vikunja: VikunjaConnection;
   go2rtc: Go2rtcConnection;
   immichKiosk: ImmichKioskConnection;
@@ -132,6 +141,12 @@ export interface DisplayConfig {
   themeSchedule: ThemeSchedule;
   /** Gradient look, used by the Material theme. */
   gradient: MaterialGradient;
+  /**
+   * This display's long-lived Music Assistant token, from Music Assistant's
+   * settings. A secret: the admin API masks it and the public display API
+   * leaves it out.
+   */
+  musicAssistantToken: string;
 }
 
 export type AlertOperator =
@@ -207,6 +222,8 @@ export interface PublicDisplayConfig {
   hasGo2rtc: boolean;
   /** A CARTO key is saved, so base map tiles come from /api/tiles/carto. */
   hasCartoKey: boolean;
+  /** Music Assistant's URL and this display's token are saved. */
+  hasMusicAssistant: boolean;
 }
 
 /** The dashboard's title: the admin-set title, or the theme's default when blank. */
@@ -288,6 +305,7 @@ export function defaultDisplay(
     },
     themeSchedule: { mode: defaultThemeMode(kind, theme), offsetMin: 0 },
     gradient: "aurora",
+    musicAssistantToken: "",
   };
 }
 
@@ -296,6 +314,7 @@ export function defaultConfig(): AppConfig {
     version: 2,
     connections: {
       ha: { url: "", token: "" },
+      musicAssistant: { url: "" },
       vikunja: { url: "", token: "" },
       go2rtc: { url: "" },
       immichKiosk: { url: "" },

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "preact/hooks";
+import type { MaPlayerChoice } from "../../../shared/media.js";
 import type { Catalog, CatalogEntity } from "./api.js";
 
 const label = (e: CatalogEntity | undefined, id: string) => (e ? `${e.name} (${id})` : id);
@@ -43,7 +44,6 @@ export const CONTROL_DOMAINS = [
   "climate",
   "cover",
   "lock",
-  "media_player",
   "scene",
   "script",
   "input_boolean",
@@ -68,25 +68,32 @@ export function EntityPicker(props: {
   /** Covers marked as garage doors. */
   garageDoors: string[];
   onGarageDoorsChange: (v: string[]) => void;
+  /** Music Assistant's players, or null when Music Assistant isn't set up for this display. */
+  maPlayers: MaPlayerChoice[] | null;
 }) {
   const [query, setQuery] = useState("");
-  const byId = useMemo(
-    () => new Map((props.catalog?.entities ?? []).map((e) => [e.entity_id, e])),
-    [props.catalog],
+  // Media players come from Music Assistant, not Home Assistant's media_player entities.
+  const haEntities = useMemo(() => (props.catalog?.entities ?? []).filter((e) => e.domain !== "media_player"), [props.catalog]);
+  const maEntities: CatalogEntity[] = useMemo(
+    () => (props.maPlayers ?? []).map((p) => ({ entity_id: p.id, name: p.name, domain: "music_assistant", area_id: null })),
+    [props.maPlayers],
   );
+  const byId = useMemo(() => new Map([...haEntities, ...maEntities].map((e) => [e.entity_id, e])), [haEntities, maEntities]);
   const selected = new Set(props.value);
+  const missing = (id: string) => (id.startsWith("ma:") ? props.maPlayers !== null && !byId.has(id) : haEntities.length > 0 && !byId.has(id));
 
-  const suggestions = (props.catalog?.entities ?? []).filter(
+  const suggestions = haEntities.filter(
     (e) => props.areaId && e.area_id === props.areaId && CONTROL_DOMAINS.includes(e.domain) && !selected.has(e.entity_id),
   );
+  const maSuggestions = maEntities.filter((e) => !selected.has(e.entity_id));
 
   const q = query.trim().toLowerCase();
   const results = q
-    ? (props.catalog?.entities ?? [])
+    ? [...maEntities, ...haEntities]
         .filter(
           (e) =>
             !selected.has(e.entity_id) &&
-            (e.entity_id.includes(q) || e.name.toLowerCase().includes(q)),
+            (e.entity_id.toLowerCase().includes(q) || e.name.toLowerCase().includes(q)),
         )
         .slice(0, 30)
     : [];
@@ -109,8 +116,8 @@ export function EntityPicker(props: {
             <li key={id}>
               <span class="picker-num">{i + 1}.</span>
               <span class="picker-entity">
-                <span class={byId.size && !byId.has(id) ? "missing" : ""} title={byId.size && !byId.has(id) ? "Not found in Home Assistant" : ""}>
-                  {label(byId.get(id), id)}
+                <span class={missing(id) ? "missing" : ""} title={missing(id) ? (id.startsWith("ma:") ? "Not found in Music Assistant" : "Not found in Home Assistant") : ""}>
+                  {id.startsWith("ma:") ? `${byId.get(id)?.name ?? id.slice(3)} (Music Assistant)` : label(byId.get(id), id)}
                 </span>
                 <input
                   type="text"
@@ -170,6 +177,21 @@ export function EntityPicker(props: {
         </div>
       )}
 
+      {maSuggestions.length > 0 && (
+        <div class="picker-suggest">
+          <div class="picker-suggest-head">
+            <strong>Music Assistant players</strong>
+          </div>
+          <div class="chips">
+            {maSuggestions.map((e) => (
+              <button type="button" class="chip" key={e.entity_id} onClick={() => props.onChange([...props.value, e.entity_id])}>
+                + {e.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <input
         type="search"
         placeholder={props.catalog ? "Search all entities…" : "Connect Home Assistant to search entities"}
@@ -188,7 +210,7 @@ export function EntityPicker(props: {
                   setQuery("");
                 }}
               >
-                {e.name} <span class="muted">{e.entity_id}</span>
+                {e.name} <span class="muted">{e.domain === "music_assistant" ? "Music Assistant player" : e.entity_id}</span>
               </button>
             </li>
           ))}

@@ -1,6 +1,8 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
+import type { MaPlayerChoice } from "../../../shared/media.js";
 import { defaultDisplay, type DisplayConfig, type DisplayKind, type MaterialGradient } from "../../../shared/types.js";
-import type { Catalog, VikunjaProject } from "./api.js";
+import { api, type Catalog, type VikunjaProject } from "./api.js";
+import { SecretInput, TestButton } from "./ConnectionsTab.js";
 import { EntityPicker, EntitySelect } from "./EntityPicker.js";
 
 const THEMES: Record<DisplayKind, string[]> = {
@@ -36,6 +38,29 @@ const TASK_DAYS: [number, string][] = [
   [14, "Due within 2 weeks"],
   [30, "Due within 30 days"],
 ];
+
+/** Music Assistant's players, listed with this display's token. */
+function useMaPlayers(url: string, token: string, displayId: string, enabled: boolean) {
+  const [state, setState] = useState<{ players: MaPlayerChoice[] | null; error: string }>({ players: null, error: "" });
+  useEffect(() => {
+    if (!enabled || !url || !token) {
+      setState({ players: null, error: "" });
+      return;
+    }
+    let live = true;
+    const t = setTimeout(() => {
+      api
+        .maPlayers({ url, token, displayId })
+        .then((players) => live && setState({ players, error: "" }))
+        .catch((e: Error) => live && setState({ players: null, error: e.message }));
+    }, 400);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [url, token, displayId, enabled]);
+  return state;
+}
 
 /** A preset list plus the current value, so a hand-edited config still shows. */
 function DaysSelect(props: { value: number; options: [number, string][]; unit: (n: number) => string; onChange: (n: number) => void }) {
@@ -80,6 +105,7 @@ function DisplayEditor(props: {
   catalog: Catalog | null;
   projects: VikunjaProject[] | null;
   streams: string[] | null;
+  musicAssistantUrl: string;
   onChange: (d: DisplayConfig) => void;
   onDelete: () => void;
 }) {
@@ -87,6 +113,7 @@ function DisplayEditor(props: {
   const set = (patch: Partial<DisplayConfig>) => props.onChange({ ...d, ...patch });
   const calendars = (props.catalog?.entities ?? []).filter((e) => e.domain === "calendar");
   const isTablet = d.kind !== "frame";
+  const ma = useMaPlayers(props.musicAssistantUrl, d.musicAssistantToken, d.id, isTablet);
 
   return (
     <div class="editor">
@@ -261,7 +288,8 @@ function DisplayEditor(props: {
               {d.areaId && !props.catalog?.areas.some((a) => a.area_id === d.areaId) && <option value={d.areaId}>{d.areaId}</option>}
             </select>
           </Field>
-          <p class="muted">Type a display name next to a control to rename it on this dashboard. Leave it blank to use the Home Assistant name. Tick "Garage door" on a cover, such as a ratgdo, to open garage door controls when it's tapped.</p>
+          <p class="muted">Type a display name next to a control to rename it on this dashboard. Leave it blank to use the Home Assistant name. Tick "Garage door" on a cover, such as a ratgdo, to open garage door controls when it's tapped. Media players come from Music Assistant: set this display's token under Music Assistant below, then add its players here.</p>
+          {ma.error && <p class="muted bad">Music Assistant: {ma.error}</p>}
           <EntityPicker
             catalog={props.catalog}
             areaId={d.areaId}
@@ -271,7 +299,25 @@ function DisplayEditor(props: {
             onNamesChange={(entityNames) => set({ entityNames })}
             garageDoors={d.garageDoors}
             onGarageDoorsChange={(garageDoors) => set({ garageDoors })}
+            maPlayers={ma.players}
           />
+        </section>
+      )}
+
+      {isTablet && (
+        <section class="card">
+          <h3>Music Assistant</h3>
+          <Field
+            label="This display's access token"
+            hint="Create a long-lived token for this tablet in your Music Assistant user profile. It lets this display's media player controls browse, search and play. The token stays on the server."
+          >
+            <SecretInput value={d.musicAssistantToken} placeholder="Music Assistant long-lived access token" onChange={(musicAssistantToken) => set({ musicAssistantToken })} />
+          </Field>
+          {props.musicAssistantUrl ? (
+            d.musicAssistantToken && <TestButton service="musicassistant" body={{ url: props.musicAssistantUrl, token: d.musicAssistantToken, displayId: d.id }} />
+          ) : (
+            <p class="muted">Add the Music Assistant URL under Connections first.</p>
+          )}
         </section>
       )}
 
@@ -348,6 +394,7 @@ export function DisplaysTab(props: {
   catalog: Catalog | null;
   projects: VikunjaProject[] | null;
   streams: string[] | null;
+  musicAssistantUrl: string;
   onChange: (d: DisplayConfig[]) => void;
 }) {
   const [selected, setSelected] = useState(props.displays[0]?.id ?? "");
@@ -380,6 +427,7 @@ export function DisplaysTab(props: {
           catalog={props.catalog}
           projects={props.projects}
           streams={props.streams}
+          musicAssistantUrl={props.musicAssistantUrl}
           onChange={(nd) => props.onChange(props.displays.map((d) => (d.id === nd.id ? nd : d)))}
           onDelete={() => props.onChange(props.displays.filter((d) => d.id !== current.id))}
         />

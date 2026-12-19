@@ -1,4 +1,5 @@
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
+import type { MaPlayerState } from "../../../shared/media.js";
 import { useCallback, useState } from "preact/hooks";
 import { ClimatePanel } from "./ClimatePanel.js";
 import { GaragePanel } from "./GaragePanel.js";
@@ -13,12 +14,20 @@ export function useControlSheet(): { open: string | null; show: (entityId: strin
 }
 
 /** The sheet for a tile: thermostat controls for climate, garage door controls for a garage cover, a player for media. */
-export function ControlSheet(props: { displayId: string; entityId: string; tiles: Tile[]; entities: HassEntities; conn: Connection | null; onClose: () => void }) {
+export function ControlSheet(props: {
+  displayId: string;
+  entityId: string;
+  tiles: Tile[];
+  entities: HassEntities;
+  maPlayers?: Record<string, MaPlayerState>;
+  conn: Connection | null;
+  onClose: () => void;
+}) {
   const tile = props.tiles.find((t) => t.entityId === props.entityId);
   if (!tile) return null;
   const common = { entityId: tile.entityId, name: tile.name, entities: props.entities, conn: props.conn, onClose: props.onClose };
   if (tile.kind === "climate") return <ClimatePanel {...common} />;
   if (tile.garage) return <GaragePanel {...common} />;
-  if (tile.kind === "media") return <MediaPanel {...common} displayId={props.displayId} />;
+  if (tile.kind === "media") return <MediaPanel {...common} displayId={props.displayId} maPlayers={props.maPlayers ?? {}} />;
   return null;
 }

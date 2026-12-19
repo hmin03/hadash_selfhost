@@ -11,6 +11,7 @@ import { MaterialDashboard } from "../themes/material/MaterialDashboard.js";
 import { RpgDashboard } from "../themes/rpg/RpgDashboard.js";
 import { DoorbellOverlay, useDoorbell } from "./Doorbell.js";
 import type { ThemeProps } from "./theme.js";
+import { useMaPlayers } from "./media.js";
 import { AlertBanner } from "./AlertBanner.js";
 import { AlertSoundControls, useAlertSounds } from "./AlertSounds.js";
 import { useDisplayConfig, useHa, useNow } from "./data.js";
@@ -53,6 +54,7 @@ function Display({ id }: { id: string }) {
   const soundControls = <AlertSoundControls blocked={sounds.blocked} ringing={sounds.ringing} onSilence={sounds.silence} />;
 
   const doorbell = useDoorbell(config?.display, ha.entities);
+  const maPlayers = useMaPlayers(id, config?.display.entities ?? []);
 
   // Name the browser tab after the admin-set title, when there is one.
   const customTitle = config?.display.title;
@@ -65,7 +67,7 @@ function Display({ id }: { id: string }) {
     if (Theme) {
       return (
         <>
-          <Theme id={id} config={config} conn={ha.conn} entities={ha.entities} status={ha.status} epoch={ha.epoch} alerts={alerts} dark={dark} />
+          <Theme id={id} config={config} conn={ha.conn} entities={ha.entities} maPlayers={maPlayers} status={ha.status} epoch={ha.epoch} alerts={alerts} dark={dark} />
           {doorbell.open && <DoorbellOverlay displayId={id} format={config.display.doorbell.format} onClose={doorbell.dismiss} />}
           {soundControls}
         </>

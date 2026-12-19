@@ -1,8 +1,10 @@
 import type { HassEntities } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import { formatDuration } from "../shared/media.js";
-import { opensSheet, toTile } from "../web/src/display/controls.js";
-import { artUrl, livePosition, nextRepeat, readPlayer } from "../web/src/display/media.js";
+import { displayTiles, maTile, opensSheet, toTile } from "../web/src/display/controls.js";
+import { artUrl, fromMaState, livePosition, nextRepeat, readPlayer } from "../web/src/display/media.js";
+import type { MaPlayerState } from "../shared/media.js";
+import { defaultDisplay } from "../shared/types.js";
 
 const MA_FEATURES = 1 | 2 | 4 | 8 | 16 | 32 | 512 | 16384 | 32768 | 262144;
 
@@ -56,5 +58,40 @@ describe("media player sheet", () => {
 
   it("formats durations", () => {
     expect([formatDuration(187), formatDuration(3723), formatDuration(null), formatDuration(0)]).toEqual(["3:07", "1:02:03", "", "0:00"]);
+  });
+
+  it("builds Music Assistant player tiles and sheets from Music Assistant's live state", () => {
+    const m: MaPlayerState = {
+      id: "ma:kitchen",
+      name: "Kitchen speaker",
+      available: true,
+      powered: true,
+      state: "paused",
+      title: "Dreams",
+      artist: "Fleetwood Mac",
+      album: "Rumours",
+      image: "/api/media/image/abc",
+      duration: 257,
+      position: 10,
+      positionAt: 1000,
+      volume: 40,
+      muted: false,
+      shuffle: false,
+      repeat: "off",
+      can: { pause: true, seek: true, volume: true, mute: true, nextPrevious: true, power: false },
+    };
+    const display = { ...defaultDisplay("kidS", "kidS", "kid", "cats"), entities: ["ma:kitchen", "ma:gone"], entityNames: { "ma:kitchen": "Music" } };
+    const [tile, gone] = displayTiles(display, {}, { "ma:kitchen": m });
+    expect(tile).toMatchObject({ entityId: "ma:kitchen", name: "Music", kind: "media", active: false, stateText: "Paused · Dreams" });
+    expect(opensSheet(tile!)).toBe(true);
+    expect(gone).toMatchObject({ unavailable: true, stateText: "Offline" });
+    expect(maTile("ma:kitchen", { ...m, powered: false }).stateText).toBe("Off");
+
+    const p = fromMaState("ma:kitchen", m);
+    expect(p).toMatchObject({ source: "ma", state: "paused", volume: 0.4, title: "Dreams" });
+    expect(p.can).toMatchObject({ seek: true, next: true, shuffle: true, repeat: true, power: false });
+    // Music Assistant art is already a display-server URL.
+    expect(artUrl("kidS", p)).toBe("/api/media/image/abc");
+    expect(fromMaState("ma:gone", undefined).unavailable).toBe(true);
   });
 });

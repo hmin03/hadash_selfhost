@@ -49,6 +49,11 @@ export class ConfigStore {
     if (next.connections.vikunja.token === SECRET_MASK)
       next.connections.vikunja.token = prev.vikunja.token;
     if (next.connections.carto.apiKey === SECRET_MASK) next.connections.carto.apiKey = prev.carto.apiKey;
+    for (const d of next.displays) {
+      if (d.musicAssistantToken === SECRET_MASK) {
+        d.musicAssistantToken = this.config.displays.find((p) => p.id === d.id)?.musicAssistantToken ?? "";
+      }
+    }
     this.config = next;
     await this.persist();
     for (const fn of this.listeners) fn(next);
@@ -64,13 +69,16 @@ export class ConfigStore {
     const display = this.config.displays.find((d) => d.id === id);
     if (!display) return null;
     const c = this.config.connections;
+    const { musicAssistantToken, ...shown } = display;
     return {
-      display,
+      // The token stays on the server; the display only learns whether one is set.
+      display: { ...shown, musicAssistantToken: "" },
       alertRules: this.config.alertRules.filter((r) => r.enabled && r.displays.includes(id)),
       immichKioskUrl: c.immichKiosk.url,
       hasVikunja: Boolean(c.vikunja.url && c.vikunja.token),
       hasGo2rtc: Boolean(c.go2rtc.url),
       hasCartoKey: Boolean(c.carto.apiKey),
+      hasMusicAssistant: Boolean(c.musicAssistant.url && musicAssistantToken),
     };
   }
 
@@ -86,5 +94,6 @@ export function maskSecrets(config: AppConfig): AppConfig {
   if (copy.connections.ha.token) copy.connections.ha.token = SECRET_MASK;
   if (copy.connections.vikunja.token) copy.connections.vikunja.token = SECRET_MASK;
   if (copy.connections.carto.apiKey) copy.connections.carto.apiKey = SECRET_MASK;
+  for (const d of copy.displays) if (d.musicAssistantToken) d.musicAssistantToken = SECRET_MASK;
   return copy;
 }
