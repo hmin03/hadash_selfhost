@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { levelRank, LOG_LEVELS, type LogEntry, type LogLevel } from "../../../shared/logs.js";
 import { api } from "./api.js";
+import { LogFilesCard } from "./LogFilesCard.js";
 
 /** Lines kept in the browser. The server keeps its own 2000. */
 const MAX_LINES = 2000;
@@ -226,7 +227,7 @@ export function LoggingTab(props: { onError: (err: unknown) => void }) {
             <button type="button" onClick={() => setPaused(true)}>Pause</button>
           )}
           <button type="button" disabled={!visible.length} onClick={download}>Download</button>
-          <button type="button" class="btn-danger" disabled={!entries.length} onClick={clear}>Clear</button>
+          <button type="button" class="btn-danger" disabled={!entries.length} onClick={clear} title="Clears the lines kept in memory. Log files are kept.">Clear</button>
         </div>
 
         <div class="logs-list" ref={listRef} onScroll={onScroll} role="log" aria-live="off">
@@ -263,6 +264,8 @@ export function LoggingTab(props: { onError: (err: unknown) => void }) {
           </button>
         )}
       </section>
+
+      <LogFilesCard onError={props.onError} />
     </div>
   );
 }

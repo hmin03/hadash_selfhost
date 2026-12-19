@@ -25,7 +25,8 @@ import {
 } from "./integrations/music-assistant.js";
 import { isMaPlayerId, isMediaKind, LIBRARY_KINDS } from "../../shared/media.js";
 import { listProjectsTasks, listVikunjaProjects, setTaskDone } from "./integrations/vikunja.js";
-import { isLogLevel, LogBuffer, loadLogLevel, saveLogLevel } from "./logs.js";
+import { LogFiles } from "./log-files.js";
+import { isLogLevel, LogBuffer, loadLogSettings, normalizeLogFileSettings, saveLogSettings } from "./logs.js";
 import type { LogLevel } from "../../shared/logs.js";
 
 export interface AppOptions {
@@ -45,8 +46,11 @@ export interface AppOptions {
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const logs = new LogBuffer(2000, opts.logger ?? false);
-  const level = await loadLogLevel(opts.dataDir, opts.logLevel ?? "info");
-  const app = Fastify({ logger: { level, stream: logs }, trustProxy: true, bodyLimit: 1024 * 1024 });
+  const logSettings = await loadLogSettings(opts.dataDir, opts.logLevel ?? "info");
+  const logFiles = new LogFiles(path.join(opts.dataDir, "logs"), logSettings.files);
+  logs.sink = (line) => logFiles.write(line);
+  const app = Fastify({ logger: { level: logSettings.level, stream: logs }, trustProxy: true, bodyLimit: 1024 * 1024 });
+  app.addHook("onClose", async () => logFiles.close());
   const store = await ConfigStore.open(opts.dataDir);
   const auth = await AdminAuth.open(opts.dataDir, opts.adminPassword);
 
@@ -575,6 +579,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
     admin.get<{ Querystring: { since?: string } }>("/api/admin/logs", async (req) => ({
       level: app.log.level,
+      files: logSettings.files,
       entries: logs.since(Number(req.query.since) || 0),
     }));
 
@@ -583,9 +588,36 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       if (!isLogLevel(next)) return reply.code(400).send({ error: "Unknown log level" });
       // Request loggers are children made per request, so new requests pick this up.
       app.log.level = next;
-      await saveLogLevel(opts.dataDir, next);
+      logSettings.level = next;
+      await saveLogSettings(opts.dataDir, logSettings);
       app.log.warn(`Log level set to ${next}`);
       return { level: next };
+    });
+
+    admin.put<{ Body: unknown }>("/api/admin/logs/files", async (req) => {
+      logSettings.files = normalizeLogFileSettings(req.body, logSettings.files);
+      logFiles.configure(logSettings.files);
+      await saveLogSettings(opts.dataDir, logSettings);
+      const f = logSettings.files;
+      app.log.warn(
+        f.enabled
+          ? `Log files: keep ${f.retentionDays} days, ${f.maxFileMB} MB per file, ${f.maxTotalMB} MB in all`
+          : "Log files turned off",
+      );
+      return { files: logSettings.files, list: logFiles.list() };
+    });
+
+    admin.get("/api/admin/logs/files", async () => ({ files: logSettings.files, list: logFiles.list() }));
+
+    admin.get<{ Params: { name: string } }>("/api/admin/logs/files/:name", async (req, reply) => {
+      const file = logFiles.pathOf(req.params.name);
+      if (!file || !existsSync(file)) return reply.code(404).send({ error: "No such log file" });
+      const { createReadStream } = await import("node:fs");
+      return reply
+        .header("Content-Type", "text/plain; charset=utf-8")
+        .header("Content-Disposition", `attachment; filename="${req.params.name}"`)
+        .header("Cache-Control", "no-store")
+        .send(createReadStream(file));
     });
 
     admin.delete("/api/admin/logs", async () => {

@@ -72,6 +72,8 @@ docker compose logs -f   # optional: watch the logs
 
 The admin page's **Logging** tab shows the same logs live, with a level picker, filters, pause and download. It keeps the last 2,000 lines in memory.
 
+Logs are also saved to files in `data/logs/`, one per day (`hadash-2026-12-19.log`), with a new part (`.1.log`, `.2.log`) when a file reaches its size limit. On the Logging tab you can turn this off, choose how many days to keep (default 14), the size per file (10 MB) and the most to keep in all (200 MB), and download any file.
+
 ### 5. Configure it in the admin page
 
 Open `http://<host>:8080/admin`.
