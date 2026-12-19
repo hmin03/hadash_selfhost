@@ -105,7 +105,7 @@ describe("admin", () => {
     const cfg = (await call("GET", "/api/admin/config")).body as AppConfig;
     cfg.connections.ha = { url: ha.url, token: TOKEN };
     const kid = cfg.displays.find((d) => d.id === "kidS")!;
-    kid.entities = ["light.kids_room"];
+    kid.entities = ["light.kids_room", "media_player.ma_kitchen", "media_player.tv"];
     kid.calendars = ["calendar.family"];
     const saved = await call("PUT", "/api/admin/config", cfg);
     expect(saved.status).toBe(200);
@@ -155,6 +155,65 @@ describe("display API and HA proxy", () => {
   it("rejects unknown displays", async () => {
     const { next } = await openProxy("ghost");
     expect(await next((m) => m.type === "auth_invalid")).toBeTruthy();
+  });
+});
+
+describe("media player API", () => {
+  const media = (path: string) => call("GET", `/api/displays/kidS/media/${path}`);
+
+  it("only serves media players configured for the display", async () => {
+    expect((await media("library?entity=media_player.office&type=playlist")).status).toBe(404);
+    expect((await media("library?entity=light.kids_room&type=playlist")).status).toBe(404);
+    expect((await call("GET", "/api/displays/kidL/media/info?entity=media_player.ma_kitchen")).status).toBe(404);
+    expect((await media("library?entity=media_player.ma_kitchen&type=bogus")).status).toBe(400);
+  });
+
+  it("tells Music Assistant players from others", async () => {
+    expect((await media("info?entity=media_player.ma_kitchen")).body).toEqual({ musicAssistant: true });
+    expect((await media("info?entity=media_player.tv")).body).toEqual({ musicAssistant: false });
+    const res = await media("library?entity=media_player.tv&type=playlist");
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("not_music_assistant");
+  });
+
+  it("lists the library through the Music Assistant config entry and proxies its images", async () => {
+    const res = await media("library?entity=media_player.ma_kitchen&type=playlist&favorite=1");
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+    expect(res.body[0]).toMatchObject({ uri: "library://playlist/1", kind: "playlist", name: "playlist 1", favorite: true });
+    const call = ha.received.findLast((m) => m.type === "call_service" && m.service === "get_library") as Record<string, any>;
+    expect(call.service_data).toMatchObject({ config_entry_id: "ma_entry", media_type: "playlist", favorite: true });
+
+    const image = res.body[0].image as string;
+    expect(image).toMatch(/^\/api\/media\/image\//);
+    const img = await fetch(`${base}${image}`);
+    expect(img.headers.get("content-type")).toBe("image/jpeg");
+    expect(await img.text()).toBe("IMG:/img/playlist-1.jpg");
+    expect((await fetch(`${base}/api/media/image/not-a-key`)).status).toBe(404);
+  });
+
+  it("searches and labels tracks with their artist and album", async () => {
+    expect((await media("search?entity=media_player.ma_kitchen&q=")).status).toBe(400);
+    const res = await media("search?entity=media_player.ma_kitchen&q=queen");
+    expect(res.status).toBe(200);
+    expect(res.body.artists[0]).toMatchObject({ name: "artist 7" });
+    // The track has no image of its own, so it uses its album's.
+    expect(res.body.tracks[0]).toMatchObject({ name: "track 3", subtitle: "artist 7 · album 4" });
+    expect(res.body.tracks[0].image).toMatch(/^\/api\/media\/image\//);
+  });
+
+  it("reads the queue from the playing item on", async () => {
+    const res = await media("queue?entity=media_player.ma_kitchen");
+    expect(res.body).toMatchObject({ shuffle: true, repeat: "all", currentIndex: 5, total: 40 });
+    expect(res.body.items.map((i: { queueItemId: string }) => i.queueItemId)).toEqual(["qi5", "qi6"]);
+    const call = ha.received.findLast((m) => m.type === "call_service" && m.service === "get_queue") as Record<string, any>;
+    expect(call.service_data).toEqual({ limit: 30, offset: 5 });
+  });
+
+  it("serves cover art from HA's media player proxy with the stored token", async () => {
+    const res = await fetch(`${base}/api/displays/kidS/media/art?entity=media_player.ma_kitchen&v=x`);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("ARTDATA");
   });
 });
 

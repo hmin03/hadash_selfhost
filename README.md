@@ -28,6 +28,7 @@ You can add more displays from the admin page.
   - **Calendars:** the Google Calendar integration, with the shared family calendar added.
   - **Doorbell:** the Frigate integration, which provides the person sensor that opens the pop-up.
   - **Smart home alerts:** any entity you want to watch, such as a Roborock vacuum's error sensor.
+  - **Music:** any `media_player` entity. Tapping one opens a player with cover art, playback, volume, shuffle and repeat. For a **Music Assistant** player (the Music Assistant integration), the player also shows the queue, your playlists, albums, artists and radio stations (with a favorites filter), and search across your library and music services. Tap an item to play it now, or **+** to add it to the end of the queue.
 - Optional services:
   - **Vikunja**, for the kids' tasks.
   - **Frigate with go2rtc**, for the doorbell camera. go2rtc's API is on port 1984, so publish that port in Frigate's compose file (`"1984:1984"`).
@@ -147,6 +148,8 @@ Backups: settings live in `./data/config.json` (mode 600). Back up that folder.
 - Reads are allowed (states, entity subscriptions, config, templates, forecasts).
 - `call_service` is only allowed on entities configured for that display: its room controls, calendars, weather, doorbell sensor and alert entities. Targeting areas, devices or `all` is refused. A thermostat `climate.<name>` also brings `select.<name>_current_mode` and `button.<name>_clear_hold`, which an ecobee added through HomeKit Device uses for its comfort setting and to resume its schedule. A cover marked as a garage door also brings its ratgdo's `light.<device>_light` and `lock.<device>_lock_remotes` (for `cover.<device>_door`).
 - Anything else is refused, including registry and config edits and `execute_script`.
+
+Music Assistant's search and library actions need its config entry rather than an entity, so the proxy won't forward them. Instead the server runs them: `/api/displays/<id>/media/{library,search,queue}?entity=<media_player>` look up the player's Music Assistant config entry and call `music_assistant.get_library`, `search` and `get_queue` with the stored token, only for media players configured for that display. Cover art (`/media/art`) comes through HA's media player proxy, and library images through `/api/media/image/<key>`, which only fetches images Music Assistant returned. The **Up next** tab needs a Home Assistant version whose `get_queue` can return queue items (its `limit` and `offset` fields); on older versions it stays empty.
 
 Admin API writes need a session cookie (`HttpOnly`, `SameSite=Strict`), and requests from another site are refused. Five wrong passwords lock logins from that address for a minute.
 

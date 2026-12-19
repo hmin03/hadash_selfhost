@@ -1,0 +1,188 @@
+/*
+ * Media player sheet. Like the thermostat and garage sheets it sits on the
+ * event sheet's classes (ev-backdrop, ev-sheet, ev-close, ev-sheet-title), so
+ * each theme's colours carry over; everything here draws from currentColor
+ * and one accent.
+ */
+.mp-sheet {
+  --mp-accent: #6d5bd0;
+  --mp-radius: 14px;
+  width: min(30rem, 100%);
+  gap: 1rem;
+}
+.mp-sheet--ma { width: min(66rem, 100%); }
+.mp-sheet button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mp-sheet button:disabled { cursor: default; opacity: 0.4; }
+.mp-sheet input[type="range"] { accent-color: var(--mp-accent); }
+
+.mp-body { display: grid; gap: 1.4rem; min-height: 0; }
+.mp-sheet--ma .mp-body { grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr); align-items: start; }
+@media (orientation: portrait), (max-width: 52rem) {
+  .mp-sheet--ma .mp-body { grid-template-columns: 1fr; }
+}
+
+/* ---- Now playing --------------------------------------------------------- */
+
+.mp-now { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.mp-art {
+  aspect-ratio: 1;
+  width: 100%;
+  max-width: 24rem;
+  align-self: center;
+  border-radius: var(--mp-radius);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  box-shadow: 0 0.6rem 1.6rem rgb(0 0 0 / 0.25);
+}
+.mp-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mp-art-placeholder { width: 40%; height: 40%; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.35; }
+@media (orientation: portrait) {
+  .mp-sheet--ma .mp-art { max-width: 14rem; }
+}
+
+.mp-meta { text-align: center; min-width: 0; }
+.mp-title { font-size: 1.35em; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.mp-artist { opacity: 0.7; margin-top: 0.2rem; overflow-wrap: anywhere; }
+
+.mp-progress input { width: 100%; height: 1.8rem; margin: 0; }
+.mp-times { display: flex; justify-content: space-between; font-size: 0.8em; opacity: 0.65; font-variant-numeric: tabular-nums; }
+
+.mp-transport { display: flex; justify-content: center; align-items: center; gap: 0.6rem; }
+.mp-sheet .mp-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.4rem;
+  height: 3.4rem;
+  padding: 0;
+  border-radius: 50%;
+  border: none;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+.mp-sheet .mp-btn:active:not(:disabled) { transform: scale(0.92); }
+.mp-sheet .mp-btn--small { width: 2.8rem; height: 2.8rem; background: transparent; }
+.mp-sheet .mp-btn--play { width: 4.4rem; height: 4.4rem; background: var(--mp-accent); color: #fff; }
+.mp-sheet .mp-btn.is-on { color: var(--mp-accent); background: color-mix(in srgb, var(--mp-accent) 16%, transparent); }
+.mp-icon { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mp-icon--fill { fill: currentColor; }
+.mp-btn--play .mp-icon { width: 1.9rem; height: 1.9rem; }
+.mp-badge { position: absolute; right: 0.35rem; bottom: 0.35rem; font-size: 0.65rem; font-weight: 800; line-height: 1; }
+
+.mp-volume { display: flex; align-items: center; gap: 0.5rem; }
+.mp-volume input { flex: 1; height: 2rem; margin: 0; }
+.mp-vol-num { width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; opacity: 0.7; font-size: 0.9em; }
+
+/* ---- Browse ------------------------------------------------------------- */
+
+.mp-browse { display: flex; flex-direction: column; gap: 0.7rem; min-width: 0; min-height: 0; }
+.mp-tabs { display: flex; gap: 0.35rem; overflow-x: auto; scrollbar-width: none; padding-bottom: 0.1rem; }
+.mp-sheet .mp-tab {
+  flex: none;
+  padding: 0.5rem 0.95rem;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, currentColor 22%, transparent);
+  background: transparent;
+  font-weight: 600;
+  font-size: 0.92em;
+}
+.mp-sheet .mp-tab.is-on { background: var(--mp-accent); border-color: var(--mp-accent); color: #fff; }
+
+.mp-list-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: min(34rem, 62vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 0.2rem;
+}
+@media (orientation: portrait) {
+  .mp-list-wrap { height: min(30rem, 38vh); }
+}
+.mp-list-tools { display: flex; gap: 0.5rem; position: sticky; top: 0; z-index: 1; padding-bottom: 0.2rem; background: inherit; }
+.mp-input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--mp-radius);
+  border: 1.5px solid color-mix(in srgb, currentColor 25%, transparent);
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.mp-input:focus { outline: 2px solid var(--mp-accent); outline-offset: 0; }
+.mp-sheet .mp-chip {
+  flex: none;
+  padding: 0.5rem 0.85rem;
+  border-radius: var(--mp-radius);
+  border: 1.5px solid color-mix(in srgb, currentColor 25%, transparent);
+  background: transparent;
+  font-size: 0.9em;
+}
+.mp-sheet .mp-chip.is-on { color: var(--mp-accent); border-color: var(--mp-accent); background: color-mix(in srgb, var(--mp-accent) 14%, transparent); }
+
+.mp-group-title { margin: 0.4rem 0 0.1rem; font-size: 0.8em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.6; }
+.mp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+.mp-row { display: flex; align-items: center; gap: 0.3rem; border-radius: var(--mp-radius); }
+.mp-row.is-current { background: color-mix(in srgb, var(--mp-accent) 14%, transparent); }
+.mp-sheet .mp-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4rem 0.5rem;
+  border: none;
+  border-radius: var(--mp-radius);
+  background: transparent;
+  text-align: left;
+}
+.mp-sheet .mp-row-main:active:not(:disabled) { background: color-mix(in srgb, currentColor 10%, transparent); }
+.mp-thumb { flex: none; width: 3rem; height: 3rem; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: color-mix(in srgb, currentColor 9%, transparent); }
+.mp-thumb--round { border-radius: 50%; }
+.mp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mp-thumb-note { opacity: 0.45; font-size: 1.2em; }
+.mp-row-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.mp-row-name, .mp-row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-row-name { font-weight: 600; }
+.mp-row-sub { font-size: 0.85em; opacity: 0.65; }
+.mp-row-time { flex: none; font-size: 0.85em; opacity: 0.65; font-variant-numeric: tabular-nums; }
+.mp-row.is-current .mp-row-time { color: var(--mp-accent); opacity: 1; font-weight: 700; }
+.mp-fav { color: #e5484d; margin-right: 0.3em; font-size: 0.85em; }
+.mp-sheet .mp-row-add {
+  flex: none;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, currentColor 22%, transparent);
+  background: transparent;
+  font-size: 1.4em;
+  line-height: 1;
+}
+.mp-note { margin: 0.6rem 0.2rem; opacity: 0.65; }
+.mp-note--error { color: #e5484d; opacity: 1; }
+.mp-flash {
+  margin: 0;
+  padding: 0.45rem 0.8rem;
+  border-radius: var(--mp-radius);
+  background: color-mix(in srgb, var(--mp-accent) 16%, transparent);
+  color: var(--mp-accent);
+  font-weight: 600;
+  font-size: 0.9em;
+}
+
+/* Per-theme touches. */
+.rpg .mp-sheet { --mp-radius: 0; --mp-accent: #ffc84a; }
+.rpg .mp-sheet .mp-btn, .rpg .mp-thumb, .rpg .mp-art { border-radius: 0; }
+.rpg .mp-sheet .mp-btn--play, .rpg .mp-sheet .mp-tab.is-on { color: #1a1430; }
+.rpg .mp-group-title { color: var(--rpg-dim); opacity: 1; }
+.m3 .mp-sheet { --mp-radius: 16px; --mp-accent: var(--primary, #6750a4); }
+.m3 .mp-sheet .mp-btn--play, .m3 .mp-sheet .mp-tab.is-on { color: var(--on-primary, #fff); }
+.m3 .mp-group-title { color: var(--primary); opacity: 1; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.cats .mp-sheet { --mp-radius: 18px; --mp-accent: #e0785a; }
+.cats .mp-group-title { color: var(--cats-dim); opacity: 1; }
+.bt .mp-sheet { --mp-radius: 12px; --mp-accent: #3f8f5a; }
+.bt .mp-tab, .bt .mp-chip, .bt .mp-input, .bt .mp-row-add { border-color: var(--edge, currentColor); }

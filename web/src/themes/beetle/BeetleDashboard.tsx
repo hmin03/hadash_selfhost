@@ -354,7 +354,7 @@ export function BeetleDashboard(props: ThemeProps) {
       )}
 
       {eventDetails.open && <EventDetails event={eventDetails.open} entities={entities} onClose={eventDetails.close} />}
-      {sheet.open && <ControlSheet entityId={sheet.open} tiles={tiles} entities={entities} conn={conn} onClose={sheet.close} />}
+      {sheet.open && <ControlSheet displayId={props.id} entityId={sheet.open} tiles={tiles} entities={entities} conn={conn} onClose={sheet.close} />}
       {details && <BeetleDetails beetle={beetle} onClose={closeDetails} />}
 
       {status.state !== "connected" && <div class="bt-conn">{status.state === "connecting" ? "Connecting…" : status.message}</div>}

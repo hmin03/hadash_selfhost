@@ -75,9 +75,12 @@ export function toTile(entityId: string, entity: HassEntity | undefined, alias?:
     case "lock":
       active = state === "unlocked";
       break;
-    case "media":
+    case "media": {
       active = state === "playing";
+      const title = typeof a.media_title === "string" ? a.media_title : "";
+      if ((state === "playing" || state === "paused") && title) stateText = state === "paused" ? `Paused · ${title}` : title;
       break;
+    }
     case "vacuum":
       active = state === "cleaning";
       break;
@@ -120,9 +123,9 @@ export function displayTiles(display: DisplayConfig, entities: HassEntities): Ti
   return display.entities.map((e) => toTile(e, entities[e], display.entityNames[e], display.garageDoors.includes(e)));
 }
 
-/** Tiles whose tap opens a control sheet (thermostat, garage door) instead of acting. */
+/** Tiles whose tap opens a control sheet (thermostat, garage door, media player) instead of acting. */
 export function opensSheet(tile: Tile): boolean {
-  return tile.kind === "climate" || tile.garage;
+  return tile.kind === "climate" || tile.garage || tile.kind === "media";
 }
 
 /**
