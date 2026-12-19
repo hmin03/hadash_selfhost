@@ -13,6 +13,8 @@ import { relayToHa } from "./ha/proxy.js";
 import { CARTO_BASE_URL, CartoTiles, parseTile } from "./integrations/carto.js";
 import { listGo2rtcStreams } from "./integrations/go2rtc.js";
 import { go2rtcWsUrl, relayToGo2rtc } from "./integrations/go2rtc-proxy.js";
+import { fetchImage, fetchPlayerArt, MusicAssistant, NotMusicAssistantError } from "./integrations/music-assistant.js";
+import { isMediaKind, LIBRARY_KINDS } from "../../shared/media.js";
 import { listProjectTasks, listVikunjaProjects, setTaskDone } from "./integrations/vikunja.js";
 
 export interface AppOptions {
@@ -148,6 +150,101 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         .header("Content-Type", "image/jpeg")
         .header("Cache-Control", "no-store")
         .send(Buffer.from(await res.arrayBuffer()));
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message });
+    }
+  });
+
+  // Media players: cover art, and Music Assistant's library, search and
+  // queue. Only media players configured for the display can be named.
+  const mediaPlayer = (id: string, entity: unknown) => {
+    const display = store.get().displays.find((d) => d.id === id);
+    if (!display || typeof entity !== "string" || !entity.startsWith("media_player.")) return null;
+    return display.entities.includes(entity) ? entity : null;
+  };
+  const music = new MusicAssistant(
+    () => store.get().connections.ha,
+    (key) => `/api/media/image/${key}`,
+  );
+  const mediaError = (reply: FastifyReply, err: unknown) => {
+    if (err instanceof NotMusicAssistantError) return reply.code(409).send({ error: err.message, code: "not_music_assistant" });
+    if (err instanceof HaError && err.code === "not_configured") return reply.code(409).send({ error: err.message });
+    return reply.code(502).send({ error: (err as Error).message });
+  };
+
+  type MediaQuery = { entity?: string; type?: string; favorite?: string; q?: string; offset?: string };
+
+  app.get<{ Params: { id: string }; Querystring: MediaQuery }>("/api/displays/:id/media/info", async (req, reply) => {
+    const entity = mediaPlayer(req.params.id, req.query.entity);
+    if (!entity) return reply.code(404).send({ error: "That media player is not configured for this display" });
+    try {
+      return { musicAssistant: (await music.configEntry(entity)) !== null };
+    } catch (err) {
+      return mediaError(reply, err);
+    }
+  });
+
+  app.get<{ Params: { id: string }; Querystring: MediaQuery }>("/api/displays/:id/media/library", async (req, reply) => {
+    const entity = mediaPlayer(req.params.id, req.query.entity);
+    if (!entity) return reply.code(404).send({ error: "That media player is not configured for this display" });
+    const kind = req.query.type;
+    if (!isMediaKind(kind) || !LIBRARY_KINDS.includes(kind)) return reply.code(400).send({ error: "Unknown media type" });
+    try {
+      return await music.library(entity, kind, {
+        favorite: req.query.favorite === "1",
+        search: req.query.q,
+        offset: Number(req.query.offset) || 0,
+      });
+    } catch (err) {
+      return mediaError(reply, err);
+    }
+  });
+
+  app.get<{ Params: { id: string }; Querystring: MediaQuery }>("/api/displays/:id/media/search", async (req, reply) => {
+    const entity = mediaPlayer(req.params.id, req.query.entity);
+    if (!entity) return reply.code(404).send({ error: "That media player is not configured for this display" });
+    const q = (req.query.q ?? "").trim().slice(0, 200);
+    if (!q) return reply.code(400).send({ error: "Nothing to search for" });
+    try {
+      return await music.search(entity, q);
+    } catch (err) {
+      return mediaError(reply, err);
+    }
+  });
+
+  app.get<{ Params: { id: string }; Querystring: MediaQuery }>("/api/displays/:id/media/queue", async (req, reply) => {
+    const entity = mediaPlayer(req.params.id, req.query.entity);
+    if (!entity) return reply.code(404).send({ error: "That media player is not configured for this display" });
+    try {
+      return await music.queue(entity);
+    } catch (err) {
+      return mediaError(reply, err);
+    }
+  });
+
+  // The playing item's cover art. The display adds the picture's URL as a
+  // cache key, so the art can be cached until the track changes.
+  app.get<{ Params: { id: string }; Querystring: MediaQuery }>("/api/displays/:id/media/art", async (req, reply) => {
+    const entity = mediaPlayer(req.params.id, req.query.entity);
+    if (!entity) return reply.code(404).send({ error: "That media player is not configured for this display" });
+    try {
+      const art = await fetchPlayerArt(store.get().connections.ha, entity);
+      if (!art) return reply.code(404).send({ error: "No cover art" });
+      return reply.header("Content-Type", art.type).header("Cache-Control", "private, max-age=3600").send(art.body);
+    } catch (err) {
+      return mediaError(reply, err);
+    }
+  });
+
+  // Library, search and queue images. Keys are handed out in those responses,
+  // so this only fetches images Music Assistant pointed us at.
+  app.get<{ Params: { key: string } }>("/api/media/image/:key", async (req, reply) => {
+    const src = music.imageSource(req.params.key);
+    if (!src) return reply.code(404).send({ error: "Unknown image" });
+    try {
+      const img = await fetchImage(src);
+      if (!img) return reply.code(404).send({ error: "No image" });
+      return reply.header("Content-Type", img.type).header("Cache-Control", "public, max-age=86400").send(img.body);
     } catch (err) {
       return reply.code(502).send({ error: (err as Error).message });
     }
