@@ -150,6 +150,9 @@ export interface Task {
   done: boolean;
   due: string | null;
   priority: number;
+  /** Plain-text notes, "" when there are none. */
+  description: string;
+  labels: string[];
 }
 
 /** Vikunja tasks for this display. Toggling is optimistic and rolls back on error. */

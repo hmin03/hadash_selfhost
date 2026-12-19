@@ -5,6 +5,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../server/src/app.js";
 import { ConfigStore } from "../server/src/config/store.js";
+import { descriptionText } from "../server/src/integrations/vikunja.js";
 import { startFakeVikunja, task } from "./fake-vikunja.js";
 
 let app: FastifyInstance;
@@ -32,13 +33,12 @@ afterAll(async () => {
 });
 
 describe("display task endpoints", () => {
-  it("lists open and finished-today tasks from the display's project only, without details", async () => {
+  it("lists open and finished-today tasks from the display's project only, with notes as plain text", async () => {
     const res = await app.inject({ method: "GET", url: "/api/displays/kidS/tasks" });
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.map((t: { title: string }) => t.title)).toEqual(["Feed the cat", "Make bed"]);
-    expect(body[0]).toEqual({ id: 1, title: "Feed the cat", done: false, due: null, priority: 0 });
-    expect(res.body).not.toContain("private notes");
+    expect(body[0]).toEqual({ id: 1, title: "Feed the cat", done: false, due: null, priority: 0, description: "private notes", labels: [] });
     expect(vik.requests.some((r) => r.url.includes("/views/71/tasks"))).toBe(true);
   });
 
@@ -90,5 +90,25 @@ describe("display task endpoints", () => {
     expect(vik.tasks.find((t) => t.id === 3)?.done).toBe(false);
     expect((await app.inject({ method: "GET", url: "/api/displays/kidL/tasks" })).statusCode).toBe(404);
     expect((await app.inject({ method: "POST", url: "/api/displays/kidS/tasks/1", payload: { done: "yes" } })).statusCode).toBe(400);
+  });
+});
+
+describe("task notes from Vikunja", () => {
+  it("turns editor HTML into plain text with line breaks, bullets and checkboxes", () => {
+    const html =
+      '<p>Wipe the <strong>table</strong> &amp; chairs</p><ul><li><p>Plates</p></li><li><p>Cups</p></li></ul>' +
+      '<ul data-type="taskList"><li data-checked="true"><label><input type="checkbox" checked="checked"></label><div><p>Sweep</p></div></li></ul>' +
+      "<p>Line one<br>Line two</p><script>alert(1)</script>";
+    expect(descriptionText(html)).toBe("Wipe the table & chairs\n• Plates\n• Cups\n• ☑ Sweep\n\nLine one\nLine two");
+    expect(descriptionText("")).toBe("");
+    expect(descriptionText(null)).toBe("");
+    expect(descriptionText("<p></p>")).toBe("");
+  });
+
+  it("sends label names", async () => {
+    vik.tasks.push({ ...task(20, "Walk the dog", 7), labels: [{ title: "Outside" }, { title: "Pets" }] } as ReturnType<typeof task>);
+    const res = await app.inject({ method: "GET", url: "/api/displays/kidS/tasks" });
+    const walk = res.json().find((t: { id: number }) => t.id === 20);
+    expect(walk.labels).toEqual(["Outside", "Pets"]);
   });
 });

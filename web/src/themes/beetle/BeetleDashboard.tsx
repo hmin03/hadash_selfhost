@@ -7,6 +7,7 @@ import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, disp
 import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
+import { TaskDetails, useTaskDetails } from "../../display/TaskDetails.js";
 import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
 import { useAgenda, useForecast, useNow, useTasks } from "../../display/data.js";
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
@@ -106,7 +107,9 @@ function BeetleDetails({ beetle, onClose }: { beetle: BeetleFact; onClose: () =>
 function Specimens(props: { id: string; config: PublicDisplayConfig; beetle: BeetleFact }) {
   const enabled = props.config.hasVikunja && props.config.display.vikunjaProjectId !== null;
   const { tasks, error, toggle } = useTasks(props.id, enabled);
+  const details = useTaskDetails();
   const sorted = useMemo(() => [...(tasks ?? [])].sort((a, b) => Number(a.done) - Number(b.done)), [tasks]);
+  const openTask = details.openId === null ? undefined : sorted.find((t) => t.id === details.openId);
   const done = sorted.filter((t) => t.done).length;
   const stage = stageFor(done, sorted.length);
   const left = sorted.length - done;
@@ -120,41 +123,44 @@ function Specimens(props: { id: string; config: PublicDisplayConfig; beetle: Bee
           : `Your ${props.beetle.name} hatched! All done today.`;
 
   return (
-    <Page title={props.config.display.taskDays > 1 ? "Upcoming tasks" : "Today's tasks"} class="bt-tasks">
-      {!enabled ? (
-        <p class="bt-muted">No task list yet. Choose a Vikunja project in /admin.</p>
-      ) : tasks === null ? (
-        <p class="bt-muted">{error || "Looking for tasks…"}</p>
-      ) : sorted.length === 0 ? (
-        <p class="bt-muted">No tasks today. Go explore!</p>
-      ) : (
-        <>
-          <div class="bt-growth">
-            {stage === "adult" ? <BeetleArt beetle={props.beetle} class="bt-stage-art" /> : <StageArt stage={stage} class="bt-stage-art" />}
-            <div>
-              <div class="bt-stage-name">{stage === "adult" ? "Adult" : stage[0]!.toUpperCase() + stage.slice(1)}</div>
-              <p>{stageText}</p>
-              <div class="bt-steps">
-                {(["egg", "larva", "pupa", "adult"] as const).map((s) => (
-                  <span key={s} class={`bt-step ${s === stage ? "is-now" : ""}`} />
-                ))}
+    <>
+      <Page title={props.config.display.taskDays > 1 ? "Upcoming tasks" : "Today's tasks"} class="bt-tasks">
+        {!enabled ? (
+          <p class="bt-muted">No task list yet. Choose a Vikunja project in /admin.</p>
+        ) : tasks === null ? (
+          <p class="bt-muted">{error || "Looking for tasks…"}</p>
+        ) : sorted.length === 0 ? (
+          <p class="bt-muted">No tasks today. Go explore!</p>
+        ) : (
+          <>
+            <div class="bt-growth">
+              {stage === "adult" ? <BeetleArt beetle={props.beetle} class="bt-stage-art" /> : <StageArt stage={stage} class="bt-stage-art" />}
+              <div>
+                <div class="bt-stage-name">{stage === "adult" ? "Adult" : stage[0]!.toUpperCase() + stage.slice(1)}</div>
+                <p>{stageText}</p>
+                <div class="bt-steps">
+                  {(["egg", "larva", "pupa", "adult"] as const).map((s) => (
+                    <span key={s} class={`bt-step ${s === stage ? "is-now" : ""}`} />
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-          <ul class="bt-checklist">
-            {sorted.map((t) => (
-              <li key={t.id}>
-                <button type="button" class={t.done ? "is-done" : ""} onClick={() => toggle(t)}>
-                  <span class="bt-box">{t.done ? "✓" : ""}</span>
-                  <span class="bt-task">{t.title}</span>
-                  {!t.done && <DueChip due={t.due} class="bt-due" />}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </Page>
+            <ul class="bt-checklist">
+              {sorted.map((t) => (
+                <li key={t.id}>
+                  <button type="button" class={t.done ? "is-done" : ""} onClick={() => details.show(t)} aria-haspopup="dialog">
+                    <span class="bt-box">{t.done ? "✓" : ""}</span>
+                    <span class="bt-task">{t.title}</span>
+                    {!t.done && <DueChip due={t.due} class="bt-due" />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Page>
+      {openTask && <TaskDetails task={openTask} onToggle={(t) => toggle(t)} onClose={details.close} completeLabel="Done!" />}
+    </>
   );
 }
 

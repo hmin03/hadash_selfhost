@@ -7,6 +7,7 @@ import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, disp
 import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
+import { TaskDetails, useTaskDetails } from "../../display/TaskDetails.js";
 import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
 import { useAgenda, useForecast, useNow, useTasks, type Task } from "../../display/data.js";
 import type { ThemeProps } from "../../display/theme.js";
@@ -122,6 +123,7 @@ function WeatherBox(props: { config: PublicDisplayConfig; conn: Connection | nul
 function QuestBox(props: { id: string; config: PublicDisplayConfig; onComplete: (el: HTMLElement, all: boolean) => void }) {
   const enabled = props.config.hasVikunja && props.config.display.vikunjaProjectId !== null;
   const { tasks, error, toggle } = useTasks(props.id, enabled);
+  const details = useTaskDetails();
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
 
@@ -129,7 +131,9 @@ function QuestBox(props: { id: string; config: PublicDisplayConfig; onComplete: 
   const done = sorted.filter((t) => t.done).length;
   const cursor = sorted.find((t) => !t.done)?.id;
 
-  const onTap = (t: Task, el: HTMLElement) => {
+  const openTask = details.openId === null ? undefined : sorted.find((t) => t.id === details.openId);
+
+  const onToggle = (t: Task, el: HTMLElement) => {
     toggle(t);
     if (!t.done) {
       props.onComplete(el, done + 1 === sorted.length);
@@ -140,39 +144,42 @@ function QuestBox(props: { id: string; config: PublicDisplayConfig; onComplete: 
   };
 
   return (
-    <Box title="QUESTS" class="rpg-quests">
-      {!enabled ? (
-        <p class="rpg-dim">* No quest log yet. Choose a Vikunja project in /admin.</p>
-      ) : tasks === null ? (
-        <p class="rpg-dim">{error ? `* ${error}` : "* Loading quests..."}</p>
-      ) : sorted.length === 0 ? (
-        <p class="rpg-say">* No quests today. Go have an adventure!</p>
-      ) : (
-        <>
-          <div class="rpg-xp">
-            <span>XP</span>
-            <div class="rpg-bar">
-              <div class="rpg-bar-fill" style={{ width: `${(done / sorted.length) * 100}%` }} />
+    <>
+      <Box title="QUESTS" class="rpg-quests">
+        {!enabled ? (
+          <p class="rpg-dim">* No quest log yet. Choose a Vikunja project in /admin.</p>
+        ) : tasks === null ? (
+          <p class="rpg-dim">{error ? `* ${error}` : "* Loading quests..."}</p>
+        ) : sorted.length === 0 ? (
+          <p class="rpg-say">* No quests today. Go have an adventure!</p>
+        ) : (
+          <>
+            <div class="rpg-xp">
+              <span>XP</span>
+              <div class="rpg-bar">
+                <div class="rpg-bar-fill" style={{ width: `${(done / sorted.length) * 100}%` }} />
+              </div>
+              <span>
+                {done}/{sorted.length}
+              </span>
             </div>
-            <span>
-              {done}/{sorted.length}
-            </span>
-          </div>
-          <ul class="rpg-quest-list">
-            {sorted.map((t) => (
-              <li key={t.id}>
-                <button type="button" class={`rpg-quest ${t.done ? "is-done" : ""}`} onClick={(e) => onTap(t, e.currentTarget)}>
-                  <span class="rpg-cursor">{t.id === cursor ? <Pixel rows={HEART} size="1.1rem" class="rpg-beat" /> : t.done ? "✓" : ""}</span>
-                  <span class="rpg-quest-title">{t.title}</span>
-                  {!t.done && <DueChip due={t.due} class="rpg-due" upper />}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {toast && <p class="rpg-toast">{toast}</p>}
-    </Box>
+            <ul class="rpg-quest-list">
+              {sorted.map((t) => (
+                <li key={t.id}>
+                  <button type="button" class={`rpg-quest ${t.done ? "is-done" : ""}`} onClick={() => details.show(t)} aria-haspopup="dialog">
+                    <span class="rpg-cursor">{t.id === cursor ? <Pixel rows={HEART} size="1.1rem" class="rpg-beat" /> : t.done ? "✓" : ""}</span>
+                    <span class="rpg-quest-title">{t.title}</span>
+                    {!t.done && <DueChip due={t.due} class="rpg-due" upper />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {toast && <p class="rpg-toast">{toast}</p>}
+      </Box>
+      {openTask && <TaskDetails task={openTask} onToggle={onToggle} onClose={details.close} completeLabel="Complete quest" reopenLabel="Reopen quest" />}
+    </>
   );
 }
 

@@ -131,8 +131,8 @@ In Vikunja, go to **Settings > API Tokens**, create a token, and tick only these
 | --- | --- | --- |
 | projects | `read_all` | Listing projects in the admin page, and **Test connection** |
 | projects_views | `read_all` | Finding each project's list view |
-| tasks | `read_all` | Loading open tasks (filtered by the display's due-date look-ahead) and the ones finished today |
-| tasks | `read_one`, `update` | Ticking a task done or undone from a tablet |
+| tasks | `read_all` | Loading open tasks (filtered by the display's due-date look-ahead) and the ones finished today, with their notes and labels for the details panel |
+| tasks | `read_one`, `update` | Ticking a task done or undone from its details on a tablet |
 
 Nothing else is needed. The server only ever reads or updates tasks in the project chosen for each display. If a Vikunja upgrade renames a permission and you get a 401 or 403, compare the list above with the checkboxes on the API token page. Set the token to expire far in the future, or remember to replace it in **Connections** when it expires.
 
