@@ -141,6 +141,7 @@ function Admin(props: { onLoggedOut: () => void }) {
             catalog={catalog}
             projects={projects}
             streams={streams}
+            musicAssistantUrl={draft.connections.musicAssistant.url}
             onChange={(displays) =>
               setDraft({
                 ...draft,

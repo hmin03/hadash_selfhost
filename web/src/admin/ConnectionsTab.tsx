@@ -2,9 +2,9 @@ import { useState } from "preact/hooks";
 import { SECRET_MASK, type Connections } from "../../../shared/types.js";
 import { api } from "./api.js";
 
-type Service = "ha" | "vikunja" | "go2rtc";
+type Service = "ha" | "vikunja" | "go2rtc" | "musicassistant";
 
-function SecretInput(props: { value: string; onChange: (v: string) => void; placeholder: string }) {
+export function SecretInput(props: { value: string; onChange: (v: string) => void; placeholder: string }) {
   const isSet = props.value === SECRET_MASK;
   return isSet ? (
     <div class="secret-set">
@@ -22,7 +22,7 @@ function SecretInput(props: { value: string; onChange: (v: string) => void; plac
   );
 }
 
-function TestButton(props: { service: Service; body: { url: string; token?: string } }) {
+export function TestButton(props: { service: Service; body: { url: string; token?: string; displayId?: string } }) {
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async () => {
@@ -67,6 +67,17 @@ export function ConnectionsTab(props: {
           <SecretInput value={c.ha.token} placeholder="Profile → Security → Long-lived access tokens" onChange={(token) => set("ha", { token })} />
         </label>
         <TestButton service="ha" body={{ url: c.ha.url, token: c.ha.token }} />
+      </section>
+
+      <section class="card">
+        <h2>Music Assistant</h2>
+        <label>
+          URL
+          <input type="url" placeholder="http://192.168.1.10:8095" value={c.musicAssistant.url} onInput={(e) => set("musicAssistant", { url: (e.target as HTMLInputElement).value })} />
+        </label>
+        <p class="muted">
+          Used by media player controls to browse, search and play. Each display has its own Music Assistant token: create a long-lived token for each tablet in your Music Assistant user profile, and paste it on that display's page under <strong>Displays</strong>, where you can test it.
+        </p>
       </section>
 
       <section class="card">

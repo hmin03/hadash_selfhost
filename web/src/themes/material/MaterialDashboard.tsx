@@ -201,7 +201,7 @@ export function MaterialDashboard(props: ThemeProps) {
   const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch);
   const eventDetails = useEventDetails();
   const sheet = useControlSheet();
-  const tiles = displayTiles(config.display, entities);
+  const tiles = displayTiles(config.display, entities, props.maPlayers);
 
   return (
     <div class={`m3 ${dark ? "m3--dark" : "m3--light"} m3--grad-${config.display.gradient ?? "aurora"}`}>
@@ -253,7 +253,7 @@ export function MaterialDashboard(props: ThemeProps) {
       </main>
 
       {eventDetails.open && <EventDetails event={eventDetails.open} entities={entities} onClose={eventDetails.close} />}
-      {sheet.open && <ControlSheet displayId={props.id} entityId={sheet.open} tiles={tiles} entities={entities} conn={conn} onClose={sheet.close} />}
+      {sheet.open && <ControlSheet displayId={props.id} entityId={sheet.open} tiles={tiles} entities={entities} maPlayers={props.maPlayers} conn={conn} onClose={sheet.close} />}
     </div>
   );
 }

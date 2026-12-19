@@ -59,3 +59,53 @@ export function formatDuration(seconds: number | null | undefined): string {
   const sec = String(s % 60).padStart(2, "0");
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 }
+
+/**
+ * Room controls can be Music Assistant players, picked from Music Assistant
+ * rather than Home Assistant. They're stored as "ma:<player id>".
+ */
+export const MA_PREFIX = "ma:";
+export const isMaPlayerId = (id: string) => id.startsWith(MA_PREFIX) && id.length > MA_PREFIX.length;
+export const maPlayerId = (id: string) => id.slice(MA_PREFIX.length);
+export const MA_ROOM_ID_RE = /^ma:[\x21-\x7e]{1,200}$/;
+
+/** A Music Assistant player as the display sees it, pushed live by the server. */
+export interface MaPlayerState {
+  /** "ma:<player id>". */
+  id: string;
+  name: string;
+  available: boolean;
+  powered: boolean | null;
+  state: "playing" | "paused" | "idle";
+  title: string;
+  artist: string;
+  album: string;
+  /** A display-server URL for the playing item's art. */
+  image: string | null;
+  /** Seconds. */
+  duration: number | null;
+  /** Seconds at positionAt. */
+  position: number | null;
+  /** Epoch ms. */
+  positionAt: number | null;
+  /** 0–100. */
+  volume: number | null;
+  muted: boolean;
+  shuffle: boolean | null;
+  repeat: "off" | "one" | "all" | null;
+  can: {
+    pause: boolean;
+    seek: boolean;
+    volume: boolean;
+    mute: boolean;
+    nextPrevious: boolean;
+    power: boolean;
+  };
+}
+
+/** A Music Assistant player for the admin's room control picker. */
+export interface MaPlayerChoice {
+  id: string;
+  name: string;
+  available: boolean;
+}

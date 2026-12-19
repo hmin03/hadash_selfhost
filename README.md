@@ -28,7 +28,7 @@ You can add more displays from the admin page.
   - **Calendars:** the Google Calendar integration, with the shared family calendar added.
   - **Doorbell:** the Frigate integration, which provides the person sensor that opens the pop-up.
   - **Smart home alerts:** any entity you want to watch, such as a Roborock vacuum's error sensor.
-  - **Music:** any `media_player` entity. Tapping one opens a player with cover art, playback, volume, shuffle and repeat. For a **Music Assistant** player (the Music Assistant integration), the player also shows the queue, your playlists, albums, artists and radio stations (with a favorites filter), and search across your library and music services. Tap an item to play it now, or **+** to add it to the end of the queue.
+  - **Music:** a **Music Assistant** server (2.7 or later), reached directly rather than through Home Assistant. Each tablet uses its own long-lived Music Assistant token.
 - Optional services:
   - **Vikunja**, for the kids' tasks.
   - **Frigate with go2rtc**, for the doorbell camera. go2rtc's API is on port 1984, so publish that port in Frigate's compose file (`"1984:1984"`).
@@ -82,8 +82,10 @@ Open `http://<host>:8080/admin`.
    - **Vikunja:** URL and an API token with the permissions listed below.
    - **go2rtc:** Frigate's go2rtc URL, for example `http://192.168.1.10:1984`.
    - **Immich Kiosk:** the full kiosk URL the Frame TV should show, including any query options you use.
+   - **Music Assistant:** its URL, for example `http://192.168.1.10:8095`. The tokens go on each display (next step).
    - **CARTO basemaps:** your CARTO API key. Like the tokens, it stays on the server and shows as "Saved" once stored.
 3. Under **Displays**, set each display's dashboard title (blank keeps the theme's default), HA area, room-control entities, calendars and how far ahead they look, weather and weather alerts entities, Vikunja project and task look-ahead by due date, doorbell settings and theme schedule.
+   - **Media players:** paste the tablet's own Music Assistant token under **Music Assistant** and press **Test connection**. Music Assistant's players then appear under **Room controls** to add like any other control. (Home Assistant `media_player` entities are no longer offered there; one that's already on a display keeps working with basic playback controls.) Tapping a player opens cover art, playback, volume, shuffle and repeat, plus the queue, your playlists, albums, artists and radio stations (with a favorites filter), and search across your library and music services. Tap an item to play it now, or **+** to add it to the end of the queue.
 4. Under **Alerts**, add smart home alert rules, for example "Roborock error is not `none`", and tick which displays show each one. Each rule can play a sound (chime, ding-dong, bell, marimba, beep, triple beep, sonar, two-tone alarm, siren or klaxon) with its own volume, once or repeating until someone taps **Silence** on the display. Setting a rule to **Critical** turns on the alarm sound, repeating every 30 seconds, unless you already picked a sound. **Preview** plays the sound in your browser. The sounds are generated in the browser, so there are no audio files.
 5. Press **Save**. Displays pick up the changes within a minute, without a reload.
 
@@ -152,7 +154,7 @@ Backups: settings live in `./data/config.json` (mode 600). Back up that folder.
 - `call_service` is only allowed on entities configured for that display: its room controls, calendars, weather, doorbell sensor and alert entities. Targeting areas, devices or `all` is refused. A thermostat `climate.<name>` also brings `select.<name>_current_mode` and `button.<name>_clear_hold`, which an ecobee added through HomeKit Device uses for its comfort setting and to resume its schedule. A cover marked as a garage door also brings its ratgdo's `light.<device>_light` and `lock.<device>_lock_remotes` (for `cover.<device>_door`).
 - Anything else is refused, including registry and config edits and `execute_script`.
 
-Music Assistant's search and library actions need its config entry rather than an entity, so the proxy won't forward them. Instead the server runs them: `/api/displays/<id>/media/{library,search,queue}?entity=<media_player>` look up the player's Music Assistant config entry and call `music_assistant.get_library`, `search` and `get_queue` with the stored token, only for media players configured for that display. Cover art (`/media/art`) comes through HA's media player proxy, and library images through `/api/media/image/<key>`, which only fetches images Music Assistant returned. The **Up next** tab needs a Home Assistant version whose `get_queue` can return queue items (its `limit` and `offset` fields); on older versions it stays empty.
+Music Assistant players don't go through this proxy. The server talks to Music Assistant's own WebSocket API, with one connection per display signed in with that display's token. `/api/displays/<id>/media/players` streams the live state of the display's players (server-sent events). `/media/{library,search,queue}?entity=ma:<player id>` read Music Assistant, and `POST /media/command` sends playback, volume and play commands. All of them only accept players configured for that display. Library and search images go through `/api/media/image/<key>`, which only fetches images Music Assistant returned, so tablets never need to reach Music Assistant themselves and the tokens stay on the server.
 
 Admin API writes need a session cookie (`HttpOnly`, `SameSite=Strict`), and requests from another site are refused. Five wrong passwords lock logins from that address for a minute.
 

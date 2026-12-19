@@ -1,3 +1,4 @@
+import { MA_ROOM_ID_RE } from "../../../shared/media.js";
 import {
   ALERT_REPEATS,
   ALERT_SOUNDS,
@@ -94,7 +95,8 @@ function normalizeDisplay(v: unknown, legacy: boolean): DisplayConfig | null {
   const doorbell = isObj(v.doorbell) ? v.doorbell : {};
   const schedule = isObj(v.themeSchedule) ? v.themeSchedule : {};
   const projectId = v.vikunjaProjectId;
-  const entities = entityList(v.entities);
+  // Room controls are HA entities or Music Assistant players ("ma:<player id>").
+  const entities = [...new Set(strList(v.entities).filter((e) => ENTITY_ID_RE.test(e) || MA_ROOM_ID_RE.test(e)))];
   return {
     ...base,
     title: label(v.title, MAX_DISPLAY_TITLE),
@@ -126,6 +128,7 @@ function normalizeDisplay(v: unknown, legacy: boolean): DisplayConfig | null {
       offsetMin: Math.min(240, Math.max(-240, Math.round(num(schedule.offsetMin, 0)))),
     },
     gradient: oneOf(v.gradient, MATERIAL_GRADIENTS, base.gradient),
+    musicAssistantToken: str(v.musicAssistantToken).trim(),
   };
 }
 
@@ -159,6 +162,7 @@ export function normalizeConfig(input: unknown): AppConfig {
   const go2rtc = isObj(c.go2rtc) ? c.go2rtc : {};
   const immich = isObj(c.immichKiosk) ? c.immichKiosk : {};
   const carto = isObj(c.carto) ? c.carto : {};
+  const ma = isObj(c.musicAssistant) ? c.musicAssistant : {};
 
   const displays: DisplayConfig[] = [];
   const seen = new Set<string>();
@@ -186,6 +190,7 @@ export function normalizeConfig(input: unknown): AppConfig {
     version: 2,
     connections: {
       ha: { url: normalizeUrl(ha.url), token: str(ha.token) },
+      musicAssistant: { url: normalizeUrl(ma.url) },
       vikunja: { url: normalizeUrl(vikunja.url), token: str(vikunja.token) },
       go2rtc: { url: normalizeUrl(go2rtc.url) },
       immichKiosk: { url: normalizeUrl(immich.url) },

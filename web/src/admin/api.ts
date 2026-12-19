@@ -1,3 +1,4 @@
+import type { MaPlayerChoice } from "../../../shared/media.js";
 import type { LogEntry, LogLevel } from "../../../shared/logs.js";
 import type { AppConfig } from "../../../shared/types.js";
 
@@ -55,9 +56,11 @@ export const api = {
   logout: () => request("POST", "/api/admin/logout", {}),
   getConfig: () => request<AppConfig>("GET", "/api/admin/config"),
   saveConfig: (c: AppConfig) => request<AppConfig>("PUT", "/api/admin/config", c),
-  test: (service: "ha" | "vikunja" | "go2rtc", body: { url: string; token?: string }) =>
+  test: (service: "ha" | "vikunja" | "go2rtc" | "musicassistant", body: { url: string; token?: string; displayId?: string }) =>
     request<{ ok: boolean; message: string }>("POST", `/api/admin/test/${service}`, body),
   catalog: () => request<Catalog>("GET", "/api/admin/ha/catalog"),
+  maPlayers: (body: { url: string; token: string; displayId: string }) =>
+    request<MaPlayerChoice[]>("POST", "/api/admin/musicassistant/players", body),
   vikunjaProjects: () => request<VikunjaProject[]>("GET", "/api/admin/vikunja/projects"),
   go2rtcStreams: () => request<string[]>("GET", "/api/admin/go2rtc/streams"),
   logs: () => request<{ level: LogLevel; entries: LogEntry[] }>("GET", "/api/admin/logs"),

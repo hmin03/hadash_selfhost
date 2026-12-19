@@ -9,12 +9,15 @@ import WebSocket from "ws";
 import { buildApp } from "../server/src/app.js";
 import { SECRET_MASK, type AppConfig } from "../shared/types.js";
 import { startFakeHa } from "./fake-ha.js";
+import { startFakeMa } from "./fake-ma.js";
 
 const TOKEN = "super-secret-ha-token";
+const MA_KID_TOKEN = "ma-token-for-kidS";
 
 let app: FastifyInstance;
 let base: string;
 let ha: Awaited<ReturnType<typeof startFakeHa>>;
+let ma: Awaited<ReturnType<typeof startFakeMa>>;
 let cookie = "";
 let cartoServer: Server;
 const cartoRequests: string[] = [];
@@ -51,6 +54,7 @@ async function openProxy(display: string) {
 
 beforeAll(async () => {
   ha = await startFakeHa(TOKEN);
+  ma = await startFakeMa([MA_KID_TOKEN]);
   // Fake CARTO: a tile for the right key, CARTO's "API KEY REQUIRED" 401 otherwise.
   cartoServer = createServer((req, res) => {
     cartoRequests.push(req.url ?? "");
@@ -70,6 +74,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app.close();
   await ha.close();
+  await ma.close();
   cartoServer.close();
 });
 
@@ -105,7 +110,9 @@ describe("admin", () => {
     const cfg = (await call("GET", "/api/admin/config")).body as AppConfig;
     cfg.connections.ha = { url: ha.url, token: TOKEN };
     const kid = cfg.displays.find((d) => d.id === "kidS")!;
-    kid.entities = ["light.kids_room", "media_player.ma_kitchen", "media_player.tv"];
+    kid.entities = ["light.kids_room", "ma:kitchen", "ma:den", "media_player.ma_kitchen"];
+    kid.musicAssistantToken = MA_KID_TOKEN;
+    cfg.connections.musicAssistant = { url: ma.url };
     kid.calendars = ["calendar.family"];
     const saved = await call("PUT", "/api/admin/config", cfg);
     expect(saved.status).toBe(200);
@@ -158,59 +165,122 @@ describe("display API and HA proxy", () => {
   });
 });
 
-describe("media player API", () => {
-  const media = (path: string) => call("GET", `/api/displays/kidS/media/${path}`);
+describe("media players", () => {
+  const media = (path: string, display = "kidS") => call("GET", `/api/displays/${display}/media/${path}`);
+  const command = (body: Record<string, unknown>, display = "kidS") => call("POST", `/api/displays/${display}/media/command`, body);
 
-  it("only serves media players configured for the display", async () => {
-    expect((await media("library?entity=media_player.office&type=playlist")).status).toBe(404);
-    expect((await media("library?entity=light.kids_room&type=playlist")).status).toBe(404);
-    expect((await call("GET", "/api/displays/kidL/media/info?entity=media_player.ma_kitchen")).status).toBe(404);
-    expect((await media("library?entity=media_player.ma_kitchen&type=bogus")).status).toBe(400);
+  it("keeps each display's Music Assistant token on the server", async () => {
+    const cfg = (await call("GET", "/api/admin/config")).body as AppConfig;
+    expect(cfg.displays.find((d) => d.id === "kidS")!.musicAssistantToken).toBe(SECRET_MASK);
+    expect(cfg.connections.musicAssistant.url).toBe(ma.url);
+    // Saving the masked config keeps the stored token.
+    expect((await call("PUT", "/api/admin/config", cfg)).status).toBe(200);
+    const pub = (await call("GET", "/api/displays/kidS")).body;
+    expect(JSON.stringify(pub)).not.toContain(MA_KID_TOKEN);
+    expect(pub.hasMusicAssistant).toBe(true);
+    expect((await call("GET", "/api/displays/kidL")).body.hasMusicAssistant).toBe(false);
   });
 
-  it("tells Music Assistant players from others", async () => {
-    expect((await media("info?entity=media_player.ma_kitchen")).body).toEqual({ musicAssistant: true });
-    expect((await media("info?entity=media_player.tv")).body).toEqual({ musicAssistant: false });
-    const res = await media("library?entity=media_player.tv&type=playlist");
-    expect(res.status).toBe(409);
-    expect(res.body.code).toBe("not_music_assistant");
+  it("lists Music Assistant players for the room control picker, and tests a display's token", async () => {
+    const players = await call("POST", "/api/admin/musicassistant/players", { url: ma.url, token: SECRET_MASK, displayId: "kidS" });
+    expect(players.body).toEqual([
+      { id: "ma:den", name: "Den", available: true },
+      { id: "ma:kitchen", name: "Kitchen speaker", available: true },
+    ]);
+    const test = await call("POST", "/api/admin/test/musicassistant", { url: ma.url, token: SECRET_MASK, displayId: "kidS" });
+    expect(test.body).toMatchObject({ ok: true, message: "Connected to Fake MA 2.8.0. 3 players." });
+    const bad = await call("POST", "/api/admin/test/musicassistant", { url: ma.url, token: "wrong", displayId: "kidS" });
+    expect(bad.status).toBe(502);
+    expect(bad.body.message).toMatch(/token/i);
   });
 
-  it("lists the library through the Music Assistant config entry and proxies its images", async () => {
-    const res = await media("library?entity=media_player.ma_kitchen&type=playlist&favorite=1");
+  it("only serves players configured for the display", async () => {
+    expect((await media("library?entity=ma:den&type=playlist", "kidL")).status).toBe(404);
+    expect((await media("library?entity=ma:office&type=playlist")).status).toBe(404);
+    expect((await media("library?entity=ma:kitchen&type=bogus")).status).toBe(400);
+    expect((await command({ entity: "ma:office", command: "next" })).status).toBe(404);
+    expect((await command({ entity: "ma:kitchen", command: "explode" })).status).toBe(400);
+    // A Home Assistant media player has no Music Assistant library.
+    expect((await media("library?entity=media_player.ma_kitchen&type=playlist")).body.code).toBe("not_music_assistant");
+  });
+
+  it("lists the library with the display's own token, joining chunked results", async () => {
+    const res = await media("library?entity=ma:kitchen&type=playlist");
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(1);
-    expect(res.body[0]).toMatchObject({ uri: "library://playlist/1", kind: "playlist", name: "playlist 1", favorite: true });
-    const call = ha.received.findLast((m) => m.type === "call_service" && m.service === "get_library") as Record<string, any>;
-    expect(call.service_data).toMatchObject({ config_entry_id: "ma_entry", media_type: "playlist", favorite: true });
+    expect(res.body.map((i: { uri: string }) => i.uri)).toEqual(["library://playlist/2", "library://playlist/1"]);
+    expect(res.body[1]).toMatchObject({ kind: "playlist", name: "playlist 1", favorite: true });
+    const sent = ma.received.findLast((m) => m.command === "music/playlists/library_items")!;
+    expect(sent.token).toBe(MA_KID_TOKEN);
 
-    const image = res.body[0].image as string;
+    const image = res.body[1].image as string;
     expect(image).toMatch(/^\/api\/media\/image\//);
     const img = await fetch(`${base}${image}`);
-    expect(img.headers.get("content-type")).toBe("image/jpeg");
     expect(await img.text()).toBe("IMG:/img/playlist-1.jpg");
     expect((await fetch(`${base}/api/media/image/not-a-key`)).status).toBe(404);
   });
 
   it("searches and labels tracks with their artist and album", async () => {
-    expect((await media("search?entity=media_player.ma_kitchen&q=")).status).toBe(400);
-    const res = await media("search?entity=media_player.ma_kitchen&q=queen");
-    expect(res.status).toBe(200);
+    expect((await media("search?entity=ma:kitchen&q=")).status).toBe(400);
+    const res = await media("search?entity=ma:kitchen&q=queen");
     expect(res.body.artists[0]).toMatchObject({ name: "artist 7" });
     // The track has no image of its own, so it uses its album's.
     expect(res.body.tracks[0]).toMatchObject({ name: "track 3", subtitle: "artist 7 · album 4" });
-    expect(res.body.tracks[0].image).toMatch(/^\/api\/media\/image\//);
+    expect(await (await fetch(`${base}${res.body.tracks[0].image}`)).text()).toBe("IMG:/img/album-4.jpg");
+    expect(ma.received.findLast((m) => m.command === "music/search")!.args).toMatchObject({ search_query: "queen" });
   });
 
-  it("reads the queue from the playing item on", async () => {
-    const res = await media("queue?entity=media_player.ma_kitchen");
+  it("reads the queue from the playing item on, with Music Assistant's image proxy", async () => {
+    const res = await media("queue?entity=ma:kitchen");
     expect(res.body).toMatchObject({ shuffle: true, repeat: "all", currentIndex: 5, total: 40 });
     expect(res.body.items.map((i: { queueItemId: string }) => i.queueItemId)).toEqual(["qi5", "qi6"]);
-    const call = ha.received.findLast((m) => m.type === "call_service" && m.service === "get_queue") as Record<string, any>;
-    expect(call.service_data).toEqual({ limit: 30, offset: 5 });
+    expect(ma.received.findLast((m) => m.command === "player_queues/items")!.args).toEqual({ queue_id: "kitchen", limit: 30, offset: 5 });
+    expect(await (await fetch(`${base}${res.body.items[0].image}`)).text()).toBe("PROXY:/imageproxy/p5?size=300");
   });
 
-  it("serves cover art from HA's media player proxy with the stored token", async () => {
+  it("sends playback, volume and play commands to Music Assistant", async () => {
+    const send = async (body: Record<string, unknown>) => {
+      expect((await command({ entity: "ma:kitchen", ...body })).status).toBe(200);
+      return ma.received.at(-1)!;
+    };
+    expect(await send({ command: "play_pause" })).toMatchObject({ command: "player_queues/play_pause", args: { queue_id: "kitchen" } });
+    expect(await send({ command: "volume", level: 40 })).toMatchObject({ command: "players/cmd/volume_set", args: { player_id: "kitchen", volume_level: 40 } });
+    expect(await send({ command: "repeat", mode: "one" })).toMatchObject({ command: "player_queues/repeat", args: { repeat_mode: "one" } });
+    expect(await send({ command: "play_item", uri: "library://playlist/1", option: "replace" })).toMatchObject({
+      command: "player_queues/play_media",
+      args: { queue_id: "kitchen", media: ["library://playlist/1"], option: "replace" },
+    });
+    expect(await send({ command: "play_queue_item", queueItemId: "qi6" })).toMatchObject({ command: "player_queues/play_index", args: { index: "qi6" } });
+  });
+
+  it("streams live player state and pushes updates", async () => {
+    const ctl = new AbortController();
+    const res = await fetch(`${base}/api/displays/kidS/media/players`, { signal: ctl.signal });
+    const reader = res.body!.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    const nextState = async () => {
+      for (;;) {
+        const frame = buf.match(/data: (.*)\n\n/);
+        if (frame) {
+          buf = buf.slice(frame.index! + frame[0].length);
+          return JSON.parse(frame[1]!);
+        }
+        const { value } = await reader.read();
+        buf += decoder.decode(value);
+      }
+    };
+    const first = await nextState();
+    expect(Object.keys(first).sort()).toEqual(["ma:den", "ma:kitchen"]);
+    expect(first["ma:kitchen"]).toMatchObject({ name: "Kitchen speaker", state: "playing", title: "Under Pressure", volume: 35, shuffle: true, repeat: "all", positionAt: 1_800_000_000_000 });
+    expect(first["ma:kitchen"].image).toMatch(/^\/api\/media\/image\//);
+
+    ma.emit("player_updated", "kitchen", { ...ma.players[0], playback_state: "paused", volume_level: 50 });
+    const next = await nextState();
+    expect(next["ma:kitchen"]).toMatchObject({ state: "paused", volume: 50 });
+    ctl.abort();
+  });
+
+  it("serves HA cover art for Home Assistant media players", async () => {
     const res = await fetch(`${base}/api/displays/kidS/media/art?entity=media_player.ma_kitchen&v=x`);
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("ARTDATA");

@@ -1,6 +1,6 @@
 import { callService, type Connection, type HassEntities } from "home-assistant-js-websocket";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import type { MediaItem, MediaKind, QueueInfo, SearchResults } from "../../../shared/media.js";
+import { isMaPlayerId, type MaPlayerState, type MediaItem, type MediaKind, type QueueInfo, type SearchResults } from "../../../shared/media.js";
 
 /** Media player features we read (Home Assistant's MediaPlayerEntityFeature bits). */
 const F = {
@@ -23,6 +23,8 @@ const F = {
 /** Everything the media sheet shows about a player, read from Home Assistant state. */
 export interface Player {
   entityId: string;
+  /** Where the state comes from: a Music Assistant player, or a Home Assistant media_player. */
+  source: "ma" | "ha";
   state: string;
   unavailable: boolean;
   playing: boolean;
@@ -74,6 +76,7 @@ export function readPlayer(entityId: string, entities: HassEntities): Player {
 
   return {
     entityId,
+    source: "ha",
     state,
     unavailable: OFF.has(state),
     playing: state === "playing",
@@ -105,6 +108,49 @@ export function readPlayer(entityId: string, entities: HassEntities): Player {
   };
 }
 
+/** A Music Assistant player's live state, in the shape the sheet uses. */
+export function fromMaState(entityId: string, m: MaPlayerState | undefined): Player {
+  const off = m?.powered === false;
+  const state = !m || !m.available ? "unavailable" : off ? "off" : m.state;
+  return {
+    entityId,
+    source: "ma",
+    state,
+    unavailable: state === "unavailable",
+    playing: state === "playing",
+    idle: state === "off" || state === "unavailable" || (state === "idle" && !m?.title),
+    title: m?.title ?? "",
+    artist: m?.artist ?? "",
+    album: m?.album ?? "",
+    picture: m?.image ?? null,
+    duration: m?.duration ?? null,
+    position: m?.position ?? null,
+    positionAt: m?.positionAt ?? null,
+    volume: m?.volume !== null && m?.volume !== undefined ? m.volume / 100 : null,
+    muted: m?.muted ?? false,
+    shuffle: m?.shuffle ?? null,
+    repeat: m?.repeat ?? null,
+    can: {
+      pause: m?.can.pause ?? false,
+      play: true,
+      seek: m?.can.seek ?? false,
+      volume: m?.can.volume ?? false,
+      mute: m?.can.mute ?? false,
+      previous: m?.can.nextPrevious ?? false,
+      next: m?.can.nextPrevious ?? false,
+      power: m?.can.power ?? false,
+      playMedia: true,
+      shuffle: m?.shuffle !== null && m?.shuffle !== undefined,
+      repeat: m?.repeat !== null && m?.repeat !== undefined,
+    },
+  };
+}
+
+/** The player for a room control: Music Assistant's live state for "ma:" ids, else Home Assistant's. */
+export function playerFor(entityId: string, entities: HassEntities, maPlayers: Record<string, MaPlayerState>): Player {
+  return isMaPlayerId(entityId) ? fromMaState(entityId, maPlayers[entityId]) : readPlayer(entityId, entities);
+}
+
 /** Where playback is now, in seconds, counting on from the last report while playing. */
 export function livePosition(p: Player, now = Date.now()): number | null {
   if (p.position === null) return null;
@@ -118,33 +164,78 @@ export const nextRepeat = (r: Player["repeat"]): "off" | "one" | "all" => (r ===
 /** The URL of the playing item's art on the display server, or null when there's none. */
 export function artUrl(displayId: string, p: Player): string | null {
   if (!p.picture || p.idle) return null;
+  if (p.source === "ma") return p.picture;
   return `/api/displays/${encodeURIComponent(displayId)}/media/art?entity=${encodeURIComponent(p.entityId)}&v=${encodeURIComponent(p.picture)}`;
 }
 
 /** How a tapped item plays: replace the queue, add it next, or add it at the end. */
 export type Enqueue = "replace" | "next" | "add";
 
-const target = (p: Player) => ({ entity_id: p.entityId });
-const mp = (conn: Connection, p: Player, service: string, data?: Record<string, unknown>) =>
-  callService(conn, "media_player", service, data, target(p));
+/** Everything the sheet can do to a player. Each returns undefined when it can't be sent. */
+export interface PlayerControls {
+  playPause(): Promise<unknown> | undefined;
+  previous(): Promise<unknown> | undefined;
+  next(): Promise<unknown> | undefined;
+  seek(seconds: number): Promise<unknown> | undefined;
+  /** 0–1. */
+  setVolume(level: number): Promise<unknown> | undefined;
+  mute(muted: boolean): Promise<unknown> | undefined;
+  shuffle(on: boolean): Promise<unknown> | undefined;
+  repeat(mode: "off" | "one" | "all"): Promise<unknown> | undefined;
+  power(): Promise<unknown> | undefined;
+  playItem(item: MediaItem, enqueue?: Enqueue): Promise<unknown> | undefined;
+  playQueueItem(queueItemId: string): Promise<unknown> | undefined;
+}
 
-export const mediaActions = {
-  playPause: (conn: Connection, p: Player) => mp(conn, p, p.playing ? (p.can.pause ? "media_pause" : "media_stop") : "media_play"),
-  previous: (conn: Connection, p: Player) => mp(conn, p, "media_previous_track"),
-  next: (conn: Connection, p: Player) => mp(conn, p, "media_next_track"),
-  seek: (conn: Connection, p: Player, seconds: number) => mp(conn, p, "media_seek", { seek_position: Math.max(0, Math.round(seconds)) }),
-  setVolume: (conn: Connection, p: Player, level: number) =>
-    mp(conn, p, "volume_set", { volume_level: Math.round(Math.max(0, Math.min(1, level)) * 100) / 100 }),
-  mute: (conn: Connection, p: Player, muted: boolean) => mp(conn, p, "volume_mute", { is_volume_muted: muted }),
-  shuffle: (conn: Connection, p: Player, on: boolean) => mp(conn, p, "shuffle_set", { shuffle: on }),
-  repeat: (conn: Connection, p: Player, mode: "off" | "one" | "all") => mp(conn, p, "repeat_set", { repeat: mode }),
-  power: (conn: Connection, p: Player) => mp(conn, p, p.state === "off" ? "turn_on" : "turn_off"),
-  /** Play a Music Assistant item. Artists and radio start radio mode-free; MA handles each kind. */
-  playItem: (conn: Connection, p: Player, item: MediaItem, enqueue: Enqueue = "replace") =>
-    callService(conn, "music_assistant", "play_media", { media_id: item.uri, media_type: item.kind, enqueue }, target(p)),
-  playQueueItem: (conn: Connection, p: Player, queueItemId: string) =>
-    callService(conn, "music_assistant", "play_queue_item", { queue_item_id: queueItemId }, target(p)),
-};
+/**
+ * Controls for a player. A Music Assistant player is driven straight through
+ * Music Assistant (via the display server, with the display's own token);
+ * any other player through Home Assistant.
+ */
+export function playerControls(displayId: string, conn: Connection | null, p: Player, viaMusicAssistant: boolean): PlayerControls {
+  const level = (v: number) => Math.max(0, Math.min(1, v));
+  if (viaMusicAssistant) {
+    const send = (body: Record<string, unknown>) => postCommand(displayId, p.entityId, body);
+    return {
+      playPause: () => send({ command: "play_pause" }),
+      previous: () => send({ command: "previous" }),
+      next: () => send({ command: "next" }),
+      seek: (seconds) => send({ command: "seek", position: Math.max(0, Math.round(seconds)) }),
+      setVolume: (v) => send({ command: "volume", level: Math.round(level(v) * 100) }),
+      mute: (muted) => send({ command: "mute", muted }),
+      shuffle: (enabled) => send({ command: "shuffle", enabled }),
+      repeat: (mode) => send({ command: "repeat", mode }),
+      power: () => send({ command: "power", powered: p.state === "off" }),
+      playItem: (item, enqueue = "replace") => send({ command: "play_item", uri: item.uri, option: enqueue }),
+      playQueueItem: (queueItemId) => send({ command: "play_queue_item", queueItemId }),
+    };
+  }
+  const mp = (service: string, data?: Record<string, unknown>) =>
+    conn ? callService(conn, "media_player", service, data, { entity_id: p.entityId }) : undefined;
+  return {
+    playPause: () => mp(p.playing ? (p.can.pause ? "media_pause" : "media_stop") : "media_play"),
+    previous: () => mp("media_previous_track"),
+    next: () => mp("media_next_track"),
+    seek: (seconds) => mp("media_seek", { seek_position: Math.max(0, Math.round(seconds)) }),
+    setVolume: (v) => mp("volume_set", { volume_level: Math.round(level(v) * 100) / 100 }),
+    mute: (muted) => mp("volume_mute", { is_volume_muted: muted }),
+    shuffle: (on) => mp("shuffle_set", { shuffle: on }),
+    repeat: (mode) => mp("repeat_set", { repeat: mode }),
+    power: () => mp(p.state === "off" ? "turn_on" : "turn_off"),
+    playItem: () => undefined,
+    playQueueItem: () => undefined,
+  };
+}
+
+async function postCommand(displayId: string, entityId: string, body: Record<string, unknown>): Promise<unknown> {
+  const r = await fetch(`/api/displays/${encodeURIComponent(displayId)}/media/command`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...body, entity: entityId }),
+  });
+  if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${r.status}`);
+  return r.json();
+}
 
 // ---- Music Assistant data from the display server ----------------------
 
@@ -158,17 +249,30 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
 const mediaUrl = (displayId: string, path: string, params: Record<string, string>) =>
   `/api/displays/${encodeURIComponent(displayId)}/media/${path}?${new URLSearchParams(params).toString()}`;
 
-/** Whether a player is a Music Assistant player (null while checking). */
-export function useIsMusicAssistant(displayId: string, entityId: string): boolean | null {
-  const [is, setIs] = useState<boolean | null>(null);
+/**
+ * Live state of the display's Music Assistant players, pushed by the server.
+ * Reconnects when the list of players changes and after a dropped connection.
+ */
+export function useMaPlayers(displayId: string, ids: string[]): Record<string, MaPlayerState> {
+  const [players, setPlayers] = useState<Record<string, MaPlayerState>>({});
+  const key = ids.filter(isMaPlayerId).join("\n");
   useEffect(() => {
-    const ctl = new AbortController();
-    getJson<{ musicAssistant: boolean }>(mediaUrl(displayId, "info", { entity: entityId }), ctl.signal)
-      .then((r) => setIs(r.musicAssistant))
-      .catch(() => !ctl.signal.aborted && setIs(false));
-    return () => ctl.abort();
-  }, [displayId, entityId]);
-  return is;
+    if (!key) {
+      setPlayers({});
+      return;
+    }
+    // EventSource retries on its own after a drop.
+    const es = new EventSource(`/api/displays/${encodeURIComponent(displayId)}/media/players`);
+    es.onmessage = (e) => {
+      try {
+        setPlayers(JSON.parse(e.data as string) as Record<string, MaPlayerState>);
+      } catch {
+        /* ignore a bad frame */
+      }
+    };
+    return () => es.close();
+  }, [displayId, key]);
+  return players;
 }
 
 interface Loaded<T> {

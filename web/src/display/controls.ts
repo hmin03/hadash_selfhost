@@ -1,4 +1,5 @@
 import { callService, type Connection, type HassEntities, type HassEntity } from "home-assistant-js-websocket";
+import { isMaPlayerId, type MaPlayerState } from "../../../shared/media.js";
 import type { DisplayConfig } from "../../../shared/types.js";
 
 /** How a room-control tile behaves, derived from the entity's domain. */
@@ -118,9 +119,46 @@ export function toTile(entityId: string, entity: HassEntity | undefined, alias?:
   };
 }
 
+/** A tile for a Music Assistant player ("ma:<player id>"), from its live state. */
+export function maTile(id: string, m: MaPlayerState | undefined, alias?: string): Tile {
+  const unavailable = !m || !m.available;
+  const off = m?.powered === false;
+  const title = m?.title ?? "";
+  const stateText = unavailable
+    ? "Offline"
+    : off
+      ? "Off"
+      : m.state === "playing"
+        ? title || "Playing"
+        : m.state === "paused"
+          ? title
+            ? `Paused · ${title}`
+            : "Paused"
+          : "Idle";
+  return {
+    entityId: id,
+    name: alias?.trim() || m?.name || id.slice(3),
+    kind: "media",
+    active: !unavailable && !off && m.state === "playing",
+    stateText,
+    unavailable,
+    brightness: null,
+    current: null,
+    target: null,
+    low: null,
+    high: null,
+    unit: "",
+    domain: "media_player",
+    garage: false,
+    position: null,
+  };
+}
+
 /** The room-control tiles for a display, in the admin's order. */
-export function displayTiles(display: DisplayConfig, entities: HassEntities): Tile[] {
-  return display.entities.map((e) => toTile(e, entities[e], display.entityNames[e], display.garageDoors.includes(e)));
+export function displayTiles(display: DisplayConfig, entities: HassEntities, maPlayers: Record<string, MaPlayerState> = {}): Tile[] {
+  return display.entities.map((e) =>
+    isMaPlayerId(e) ? maTile(e, maPlayers[e], display.entityNames[e]) : toTile(e, entities[e], display.entityNames[e], display.garageDoors.includes(e)),
+  );
 }
 
 /** Tiles whose tap opens a control sheet (thermostat, garage door, media player) instead of acting. */
