@@ -24,7 +24,7 @@ import {
   testMusicAssistant,
 } from "./integrations/music-assistant.js";
 import { isMaPlayerId, isMediaKind, LIBRARY_KINDS } from "../../shared/media.js";
-import { listProjectTasks, listVikunjaProjects, setTaskDone } from "./integrations/vikunja.js";
+import { listProjectsTasks, listVikunjaProjects, setTaskDone } from "./integrations/vikunja.js";
 import { isLogLevel, LogBuffer, loadLogLevel, saveLogLevel } from "./logs.js";
 import type { LogLevel } from "../../shared/logs.js";
 
@@ -64,14 +64,14 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     return pub;
   });
 
-  // Tasks for a display's Vikunja project. Only that project is reachable.
+  // Tasks for a display's Vikunja projects. Only those projects are reachable.
   const taskContext = (id: string) => {
     const cfg = store.get();
     const display = cfg.displays.find((d) => d.id === id);
     const { url } = cfg.connections.vikunja;
     const token = display?.vikunjaToken ?? "";
-    if (!display || !display.vikunjaProjectId || !url || !token) return null;
-    return { url, token, projectId: display.vikunjaProjectId, display };
+    if (!display || display.vikunjaProjectIds.length === 0 || !url || !token) return null;
+    return { url, token, projectIds: display.vikunjaProjectIds, display };
   };
 
   const vikunjaError = (reply: FastifyReply, err: unknown) => {
@@ -84,7 +84,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const ctx = taskContext(req.params.id);
     if (!ctx) return reply.code(404).send({ error: "No task list configured for this display" });
     try {
-      const tasks = await listProjectTasks(ctx.url, ctx.token, ctx.projectId);
+      const tasks = await listProjectsTasks(ctx.url, ctx.token, ctx.projectIds);
       return filterTasksByDue(tasks, new Date(), ctx.display.taskDays, ctx.display.showUndatedTasks);
     } catch (err) {
       return vikunjaError(reply, err);
@@ -101,7 +101,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         return reply.code(400).send({ error: "Expected a task id and { done: boolean }" });
       }
       try {
-        return await setTaskDone(ctx.url, ctx.token, ctx.projectId, taskId, req.body.done);
+        return await setTaskDone(ctx.url, ctx.token, ctx.projectIds, taskId, req.body.done);
       } catch (err) {
         return vikunjaError(reply, err);
       }

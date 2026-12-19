@@ -105,7 +105,7 @@ function BeetleDetails({ beetle, onClose }: { beetle: BeetleFact; onClose: () =>
 }
 
 function Specimens(props: { id: string; config: PublicDisplayConfig; beetle: BeetleFact }) {
-  const enabled = props.config.hasVikunja && props.config.display.vikunjaProjectId !== null;
+  const enabled = props.config.hasVikunja && props.config.display.vikunjaProjectIds.length > 0;
   const { tasks, error, toggle } = useTasks(props.id, enabled);
   const details = useTaskDetails();
   const sorted = useMemo(() => [...(tasks ?? [])].sort((a, b) => Number(a.done) - Number(b.done)), [tasks]);
