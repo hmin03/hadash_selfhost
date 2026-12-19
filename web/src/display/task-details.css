@@ -1,0 +1,42 @@
+/* The Vikunja task details sheet. It reuses the event sheet, so each theme's .ev-sheet look carries over. */
+.ev-sheet .tk-toggle {
+  --tk-accent: #2e7d32;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.3rem;
+  padding: 0.9rem 1rem;
+  font: inherit;
+  font-size: 1.2em;
+  font-weight: 700;
+  color: #fff;
+  background: var(--tk-accent);
+  border: 2px solid var(--tk-accent);
+  border-radius: var(--tk-radius, 14px);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.1s ease;
+}
+.ev-sheet .tk-toggle:active { transform: scale(0.97); }
+.tk-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.tk-toggle-icon { font-size: 1.2em; line-height: 1; }
+.ev-sheet .tk-toggle--reopen { color: inherit; background: transparent; border-color: color-mix(in srgb, currentColor 35%, transparent); }
+.tk-sheet.is-done .tk-title { text-decoration: line-through; text-decoration-thickness: 2px; opacity: 0.75; }
+.tk-overdue, .tk-high { color: #c62828; font-weight: 700; }
+.tk-labels { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.tk-label { padding: 0 0.6em; border: 1.5px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 999px; font-size: 0.9em; line-height: 1.6; }
+:where(html[data-mode="dark"]) :is(.tk-overdue, .tk-high) { color: #ff8a80; }
+
+/* Per-theme touches. */
+.bt .ev-sheet .tk-toggle { --tk-accent: var(--leaf, #3f8f3a); --tk-radius: 999px; border: 3px solid var(--edge); box-shadow: 0.25rem 0.25rem 0 var(--shade); color: var(--line, #fff); }
+.bt .ev-sheet .tk-toggle--reopen { background: var(--card); color: var(--ink); }
+.bt .tk-label { border: 2px solid var(--edge); background: var(--sky-2); color: var(--line); font-weight: 700; }
+.cats .ev-sheet .tk-toggle { --tk-accent: var(--cats-pink); color: var(--cats-ink); --tk-radius: 999px; border: var(--cats-line, 3px) solid var(--cats-ink); box-shadow: 0 0.3rem 0 var(--cats-ink); }
+.cats .ev-sheet .tk-toggle--reopen { background: var(--cats-row); color: var(--cats-text); }
+.cats .tk-label { background: var(--cats-row); border-color: transparent; }
+.rpg .ev-sheet .tk-toggle { --tk-accent: var(--rpg-white); --tk-radius: 0; color: var(--rpg-bg); text-transform: uppercase; letter-spacing: 0.06em; transition: none; }
+.rpg .ev-sheet .tk-toggle:active { transform: none; color: var(--rpg-yellow); background: var(--rpg-bg); }
+.rpg .ev-sheet .tk-toggle--reopen { color: var(--rpg-white); background: var(--rpg-bg); border-color: var(--rpg-white); }
+.rpg .tk-label { border-radius: 0; border-color: var(--rpg-dim); }
+.rpg :is(.tk-overdue, .tk-high) { color: #ff6b6b; }

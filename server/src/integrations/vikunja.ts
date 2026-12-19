@@ -38,15 +38,64 @@ export interface VikunjaTask {
   priority: number;
   project_id: number;
   position: number;
+  description?: string;
+  labels?: { title: string; hex_color?: string }[] | null;
 }
 
-/** What a dashboard gets: no descriptions, assignees or other details. */
+/** What a dashboard gets: the task, its notes as plain text and its label names. No assignees, comments or attachments. */
 export interface DisplayTask {
   id: number;
   title: string;
   done: boolean;
   due: string | null;
   priority: number;
+  /** Plain text, "" when there are none. */
+  description: string;
+  labels: string[];
+}
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+/**
+ * Vikunja keeps task descriptions as editor HTML. Turn it into plain text with
+ * line breaks and bullets, so a dashboard can show it without rendering HTML.
+ */
+export function descriptionText(html: string | null | undefined): string {
+  if (!html) return "";
+  const text = html
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<li[^>]*>\s*(<p[^>]*>)?/gi, "\n• ")
+    .replace(/<input[^>]*checked[^>]*>/gi, "☑ ")
+    .replace(/<input[^>]*>/gi, "☐ ")
+    .replace(/<\/(p|div|h[1-6]|li|ul|ol|blockquote|pre|tr)>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+      if (e[0] === "#") {
+        const code = e[1]?.toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+        return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : m;
+      }
+      return ENTITIES[e.toLowerCase()] ?? m;
+    });
+  return text
+    .split("\n")
+    .map((l) => l.replace(/[ \t\u00a0]+/g, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/\n\n(?=• )/g, "\n")
+    .trim();
+}
+
+function toDisplayTask(t: VikunjaTask): DisplayTask {
+  return {
+    id: t.id,
+    title: t.title,
+    done: t.done,
+    due: cleanDate(t.due_date),
+    priority: t.priority ?? 0,
+    description: descriptionText(t.description),
+    labels: (t.labels ?? []).map((l) => l.title).filter(Boolean),
+  };
 }
 
 interface VikunjaView {
@@ -115,7 +164,7 @@ export async function listProjectTasks(
   for (const t of [...open, ...done]) {
     if (seen.has(t.id) || t.project_id !== projectId) continue;
     seen.add(t.id);
-    out.push({ id: t.id, title: t.title, done: t.done, due: cleanDate(t.due_date), priority: t.priority ?? 0 });
+    out.push(toDisplayTask(t));
   }
   return out;
 }
@@ -132,12 +181,6 @@ export async function setTaskDone(
   if (task.project_id !== projectId) throw Object.assign(new Error("Task is not in this display's project"), { status: 403 });
   // Vikunja's update replaces the whole task, so send it back with only `done` changed.
   const updated = await vikunjaSend<VikunjaTask>(url, token, "POST", `/tasks/${taskId}`, { ...task, done });
-  return {
-    id: updated.id,
-    title: updated.title,
-    done: updated.done,
-    due: cleanDate(updated.due_date),
-    priority: updated.priority ?? 0,
-  };
+  return toDisplayTask(updated);
 }
 

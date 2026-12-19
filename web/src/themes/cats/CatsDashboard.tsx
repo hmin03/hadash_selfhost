@@ -7,6 +7,7 @@ import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, disp
 import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
+import { TaskDetails, useTaskDetails } from "../../display/TaskDetails.js";
 import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
 import { useAgenda, useForecast, useNow, useTasks, type Task } from "../../display/data.js";
 import type { ThemeProps } from "../../display/theme.js";
@@ -131,6 +132,7 @@ function WeatherCard(props: { config: PublicDisplayConfig; conn: Connection | nu
 function TaskCard(props: { id: string; config: PublicDisplayConfig; onComplete: (el: HTMLElement, all: boolean) => void }) {
   const enabled = props.config.hasVikunja && props.config.display.vikunjaProjectId !== null;
   const { tasks, error, toggle } = useTasks(props.id, enabled);
+  const details = useTaskDetails();
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
 
@@ -138,7 +140,9 @@ function TaskCard(props: { id: string; config: PublicDisplayConfig; onComplete: 
   const done = sorted.filter((t) => t.done).length;
   const next = sorted.find((t) => !t.done)?.id;
 
-  const onTap = (t: Task, el: HTMLElement) => {
+  const openTask = details.openId === null ? undefined : sorted.find((t) => t.id === details.openId);
+
+  const onToggle = (t: Task, el: HTMLElement) => {
     toggle(t);
     if (!t.done) {
       props.onComplete(el, done + 1 === sorted.length);
@@ -149,49 +153,52 @@ function TaskCard(props: { id: string; config: PublicDisplayConfig; onComplete: 
   };
 
   return (
-    <Card title="Tasks" tone="pink" class="cats-tasks">
-      <PeekCat class="cats-peek" />
-      {!enabled ? (
-        <p class="cats-dim">No task list yet. Choose a Vikunja project in /admin.</p>
-      ) : tasks === null ? (
-        <p class="cats-dim">{error ? error : "Fetching tasks..."}</p>
-      ) : sorted.length === 0 ? (
-        <div class="cats-empty">
-          <Mascot mood="sleepy" size="6rem" />
-          <p>No tasks today. Time for a cat nap!</p>
-        </div>
-      ) : (
-        <>
-          <div class="cats-treats">
-            <Fish size="2rem" />
-            <div class="cats-bar">
-              <div class="cats-bar-fill" style={{ width: `${(done / sorted.length) * 100}%` }}>
-                <Paw size="1.3rem" color="#fff" class="cats-bar-paw" />
-              </div>
-            </div>
-            <span>
-              {done}/{sorted.length}
-            </span>
+    <>
+      <Card title="Tasks" tone="pink" class="cats-tasks">
+        <PeekCat class="cats-peek" />
+        {!enabled ? (
+          <p class="cats-dim">No task list yet. Choose a Vikunja project in /admin.</p>
+        ) : tasks === null ? (
+          <p class="cats-dim">{error ? error : "Fetching tasks..."}</p>
+        ) : sorted.length === 0 ? (
+          <div class="cats-empty">
+            <Mascot mood="sleepy" size="6rem" />
+            <p>No tasks today. Time for a cat nap!</p>
           </div>
-          <ul class="cats-task-list">
-            {sorted.map((t) => (
-              <li key={t.id}>
-                <button type="button" class={`cats-task ${t.done ? "is-done" : ""} ${t.id === next ? "is-next" : ""}`} onClick={(e) => onTap(t, e.currentTarget)}>
-                  <span class="cats-check">{t.done ? <Paw size="1.3rem" color="#fff" /> : t.id === next ? <Paw size="1.1rem" color="#ff9db5" class="cats-wiggle" /> : null}</span>
-                  <span class="cats-task-title">{t.title}</span>
-                  {!t.done && <DueChip due={t.due} class="cats-due" />}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {toast && (
-        <p class="cats-toast">
-          <Heart size="1.3rem" /> {toast}
-        </p>
-      )}
-    </Card>
+        ) : (
+          <>
+            <div class="cats-treats">
+              <Fish size="2rem" />
+              <div class="cats-bar">
+                <div class="cats-bar-fill" style={{ width: `${(done / sorted.length) * 100}%` }}>
+                  <Paw size="1.3rem" color="#fff" class="cats-bar-paw" />
+                </div>
+              </div>
+              <span>
+                {done}/{sorted.length}
+              </span>
+            </div>
+            <ul class="cats-task-list">
+              {sorted.map((t) => (
+                <li key={t.id}>
+                  <button type="button" class={`cats-task ${t.done ? "is-done" : ""} ${t.id === next ? "is-next" : ""}`} onClick={() => details.show(t)} aria-haspopup="dialog">
+                    <span class="cats-check">{t.done ? <Paw size="1.3rem" color="#fff" /> : t.id === next ? <Paw size="1.1rem" color="#ff9db5" class="cats-wiggle" /> : null}</span>
+                    <span class="cats-task-title">{t.title}</span>
+                    {!t.done && <DueChip due={t.due} class="cats-due" />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {toast && (
+          <p class="cats-toast">
+            <Heart size="1.3rem" /> {toast}
+          </p>
+        )}
+      </Card>
+      {openTask && <TaskDetails task={openTask} onToggle={onToggle} onClose={details.close} completeLabel="Done! +1 fish treat" />}
+    </>
   );
 }
 
