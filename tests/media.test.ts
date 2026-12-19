@@ -4,6 +4,7 @@ import { formatDuration } from "../shared/media.js";
 import { displayTiles, maTile, opensSheet, toTile } from "../web/src/display/controls.js";
 import { artUrl, fromMaState, livePosition, nextRepeat, readPlayer } from "../web/src/display/media.js";
 import type { MaPlayerState } from "../shared/media.js";
+import { showsMini } from "../web/src/display/MiniPlayer.js";
 import { defaultDisplay } from "../shared/types.js";
 
 const MA_FEATURES = 1 | 2 | 4 | 8 | 16 | 32 | 512 | 16384 | 32768 | 262144;
@@ -93,5 +94,12 @@ describe("media player sheet", () => {
     // Music Assistant art is already a display-server URL.
     expect(artUrl("kidS", p)).toBe("/api/media/image/abc");
     expect(fromMaState("ma:gone", undefined).unavailable).toBe(true);
+
+    // The button becomes a mini player while playing, or paused with a track.
+    expect(showsMini(p)).toBe(true);
+    expect(showsMini(fromMaState("ma:kitchen", { ...m, state: "playing" }))).toBe(true);
+    expect(showsMini(fromMaState("ma:kitchen", { ...m, title: "" }))).toBe(false);
+    expect(showsMini(fromMaState("ma:kitchen", { ...m, state: "idle" }))).toBe(false);
+    expect(showsMini(fromMaState("ma:gone", undefined))).toBe(false);
   });
 });

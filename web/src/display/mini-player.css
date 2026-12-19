@@ -1,0 +1,45 @@
+/*
+ * Mini player: a media player tile while music plays. Each theme keeps its
+ * own tile chrome and button row; this adds the art, the progress bar and
+ * the icons. A mini tile takes about two tiles' room, and the others in the
+ * row give up width so the row still fits.
+ */
+.mini-art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3.4rem;
+  height: 3.4rem;
+  border-radius: 0.65rem;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.mini-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mini-art svg { width: 55%; height: 55%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.6; }
+
+.mini-progress { display: block; height: 4px; margin: 0 0.8rem 0.45rem; border-radius: 2px; background: color-mix(in srgb, currentColor 18%, transparent); overflow: hidden; }
+.mini-progress > span { display: block; height: 100%; background: currentColor; border-radius: inherit; transition: width 1s linear; }
+
+.mini-transport > button { display: grid; place-items: center; }
+.mini-transport > button:disabled { opacity: 0.4; }
+.mini-icon { width: 1.25em; height: 1.25em; fill: currentColor; }
+
+/* Material: a 2-column grid, so the mini tile spans both. */
+.m3-tile.is-mini { grid-column: span 2; }
+.m3-tile.is-mini .mini-art { width: 3.6rem; height: 3.6rem; border-radius: 14px; }
+.m3-tile.is-mini .m3-tile-main { padding-bottom: 0.7rem; }
+.m3-tile.is-mini .m3-stepper { justify-content: space-around; }
+.m3-tile.is-mini .mini-play { background: var(--grad-primary, var(--primary)); color: #fff; }
+
+/* Cats, Beetle, RPG: a row of tiles. The mini tile is wider; the rest shrink to fit. */
+.cats-ctl.is-mini, .bt-tag.is-mini, .rpg-ctl.is-mini { flex: 2 1 19rem; max-width: 28rem; }
+.cats-controls:has(.is-mini) > .cats-ctl:not(.is-mini),
+.bt-tags:has(.is-mini) > .bt-tag:not(.is-mini),
+.rpg-controls:has(.is-mini) > .rpg-ctl:not(.is-mini) { flex: 1 1 7rem; min-width: 6.5rem; }
+
+.cats-ctl.is-mini .cats-ctl-icon { width: 3.2rem; height: 3.2rem; border-radius: 0.8rem; }
+.cats-ctl.is-mini .cats-ctl-state, .rpg-ctl.is-mini .rpg-ctl-state, .bt-tag.is-mini .bt-tag-state { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-tag.is-mini .mini-art { border: 2.5px solid var(--edge); }
+.rpg-ctl.is-mini .mini-art { border-radius: 0; border: 2px solid currentColor; }
+.rpg-ctl-main > .mini-art { grid-row: span 2; }
+.rpg-ctl.is-mini .mini-progress, .rpg-ctl.is-mini .mini-progress > span { border-radius: 0; }
