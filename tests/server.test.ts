@@ -10,6 +10,7 @@ import { buildApp } from "../server/src/app.js";
 import { SECRET_MASK, type AppConfig } from "../shared/types.js";
 import { startFakeHa } from "./fake-ha.js";
 import { startFakeMa } from "./fake-ma.js";
+import { startFakeVikunja } from "./fake-vikunja.js";
 
 const TOKEN = "super-secret-ha-token";
 const MA_KID_TOKEN = "ma-token-for-kidS";
@@ -162,6 +163,30 @@ describe("display API and HA proxy", () => {
   it("rejects unknown displays", async () => {
     const { next } = await openProxy("ghost");
     expect(await next((m) => m.type === "auth_invalid")).toBeTruthy();
+  });
+});
+
+describe("Vikunja on the admin page", () => {
+  it("lists projects and tests the token for one display", async () => {
+    const vik = await startFakeVikunja("kid-token", []);
+    try {
+      const cfg = (await call("GET", "/api/admin/config")).body as AppConfig;
+      cfg.connections.vikunja.url = vik.url;
+      cfg.displays.find((d) => d.id === "kidS")!.vikunjaToken = "kid-token";
+      const saved = await call("PUT", "/api/admin/config", cfg);
+      expect(saved.status).toBe(200);
+      expect(saved.body.displays.find((d: { id: string }) => d.id === "kidS").vikunjaToken).toBe(SECRET_MASK);
+      expect(saved.body.connections.vikunja).toEqual({ url: vik.url });
+
+      const projects = await call("POST", "/api/admin/vikunja/projects", { url: vik.url, token: SECRET_MASK, displayId: "kidS" });
+      expect(projects.body.map((p: { title: string }) => p.title)).toEqual(["kidS chores", "Grown-up stuff"]);
+      expect((await call("POST", "/api/admin/test/vikunja", { url: vik.url, token: SECRET_MASK, displayId: "kidS" })).body.ok).toBe(true);
+      // kidL has no token of its own, so the masked value finds nothing.
+      expect((await call("POST", "/api/admin/vikunja/projects", { url: vik.url, token: SECRET_MASK, displayId: "kidL" })).status).toBe(400);
+      expect((await call("POST", "/api/admin/test/vikunja", { url: vik.url, token: "wrong", displayId: "kidL" })).status).toBe(502);
+    } finally {
+      await vik.close();
+    }
   });
 });
 

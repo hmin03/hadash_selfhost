@@ -62,6 +62,29 @@ function useMaPlayers(url: string, token: string, displayId: string, enabled: bo
   return state;
 }
 
+/** The Vikunja projects this display's token can see. */
+function useVikunjaProjects(url: string, token: string, displayId: string, enabled: boolean) {
+  const [state, setState] = useState<{ projects: VikunjaProject[] | null; error: string }>({ projects: null, error: "" });
+  useEffect(() => {
+    if (!enabled || !url || !token) {
+      setState({ projects: null, error: "" });
+      return;
+    }
+    let live = true;
+    const t = setTimeout(() => {
+      api
+        .vikunjaProjects({ url, token, displayId })
+        .then((projects) => live && setState({ projects, error: "" }))
+        .catch((e: Error) => live && setState({ projects: null, error: e.message }));
+    }, 400);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [url, token, displayId, enabled]);
+  return state;
+}
+
 /** A preset list plus the current value, so a hand-edited config still shows. */
 function DaysSelect(props: { value: number; options: [number, string][]; unit: (n: number) => string; onChange: (n: number) => void }) {
   const options = props.options.some(([n]) => n === props.value)
@@ -103,9 +126,9 @@ function Field(props: { label: string; hint?: string; children: preact.Component
 function DisplayEditor(props: {
   display: DisplayConfig;
   catalog: Catalog | null;
-  projects: VikunjaProject[] | null;
   streams: string[] | null;
   musicAssistantUrl: string;
+  vikunjaUrl: string;
   onChange: (d: DisplayConfig) => void;
   onDelete: () => void;
 }) {
@@ -114,6 +137,7 @@ function DisplayEditor(props: {
   const calendars = (props.catalog?.entities ?? []).filter((e) => e.domain === "calendar");
   const isTablet = d.kind !== "frame";
   const ma = useMaPlayers(props.musicAssistantUrl, d.musicAssistantToken, d.id, isTablet);
+  const vik = useVikunjaProjects(props.vikunjaUrl, d.vikunjaToken, d.id, d.kind === "kid");
 
   return (
     <div class="editor">
@@ -240,7 +264,20 @@ function DisplayEditor(props: {
       {d.kind === "kid" && (
         <section class="card">
           <h3>Tasks (Vikunja)</h3>
-          {props.projects ? (
+          <Field
+            label="This display's API token"
+            hint="Create a token for this tablet in Vikunja under Settings → API Tokens, with the permissions listed in the README. The token stays on the server."
+          >
+            <SecretInput value={d.vikunjaToken} placeholder="Vikunja API token" onChange={(vikunjaToken) => set({ vikunjaToken })} />
+          </Field>
+          {props.vikunjaUrl ? (
+            d.vikunjaToken && <TestButton service="vikunja" body={{ url: props.vikunjaUrl, token: d.vikunjaToken, displayId: d.id }} />
+          ) : (
+            <p class="muted">Add the Vikunja URL under Connections first.</p>
+          )}
+          {vik.error && <p class="muted bad">Vikunja: {vik.error}</p>}
+          {vik.projects ? (
+            <Field label="Task list">
             <select
               value={d.vikunjaProjectId ?? ""}
               onChange={(e) => {
@@ -249,12 +286,16 @@ function DisplayEditor(props: {
               }}
             >
               <option value="">No task list</option>
-              {props.projects.map((p) => (
+              {vik.projects.map((p) => (
                 <option key={p.id} value={p.id}>{p.title}</option>
               ))}
+              {d.vikunjaProjectId !== null && !vik.projects.some((p) => p.id === d.vikunjaProjectId) && (
+                <option value={d.vikunjaProjectId}>Project {d.vikunjaProjectId} (not visible to this token)</option>
+              )}
             </select>
+            </Field>
           ) : (
-            <p class="muted">Connect Vikunja to choose a project.</p>
+            !vik.error && props.vikunjaUrl && <p class="muted">{d.vikunjaToken ? "Loading projects…" : "Add this display's token to choose a project."}</p>
           )}
           {d.vikunjaProjectId !== null && (
             <>
@@ -392,9 +433,9 @@ function DisplayEditor(props: {
 export function DisplaysTab(props: {
   displays: DisplayConfig[];
   catalog: Catalog | null;
-  projects: VikunjaProject[] | null;
   streams: string[] | null;
   musicAssistantUrl: string;
+  vikunjaUrl: string;
   onChange: (d: DisplayConfig[]) => void;
 }) {
   const [selected, setSelected] = useState(props.displays[0]?.id ?? "");
@@ -425,9 +466,9 @@ export function DisplaysTab(props: {
           key={current.id}
           display={current}
           catalog={props.catalog}
-          projects={props.projects}
           streams={props.streams}
           musicAssistantUrl={props.musicAssistantUrl}
+          vikunjaUrl={props.vikunjaUrl}
           onChange={(nd) => props.onChange(props.displays.map((d) => (d.id === nd.id ? nd : d)))}
           onDelete={() => props.onChange(props.displays.filter((d) => d.id !== current.id))}
         />

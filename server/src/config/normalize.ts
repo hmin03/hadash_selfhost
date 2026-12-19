@@ -129,6 +129,7 @@ function normalizeDisplay(v: unknown, legacy: boolean): DisplayConfig | null {
     },
     gradient: oneOf(v.gradient, MATERIAL_GRADIENTS, base.gradient),
     musicAssistantToken: str(v.musicAssistantToken).trim(),
+    vikunjaToken: str(v.vikunjaToken).trim(),
   };
 }
 
@@ -176,6 +177,13 @@ export function normalizeConfig(input: unknown): AppConfig {
     }
   }
 
+  // Vikunja tokens used to be one shared connection token. Hand it to each
+  // display that shows tasks and has no token of its own, so nothing stops working.
+  const sharedVikunjaToken = str(vikunja.token).trim();
+  if (sharedVikunjaToken) {
+    for (const d of displays) if (d.vikunjaProjectId !== null && !d.vikunjaToken) d.vikunjaToken = sharedVikunjaToken;
+  }
+
   const rules: AlertRule[] = [];
   const seenRules = new Set<string>();
   for (const r of Array.isArray(input.alertRules) ? input.alertRules : []) {
@@ -191,7 +199,7 @@ export function normalizeConfig(input: unknown): AppConfig {
     connections: {
       ha: { url: normalizeUrl(ha.url), token: str(ha.token) },
       musicAssistant: { url: normalizeUrl(ma.url) },
-      vikunja: { url: normalizeUrl(vikunja.url), token: str(vikunja.token) },
+      vikunja: { url: normalizeUrl(vikunja.url) },
       go2rtc: { url: normalizeUrl(go2rtc.url) },
       immichKiosk: { url: normalizeUrl(immich.url) },
       carto: { apiKey: str(carto.apiKey).trim() },

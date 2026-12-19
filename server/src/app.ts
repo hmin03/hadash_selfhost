@@ -68,7 +68,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const taskContext = (id: string) => {
     const cfg = store.get();
     const display = cfg.displays.find((d) => d.id === id);
-    const { url, token } = cfg.connections.vikunja;
+    const { url } = cfg.connections.vikunja;
+    const token = display?.vikunjaToken ?? "";
     if (!display || !display.vikunjaProjectId || !url || !token) return null;
     return { url, token, projectId: display.vikunjaProjectId, display };
   };
@@ -484,9 +485,15 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       }
     });
 
-    admin.post<{ Body: { url?: unknown; token?: unknown } }>("/api/admin/test/vikunja", async (req, reply) => {
+    // A display's Vikunja token, as typed on the admin page or as saved.
+    const vikunjaToken = (given: unknown, displayId: unknown) =>
+      resolveToken(given, store.get().displays.find((d) => d.id === displayId)?.vikunjaToken ?? "");
+
+    // Test a display's Vikunja token against the Vikunja URL.
+    admin.post<{ Body: { url?: unknown; token?: unknown; displayId?: unknown } }>("/api/admin/test/vikunja", async (req, reply) => {
       const url = normalizeUrl(req.body?.url);
-      const token = resolveToken(req.body?.token, store.get().connections.vikunja.token);
+      const token = vikunjaToken(req.body?.token, req.body?.displayId);
+      if (!url || !token) return reply.code(400).send({ ok: false, message: "Enter the Vikunja URL and this display's token" });
       try {
         const projects = await listVikunjaProjects(url, token);
         return { ok: true, message: `Connected. ${projects.length} projects found.` };
@@ -544,10 +551,13 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       }
     });
 
-    admin.get("/api/admin/vikunja/projects", async (_req, reply) => {
-      const { vikunja } = store.get().connections;
+    // The Vikunja projects a display's token can see, for its task list picker.
+    admin.post<{ Body: { url?: unknown; token?: unknown; displayId?: unknown } }>("/api/admin/vikunja/projects", async (req, reply) => {
+      const url = normalizeUrl(req.body?.url);
+      const token = vikunjaToken(req.body?.token, req.body?.displayId);
+      if (!url || !token) return reply.code(400).send({ error: "Enter the Vikunja URL and this display's token" });
       try {
-        return await listVikunjaProjects(vikunja.url, vikunja.token);
+        return await listVikunjaProjects(url, token);
       } catch (err) {
         return reply.code(502).send({ error: (err as Error).message });
       }

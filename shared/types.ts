@@ -22,10 +22,11 @@ export interface HaConnection {
 }
 
 export interface VikunjaConnection {
-  /** Base URL of Vikunja, e.g. http://192.168.1.10:3456 */
+  /**
+   * Base URL of Vikunja, e.g. http://192.168.1.10:3456.
+   * Each display has its own API token (DisplayConfig.vikunjaToken).
+   */
   url: string;
-  /** Vikunja API token. */
-  token: string;
 }
 
 export interface Go2rtcConnection {
@@ -147,6 +148,11 @@ export interface DisplayConfig {
    * leaves it out.
    */
   musicAssistantToken: string;
+  /**
+   * This display's Vikunja API token. A secret: the admin API masks it and
+   * the public display API leaves it out.
+   */
+  vikunjaToken: string;
 }
 
 export type AlertOperator =
@@ -306,6 +312,7 @@ export function defaultDisplay(
     themeSchedule: { mode: defaultThemeMode(kind, theme), offsetMin: 0 },
     gradient: "aurora",
     musicAssistantToken: "",
+    vikunjaToken: "",
   };
 }
 
@@ -315,7 +322,7 @@ export function defaultConfig(): AppConfig {
     connections: {
       ha: { url: "", token: "" },
       musicAssistant: { url: "" },
-      vikunja: { url: "", token: "" },
+      vikunja: { url: "" },
       go2rtc: { url: "" },
       immichKiosk: { url: "" },
       carto: { apiKey: "" },
