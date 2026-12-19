@@ -384,6 +384,22 @@ describe("logging", () => {
     expect((await call("DELETE", "/api/admin/logs")).status).toBe(200);
   });
 
+  it("writes log files and saves retention settings", async () => {
+    const before = (await call("GET", "/api/admin/logs/files")).body;
+    expect(before.files).toMatchObject({ enabled: true, retentionDays: 14 });
+    const current = before.list.find((f: { current: boolean }) => f.current);
+    expect(current.name).toMatch(/^hadash-\d{4}-\d{2}-\d{2}\.log$/);
+
+    const file = await fetch(`${base}/api/admin/logs/files/${current.name}`, { headers: { cookie } });
+    expect(file.headers.get("content-disposition")).toContain("attachment");
+    expect(await file.text()).toContain('"msg":"incoming request"');
+    expect((await call("GET", "/api/admin/logs/files/config.json")).status).toBe(404);
+
+    const saved = await call("PUT", "/api/admin/logs/files", { enabled: true, retentionDays: 3, maxFileMB: 0, maxTotalMB: 50 });
+    expect(saved.body.files).toEqual({ enabled: true, retentionDays: 3, maxFileMB: 1, maxTotalMB: 50 });
+    expect((await call("GET", "/api/admin/logs")).body.files.retentionDays).toBe(3);
+  });
+
   it("streams new lines live", async () => {
     const abort = new AbortController();
     const res = await fetch(`${base}/api/admin/logs/stream?since=999999999`, { headers: { cookie }, signal: abort.signal });

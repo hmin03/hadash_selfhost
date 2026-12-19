@@ -1,5 +1,5 @@
 import type { MaPlayerChoice } from "../../../shared/media.js";
-import type { LogEntry, LogLevel } from "../../../shared/logs.js";
+import type { LogEntry, LogFileInfo, LogFileSettings, LogLevel } from "../../../shared/logs.js";
 import type { AppConfig } from "../../../shared/types.js";
 
 export interface CatalogEntity {
@@ -64,7 +64,10 @@ export const api = {
   vikunjaProjects: (body: { url: string; token: string; displayId: string }) =>
     request<VikunjaProject[]>("POST", "/api/admin/vikunja/projects", body),
   go2rtcStreams: () => request<string[]>("GET", "/api/admin/go2rtc/streams"),
-  logs: () => request<{ level: LogLevel; entries: LogEntry[] }>("GET", "/api/admin/logs"),
+  logs: () => request<{ level: LogLevel; files: LogFileSettings; entries: LogEntry[] }>("GET", "/api/admin/logs"),
+  logFiles: () => request<{ files: LogFileSettings; list: LogFileInfo[] }>("GET", "/api/admin/logs/files"),
+  saveLogFiles: (files: LogFileSettings) =>
+    request<{ files: LogFileSettings; list: LogFileInfo[] }>("PUT", "/api/admin/logs/files", files),
   setLogLevel: (level: LogLevel) => request<{ level: LogLevel }>("PUT", "/api/admin/logs/level", { level }),
   clearLogs: () => request("DELETE", "/api/admin/logs"),
 };

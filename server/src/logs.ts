@@ -1,6 +1,13 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { LOG_LEVELS, type LogEntry, type LogLevel } from "../../shared/logs.js";
+import {
+  DEFAULT_LOG_FILE_SETTINGS,
+  LOG_FILE_LIMITS,
+  LOG_LEVELS,
+  type LogEntry,
+  type LogFileSettings,
+  type LogLevel,
+} from "../../shared/logs.js";
 
 const LEVEL_BY_NUMBER: Record<number, LogLevel> = { 10: "trace", 20: "debug", 30: "info", 40: "warn", 50: "error", 60: "fatal" };
 /** Fields pino adds to every line that the log view doesn't need. */
@@ -13,14 +20,16 @@ export function isLogLevel(v: unknown): v is LogLevel {
 /**
  * Keeps the most recent log lines in memory for the admin page and passes
  * new ones to live viewers. It is the pino destination: pino writes one JSON
- * line per call, which is echoed to stdout (for `docker compose logs`) and
- * parsed into an entry.
+ * line per call, which is echoed to stdout (for `docker compose logs`),
+ * handed to the file sink when there is one, and parsed into an entry.
  */
 export class LogBuffer {
   private entries: LogEntry[] = [];
   private seq = 0;
   private listeners = new Set<(e: LogEntry) => void>();
   private inFlight = new Map<string, { method?: string; url?: string }>();
+  /** Also gets every raw line, e.g. to write log files. */
+  sink: ((line: string) => void) | null = null;
 
   constructor(
     private readonly capacity = 2000,
@@ -30,6 +39,7 @@ export class LogBuffer {
   /** pino destination interface. */
   write(line: string): void {
     if (this.echo) process.stdout.write(line);
+    this.sink?.(line);
     let raw: Record<string, unknown>;
     try {
       raw = JSON.parse(line);
@@ -79,19 +89,44 @@ export class LogBuffer {
   }
 }
 
-/** The saved log level, in logging.json in the data directory. */
-export async function loadLogLevel(dataDir: string, fallback: LogLevel): Promise<LogLevel> {
-  try {
-    const raw = JSON.parse(await readFile(path.join(dataDir, "logging.json"), "utf8")) as { level?: unknown };
-    return isLogLevel(raw.level) ? raw.level : fallback;
-  } catch {
-    return fallback;
-  }
+export interface LogSettings {
+  level: LogLevel;
+  files: LogFileSettings;
 }
 
-export async function saveLogLevel(dataDir: string, level: LogLevel): Promise<void> {
+/** Fill in and clamp log file settings from untrusted input. */
+export function normalizeLogFileSettings(input: unknown, base: LogFileSettings = DEFAULT_LOG_FILE_SETTINGS): LogFileSettings {
+  const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const num = (key: keyof typeof LOG_FILE_LIMITS) => {
+    const v = Number(raw[key]);
+    const { min, max } = LOG_FILE_LIMITS[key];
+    return Number.isFinite(v) && raw[key] !== null && raw[key] !== "" ? Math.min(max, Math.max(min, Math.round(v))) : base[key];
+  };
+  return {
+    enabled: typeof raw.enabled === "boolean" ? raw.enabled : base.enabled,
+    retentionDays: num("retentionDays"),
+    maxFileMB: num("maxFileMB"),
+    maxTotalMB: num("maxTotalMB"),
+  };
+}
+
+/** Saved logging settings, in logging.json in the data directory. */
+export async function loadLogSettings(dataDir: string, fallbackLevel: LogLevel): Promise<LogSettings> {
+  let raw: { level?: unknown; files?: unknown } = {};
+  try {
+    raw = JSON.parse(await readFile(path.join(dataDir, "logging.json"), "utf8"));
+  } catch {
+    /* none saved yet */
+  }
+  return {
+    level: isLogLevel(raw.level) ? raw.level : fallbackLevel,
+    files: normalizeLogFileSettings(raw.files),
+  };
+}
+
+export async function saveLogSettings(dataDir: string, settings: LogSettings): Promise<void> {
   await mkdir(dataDir, { recursive: true });
   const file = path.join(dataDir, "logging.json");
-  await writeFile(`${file}.tmp`, JSON.stringify({ level }, null, 2));
+  await writeFile(`${file}.tmp`, JSON.stringify(settings, null, 2));
   await rename(`${file}.tmp`, file);
 }
