@@ -73,6 +73,10 @@ export interface DoorbellSettings {
   timeoutSec: number;
 }
 
+/** Gradient looks for the Material theme. "aurora" is the original; "off" is flat Material 3. */
+export const MATERIAL_GRADIENTS = ["aurora", "ocean", "sunset", "forest", "off"] as const;
+export type MaterialGradient = (typeof MATERIAL_GRADIENTS)[number];
+
 export interface ThemeSchedule {
   mode: ThemeMode;
   /** Minutes relative to sunset/sunrise. Negative = switch earlier. */
@@ -126,6 +130,8 @@ export interface DisplayConfig {
   showUndatedTasks: boolean;
   doorbell: DoorbellSettings;
   themeSchedule: ThemeSchedule;
+  /** Gradient look, used by the Material theme. */
+  gradient: MaterialGradient;
 }
 
 export type AlertOperator =
@@ -281,6 +287,7 @@ export function defaultDisplay(
       timeoutSec: 30,
     },
     themeSchedule: { mode: defaultThemeMode(kind, theme), offsetMin: 0 },
+    gradient: "aurora",
   };
 }
 

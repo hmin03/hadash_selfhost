@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { defaultDisplay, type DisplayConfig, type DisplayKind } from "../../../shared/types.js";
+import { defaultDisplay, type DisplayConfig, type DisplayKind, type MaterialGradient } from "../../../shared/types.js";
 import type { Catalog, VikunjaProject } from "./api.js";
 import { EntityPicker, EntitySelect } from "./EntityPicker.js";
 
@@ -9,6 +9,14 @@ const THEMES: Record<DisplayKind, string[]> = {
   frame: ["frame"],
   generic: ["material"],
 };
+
+const GRADIENTS: [MaterialGradient, string][] = [
+  ["aurora", "Aurora (purple and pink)"],
+  ["ocean", "Ocean (blue and teal)"],
+  ["sunset", "Sunset (orange and rose)"],
+  ["forest", "Forest (green)"],
+  ["off", "Off (flat Material)"],
+];
 
 const CALENDAR_DAYS: [number, string][] = [
   [1, "Today only"],
@@ -137,6 +145,15 @@ function DisplayEditor(props: {
               {d.themeSchedule.mode === "auto" && <span class="muted">min offset</span>}
             </div>
           </Field>
+          {d.theme === "material" && (
+            <Field label="Gradient" hint="Colors for the background, clock and lit tiles, in light and dark.">
+              <select value={d.gradient} onChange={(e) => set({ gradient: (e.target as HTMLSelectElement).value as MaterialGradient })}>
+                {GRADIENTS.map(([g, label]) => (
+                  <option key={g} value={g}>{label}</option>
+                ))}
+              </select>
+            </Field>
+          )}
         </div>
       </section>
 

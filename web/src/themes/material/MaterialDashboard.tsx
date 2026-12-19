@@ -204,7 +204,7 @@ export function MaterialDashboard(props: ThemeProps) {
   const tiles = displayTiles(config.display, entities);
 
   return (
-    <div class={`m3 ${dark ? "m3--dark" : "m3--light"}`}>
+    <div class={`m3 ${dark ? "m3--dark" : "m3--light"} m3--grad-${config.display.gradient ?? "aurora"}`}>
       <header class="m3-top">
         <div>
           <div class="m3-clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>
