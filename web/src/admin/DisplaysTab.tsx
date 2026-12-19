@@ -85,6 +85,17 @@ function useVikunjaProjects(url: string, token: string, displayId: string, enabl
   return state;
 }
 
+/** A project's title with its parents, such as "Chores / Kitchen". */
+function projectPath(p: VikunjaProject, all: VikunjaProject[]): string {
+  const names = [p.title];
+  let parent = all.find((x) => x.id === p.parent_project_id);
+  for (let i = 0; parent && i < 10; i++) {
+    names.unshift(parent.title);
+    parent = all.find((x) => x.id === parent!.parent_project_id);
+  }
+  return names.join(" / ");
+}
+
 /** A preset list plus the current value, so a hand-edited config still shows. */
 function DaysSelect(props: { value: number; options: [number, string][]; unit: (n: number) => string; onChange: (n: number) => void }) {
   const options = props.options.some(([n]) => n === props.value)
@@ -277,27 +288,41 @@ function DisplayEditor(props: {
           )}
           {vik.error && <p class="muted bad">Vikunja: {vik.error}</p>}
           {vik.projects ? (
-            <Field label="Task list">
-            <select
-              value={d.vikunjaProjectId ?? ""}
-              onChange={(e) => {
-                const v = (e.target as HTMLSelectElement).value;
-                set({ vikunjaProjectId: v ? Number(v) : null });
-              }}
-            >
-              <option value="">No task list</option>
-              {vik.projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.title}</option>
-              ))}
-              {d.vikunjaProjectId !== null && !vik.projects.some((p) => p.id === d.vikunjaProjectId) && (
-                <option value={d.vikunjaProjectId}>Project {d.vikunjaProjectId} (not visible to this token)</option>
-              )}
-            </select>
-            </Field>
+            <div class="field">
+              <span class="field-label">Task lists</span>
+              {vik.projects.length === 0 && <p class="muted">This token can't see any projects.</p>}
+              <div class="checks">
+                {vik.projects.map((p) => (
+                  <label key={p.id} class="check">
+                    <input
+                      type="checkbox"
+                      checked={d.vikunjaProjectIds.includes(p.id)}
+                      onChange={(e) =>
+                        set({
+                          vikunjaProjectIds: (e.target as HTMLInputElement).checked
+                            ? [...d.vikunjaProjectIds, p.id]
+                            : d.vikunjaProjectIds.filter((id) => id !== p.id),
+                        })
+                      }
+                    />
+                    {projectPath(p, vik.projects!)}
+                  </label>
+                ))}
+                {d.vikunjaProjectIds
+                  .filter((id) => !vik.projects!.some((p) => p.id === id))
+                  .map((id) => (
+                    <label key={id} class="check">
+                      <input type="checkbox" checked onChange={() => set({ vikunjaProjectIds: d.vikunjaProjectIds.filter((x) => x !== id) })} />
+                      Project {id} (not visible to this token)
+                    </label>
+                  ))}
+              </div>
+              <span class="muted">Tasks from every ticked project show together on the dashboard.</span>
+            </div>
           ) : (
             !vik.error && props.vikunjaUrl && <p class="muted">{d.vikunjaToken ? "Loading projects…" : "Add this display's token to choose a project."}</p>
           )}
-          {d.vikunjaProjectId !== null && (
+          {d.vikunjaProjectIds.length > 0 && (
             <>
               <Field label="Look ahead" hint="By due date. Overdue tasks always show, and so do tasks finished today.">
                 <DaysSelect value={d.taskDays} options={TASK_DAYS} unit={(n) => `Due within ${n} days`} onChange={(taskDays) => set({ taskDays })} />

@@ -169,16 +169,23 @@ export async function listProjectTasks(
   return out;
 }
 
-/** Mark a task done or not done, but only if it belongs to the given project. */
+/** Tasks from several projects, in the order the projects are given. */
+export async function listProjectsTasks(url: string, token: string, projectIds: number[]): Promise<DisplayTask[]> {
+  const lists = await Promise.all(projectIds.map((id) => listProjectTasks(url, token, id)));
+  const seen = new Set<number>();
+  return lists.flat().filter((t) => !seen.has(t.id) && seen.add(t.id));
+}
+
+/** Mark a task done or not done, but only if it belongs to one of the given projects. */
 export async function setTaskDone(
   url: string,
   token: string,
-  projectId: number,
+  projectIds: number[],
   taskId: number,
   done: boolean,
 ): Promise<DisplayTask> {
   const task = await vikunjaSend<VikunjaTask & Record<string, unknown>>(url, token, "GET", `/tasks/${taskId}`);
-  if (task.project_id !== projectId) throw Object.assign(new Error("Task is not in this display's project"), { status: 403 });
+  if (!projectIds.includes(task.project_id)) throw Object.assign(new Error("Task is not in this display's projects"), { status: 403 });
   // Vikunja's update replaces the whole task, so send it back with only `done` changed.
   const updated = await vikunjaSend<VikunjaTask>(url, token, "POST", `/tasks/${taskId}`, { ...task, done });
   return toDisplayTask(updated);

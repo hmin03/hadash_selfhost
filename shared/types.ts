@@ -129,8 +129,8 @@ export interface DisplayConfig {
   weatherEntity: string;
   /** Sensor holding weather alerts (e.g. NWS alerts integration). */
   weatherAlertsEntity: string;
-  /** Vikunja project id for this display's task list, or null. */
-  vikunjaProjectId: number | null;
+  /** Vikunja projects whose tasks this display shows, in the order chosen. Empty for no task list. */
+  vikunjaProjectIds: number[];
   /**
    * Show open tasks due within this many days, today and overdue included.
    * 0 shows every open task.
@@ -298,7 +298,7 @@ export function defaultDisplay(
     calendarDays: kind === "frame" ? 2 : 7,
     weatherEntity: "",
     weatherAlertsEntity: "",
-    vikunjaProjectId: null,
+    vikunjaProjectIds: [],
     taskDays: 0,
     showUndatedTasks: true,
     doorbell: {

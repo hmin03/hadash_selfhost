@@ -121,7 +121,7 @@ function WeatherBox(props: { config: PublicDisplayConfig; conn: Connection | nul
 }
 
 function QuestBox(props: { id: string; config: PublicDisplayConfig; onComplete: (el: HTMLElement, all: boolean) => void }) {
-  const enabled = props.config.hasVikunja && props.config.display.vikunjaProjectId !== null;
+  const enabled = props.config.hasVikunja && props.config.display.vikunjaProjectIds.length > 0;
   const { tasks, error, toggle } = useTasks(props.id, enabled);
   const details = useTaskDetails();
   const [toast, setToast] = useState("");

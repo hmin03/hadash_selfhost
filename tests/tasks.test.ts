@@ -24,9 +24,9 @@ beforeAll(async () => {
   const store = await ConfigStore.open(dir);
   const cfg = store.get();
   cfg.connections.vikunja = { url: vik.url };
-  Object.assign(cfg.displays.find((d) => d.id === "kidS")!, { vikunjaProjectId: 7, vikunjaToken: "vtoken" });
+  Object.assign(cfg.displays.find((d) => d.id === "kidS")!, { vikunjaProjectIds: [7], vikunjaToken: "vtoken" });
   // kidL picks a project but has the wrong token, so it can't reach Vikunja.
-  Object.assign(cfg.displays.find((d) => d.id === "kidL")!, { vikunjaProjectId: 7, vikunjaToken: "other" });
+  Object.assign(cfg.displays.find((d) => d.id === "kidL")!, { vikunjaProjectIds: [7], vikunjaToken: "other" });
   await store.update(cfg);
   app = await buildApp({ dataDir: dir });
 });
@@ -67,7 +67,7 @@ describe("display task endpoints", () => {
       const store = await ConfigStore.open(dir);
       const cfg = store.get();
       cfg.connections.vikunja = { url: vik.url };
-      Object.assign(cfg.displays.find((d) => d.id === "kidS")!, { vikunjaProjectId: 7, vikunjaToken: "vtoken", ...patch });
+      Object.assign(cfg.displays.find((d) => d.id === "kidS")!, { vikunjaProjectIds: [7], vikunjaToken: "vtoken", ...patch });
       await store.update(cfg);
       const a = await buildApp({ dataDir: dir });
       try {
@@ -94,6 +94,39 @@ describe("display task endpoints", () => {
     expect(vik.tasks.find((t) => t.id === 3)?.done).toBe(false);
     expect((await app.inject({ method: "GET", url: "/api/displays/parentS/tasks" })).statusCode).toBe(404);
     expect((await app.inject({ method: "POST", url: "/api/displays/kidS/tasks/1", payload: { done: "yes" } })).statusCode).toBe(400);
+  });
+});
+
+describe("several Vikunja projects on one display", () => {
+  it("lists tasks from every chosen project and ticks off tasks in any of them", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "hadash-tasks-"));
+    const store = await ConfigStore.open(dir);
+    const cfg = store.get();
+    cfg.connections.vikunja = { url: vik.url };
+    Object.assign(cfg.displays.find((d) => d.id === "kidS")!, { vikunjaProjectIds: [8, 7], vikunjaToken: "vtoken" });
+    await store.update(cfg);
+    const a = await buildApp({ dataDir: dir });
+    try {
+      const titles = (await a.inject({ method: "GET", url: "/api/displays/kidS/tasks" })).json().map((t: { title: string }) => t.title);
+      expect(titles).toEqual(expect.arrayContaining(["Pay taxes", "Feed the cat", "Make bed"]));
+      expect(titles.indexOf("Pay taxes")).toBeLessThan(titles.indexOf("Feed the cat"));
+      const res = await a.inject({ method: "POST", url: "/api/displays/kidS/tasks/3", payload: { done: true } });
+      expect(res.statusCode).toBe(200);
+      expect(vik.tasks.find((t) => t.id === 3)?.done).toBe(true);
+    } finally {
+      vik.tasks.find((t) => t.id === 3)!.done = false;
+      await a.close();
+    }
+  });
+
+  it("reads an old single project as a list of one", () => {
+    const base = defaultConfig() as unknown as { displays: Record<string, unknown>[] };
+    const kidS = base.displays.find((d) => d.id === "kidS")!;
+    delete kidS.vikunjaProjectIds;
+    kidS.vikunjaProjectId = 7;
+    expect(normalizeConfig(base).displays.find((d) => d.id === "kidS")!.vikunjaProjectIds).toEqual([7]);
+    kidS.vikunjaProjectIds = [7, 7, -1, "x", 9];
+    expect(normalizeConfig(base).displays.find((d) => d.id === "kidS")!.vikunjaProjectIds).toEqual([7, 9]);
   });
 });
 
@@ -126,7 +159,7 @@ describe("Vikunja tokens per display", () => {
 
   it("moves an old shared token onto the displays that show tasks", () => {
     const base = defaultConfig();
-    base.displays.find((d) => d.id === "kidS")!.vikunjaProjectId = 7;
+    base.displays.find((d) => d.id === "kidS")!.vikunjaProjectIds = [7];
     const legacy = { ...base, connections: { ...base.connections, vikunja: { url: "http://v:3456", token: "shared" } } };
     const c = normalizeConfig(legacy);
     expect(c.displays.find((d) => d.id === "kidS")!.vikunjaToken).toBe("shared");

@@ -94,7 +94,9 @@ function normalizeDisplay(v: unknown, legacy: boolean): DisplayConfig | null {
   const base = defaultDisplay(id, str(v.name, id) || id, kind, str(v.theme) || "default");
   const doorbell = isObj(v.doorbell) ? v.doorbell : {};
   const schedule = isObj(v.themeSchedule) ? v.themeSchedule : {};
-  const projectId = v.vikunjaProjectId;
+  const isProjectId = (p: unknown): p is number => typeof p === "number" && Number.isInteger(p) && p > 0;
+  // Older configs held a single project in vikunjaProjectId.
+  const projectIds = Array.isArray(v.vikunjaProjectIds) ? v.vikunjaProjectIds : [v.vikunjaProjectId];
   // Room controls are HA entities or Music Assistant players ("ma:<player id>").
   const entities = [...new Set(strList(v.entities).filter((e) => ENTITY_ID_RE.test(e) || MA_ROOM_ID_RE.test(e)))];
   return {
@@ -109,8 +111,7 @@ function normalizeDisplay(v: unknown, legacy: boolean): DisplayConfig | null {
     calendarDays: Math.min(MAX_LOOKAHEAD_DAYS, Math.max(1, Math.round(num(v.calendarDays, base.calendarDays)))),
     weatherEntity: entity(v.weatherEntity),
     weatherAlertsEntity: entity(v.weatherAlertsEntity),
-    vikunjaProjectId:
-      typeof projectId === "number" && Number.isInteger(projectId) && projectId > 0 ? projectId : null,
+    vikunjaProjectIds: [...new Set(projectIds.filter(isProjectId))].slice(0, 50),
     taskDays: Math.min(MAX_LOOKAHEAD_DAYS, Math.max(0, Math.round(num(v.taskDays, base.taskDays)))),
     showUndatedTasks: bool(v.showUndatedTasks, base.showUndatedTasks),
     doorbell: {
@@ -181,7 +182,7 @@ export function normalizeConfig(input: unknown): AppConfig {
   // display that shows tasks and has no token of its own, so nothing stops working.
   const sharedVikunjaToken = str(vikunja.token).trim();
   if (sharedVikunjaToken) {
-    for (const d of displays) if (d.vikunjaProjectId !== null && !d.vikunjaToken) d.vikunjaToken = sharedVikunjaToken;
+    for (const d of displays) if (d.vikunjaProjectIds.length > 0 && !d.vikunjaToken) d.vikunjaToken = sharedVikunjaToken;
   }
 
   const rules: AlertRule[] = [];
