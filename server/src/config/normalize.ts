@@ -1,6 +1,7 @@
 import {
   ALERT_REPEATS,
   ALERT_SOUNDS,
+  MATERIAL_GRADIENTS,
   defaultConfig,
   defaultDisplay,
   type AlertOperator,
@@ -124,6 +125,7 @@ function normalizeDisplay(v: unknown, legacy: boolean): DisplayConfig | null {
         : oneOf(schedule.mode, MODES, base.themeSchedule.mode),
       offsetMin: Math.min(240, Math.max(-240, Math.round(num(schedule.offsetMin, 0)))),
     },
+    gradient: oneOf(v.gradient, MATERIAL_GRADIENTS, base.gradient),
   };
 }
 

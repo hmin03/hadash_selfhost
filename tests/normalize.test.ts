@@ -180,4 +180,15 @@ describe("light/dark defaults", () => {
     const c = normalizeConfig({ version: 2, displays: [{ id: "kidS", kind: "kid", theme: "rpg", themeSchedule: { mode: "light" } }] });
     expect(c.displays[0].themeSchedule.mode).toBe("light");
   });
+
+  it("keeps a known gradient, and gives older or unknown values the original Aurora", () => {
+    const c = normalizeConfig({
+      displays: [
+        { id: "a", kind: "parent", theme: "material", gradient: "ocean" },
+        { id: "b", kind: "parent", theme: "material", gradient: "neon" },
+        { id: "c", kind: "parent", theme: "material" },
+      ],
+    });
+    expect(c.displays.map((d) => d.gradient)).toEqual(["ocean", "aurora", "aurora"]);
+  });
 });

@@ -16,6 +16,7 @@
   --grad-text: linear-gradient(100deg, #4b2fb0 0%, #9c3fc0 60%, #d94c7a 100%);
   --grad-day: linear-gradient(180deg, rgba(255,255,255,0.75), rgba(255,255,255,0.35));
   --shadow: 0 10px 30px -12px rgba(90, 60, 160, 0.28);
+  --glow: rgba(160, 80, 220, 0.6); --glow-soft: rgba(170, 90, 230, 0.45);
 }
 .m3--dark {
   --primary: #d0bcff; --on-primary: #381e72; --primary-container: #4f378b; --on-primary-container: #eaddff;
@@ -34,7 +35,78 @@
   --grad-text: linear-gradient(100deg, #e4d8ff 0%, #d7b8ff 50%, #ffb3cf 100%);
   --grad-day: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
   --shadow: 0 12px 34px -14px rgba(0, 0, 0, 0.7);
+  --glow: rgba(160, 80, 220, 0.6); --glow-soft: rgba(170, 90, 230, 0.45);
 }
+
+
+/*
+ * Gradient options. Aurora is the default above; each option below swaps the
+ * background sky and the accent gradients, for light and dark. "Off" is flat
+ * Material 3 with no gradients.
+ */
+.m3--light.m3--grad-ocean {
+  --primary: #0061a4; --on-primary: #fff; --primary-container: #d1e4ff; --on-primary-container: #001d36; --secondary-container: #cdeae6; --on-secondary-container: #00201d;
+  --bg-a: #d3f3f1; --bg-b: #d6e6ff; --bg-c: #e0f7ff; --bg-base: #f4fbfd;
+  --grad-primary: linear-gradient(135deg, #0061a4 0%, #0b8fb0 55%, #2ec4b6 100%);
+  --grad-on: linear-gradient(135deg, #d1e4ff 0%, #ccf3ee 100%);
+  --grad-text: linear-gradient(100deg, #00487a 0%, #006a8a 55%, #00897b 100%);
+  --shadow: 0 10px 30px -12px rgba(20, 90, 140, 0.28);
+  --glow: rgba(20, 130, 180, 0.55); --glow-soft: rgba(30, 150, 190, 0.4);
+}
+.m3--dark.m3--grad-ocean {
+  --primary: #9ecaff; --on-primary: #003258; --primary-container: #00497d; --on-primary-container: #d1e4ff; --secondary-container: #1e4e4a; --on-secondary-container: #cdeae6;
+  --bg-a: #0b2e4a; --bg-b: #06363a; --bg-c: #102a52; --bg-base: #0a1116;
+  --grad-primary: linear-gradient(135deg, #3d8bff 0%, #1fb0c9 55%, #4fe0c4 100%);
+  --grad-on: linear-gradient(135deg, #12406b 0%, #0d5452 100%);
+  --grad-text: linear-gradient(100deg, #cfe5ff 0%, #a8e6f0 50%, #9ff2dc 100%);
+  --glow: rgba(40, 160, 210, 0.55); --glow-soft: rgba(50, 180, 210, 0.4);
+}
+.m3--light.m3--grad-sunset {
+  --primary: #a63b00; --on-primary: #fff; --primary-container: #ffdbcc; --on-primary-container: #360f00; --secondary-container: #ffd9e2; --on-secondary-container: #3e001d;
+  --bg-a: #ffe0c7; --bg-b: #ffd9e2; --bg-c: #fff1c9; --bg-base: #fff8f3;
+  --grad-primary: linear-gradient(135deg, #e8590c 0%, #f0476a 55%, #c2378f 100%);
+  --grad-on: linear-gradient(135deg, #ffdcc6 0%, #ffd8e4 100%);
+  --grad-text: linear-gradient(100deg, #a33a00 0%, #c4224f 60%, #9a1f75 100%);
+  --shadow: 0 10px 30px -12px rgba(180, 70, 40, 0.28);
+  --glow: rgba(235, 90, 60, 0.55); --glow-soft: rgba(240, 110, 70, 0.4);
+}
+.m3--dark.m3--grad-sunset {
+  --primary: #ffb595; --on-primary: #591d00; --primary-container: #7e2c00; --on-primary-container: #ffdbcc; --secondary-container: #6b2340; --on-secondary-container: #ffd9e2;
+  --bg-a: #4a1d0e; --bg-b: #451231; --bg-c: #3d2a08; --bg-base: #140d0b;
+  --grad-primary: linear-gradient(135deg, #ff8a3d 0%, #ff5c7a 55%, #e05aa8 100%);
+  --grad-on: linear-gradient(135deg, #73330f 0%, #6e1f45 100%);
+  --grad-text: linear-gradient(100deg, #ffdcc2 0%, #ffb59e 50%, #ffaccd 100%);
+  --glow: rgba(255, 110, 70, 0.55); --glow-soft: rgba(255, 120, 80, 0.4);
+}
+.m3--light.m3--grad-forest {
+  --primary: #2a6b2c; --on-primary: #fff; --primary-container: #acf4a4; --on-primary-container: #002204; --secondary-container: #d3e8d0; --on-secondary-container: #0f1f10;
+  --bg-a: #dcf2d0; --bg-b: #d2efe4; --bg-c: #f1f3c8; --bg-base: #f6fbf3;
+  --grad-primary: linear-gradient(135deg, #2e7d32 0%, #2a9d6f 55%, #7cb342 100%);
+  --grad-on: linear-gradient(135deg, #cdeccf 0%, #d9f0c4 100%);
+  --grad-text: linear-gradient(100deg, #1b5e20 0%, #1f7a55 55%, #557a12 100%);
+  --shadow: 0 10px 30px -12px rgba(40, 110, 60, 0.28);
+  --glow: rgba(50, 150, 80, 0.55); --glow-soft: rgba(60, 160, 90, 0.4);
+}
+.m3--dark.m3--grad-forest {
+  --primary: #91d88a; --on-primary: #00390a; --primary-container: #0f5216; --on-primary-container: #acf4a4; --secondary-container: #3a4b39; --on-secondary-container: #d3e8d0;
+  --bg-a: #12361a; --bg-b: #0b3329; --bg-c: #2c3409; --bg-base: #0b120c;
+  --grad-primary: linear-gradient(135deg, #4caf50 0%, #2ec27e 55%, #a5d63f 100%);
+  --grad-on: linear-gradient(135deg, #1d4d24 0%, #23502f 100%);
+  --grad-text: linear-gradient(100deg, #cdeccf 0%, #a8e6c4 50%, #e0f0a0 100%);
+  --glow: rgba(70, 180, 100, 0.55); --glow-soft: rgba(80, 190, 110, 0.4);
+}
+.m3--grad-off {
+  --bg-a: var(--surface); --bg-b: var(--surface); --bg-c: var(--surface); --bg-base: var(--surface);
+  --card: var(--surface-container-low); --card-edge: transparent;
+  --grad-primary: linear-gradient(var(--primary), var(--primary));
+  --grad-on: linear-gradient(var(--primary-container), var(--primary-container));
+  --grad-text: linear-gradient(var(--on-surface), var(--on-surface));
+  --grad-day: linear-gradient(var(--surface-container), var(--surface-container));
+  --glow: transparent; --glow-soft: transparent;
+}
+.m3--light.m3--grad-off { --shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
+.m3--dark.m3--grad-off { --shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+.m3--grad-off .m3-tile.is-on .m3-tile-icon { color: var(--on-primary); }
 
 .m3 {
   position: fixed;
@@ -115,7 +187,7 @@
 .m3-tile-main { display: flex; align-items: center; gap: 0.8rem; padding: 0.95rem 1rem; text-align: left; width: 100%; }
 .m3-tile-icon { flex: 0 0 auto; display: grid; place-items: center; width: 2.6em; height: 2.6em; border-radius: 50%; background: var(--surface-container-low); font-size: 1em; }
 .m3-tile-icon .hd-icon { width: 1.4em; height: 1.4em; }
-.m3-tile.is-on .m3-tile-icon { background: var(--grad-primary); color: #fff; box-shadow: 0 4px 14px -4px rgba(160, 80, 220, 0.6); }
+.m3-tile.is-on .m3-tile-icon { background: var(--grad-primary); color: #fff; box-shadow: 0 4px 14px -4px var(--glow); }
 .m3-tile-text { display: flex; flex-direction: column; min-width: 0; }
 .m3-tile-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .m3-tile-state { font-size: 0.88em; opacity: 0.8; }
@@ -129,7 +201,7 @@
   .m3-grid { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; }
   .m3-controls { grid-column: span 2; }
 }
-.m3-weather-icon { filter: drop-shadow(0 6px 16px rgba(170, 90, 230, 0.45)); }
+.m3-weather-icon { filter: drop-shadow(0 6px 16px var(--glow-soft)); }
 
 /* Event details sheet */
 .m3 .ev-backdrop { background: rgb(0 0 0 / 0.35); backdrop-filter: blur(4px); }
