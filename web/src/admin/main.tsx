@@ -5,6 +5,7 @@ import { AlertsTab } from "./AlertsTab.js";
 import { api, ApiError, type AdminStatus, type Catalog, type VikunjaProject } from "./api.js";
 import { ConnectionsTab } from "./ConnectionsTab.js";
 import { DisplaysTab } from "./DisplaysTab.js";
+import { LoggingTab } from "./LoggingTab.js";
 import "./admin.css";
 
 function PasswordForm(props: { setup: boolean; onDone: () => void }) {
@@ -36,7 +37,7 @@ function PasswordForm(props: { setup: boolean; onDone: () => void }) {
   );
 }
 
-type Tab = "connections" | "displays" | "alerts";
+type Tab = "connections" | "displays" | "alerts" | "logging";
 
 function Admin(props: { onLoggedOut: () => void }) {
   const [saved, setSaved] = useState<AppConfig | null>(null);
@@ -117,7 +118,7 @@ function Admin(props: { onLoggedOut: () => void }) {
       <header class="topbar">
         <strong>HADash admin</strong>
         <nav class="tabs">
-          {(["connections", "displays", "alerts"] as Tab[]).map((t) => (
+          {(["connections", "displays", "alerts", "logging"] as Tab[]).map((t) => (
             <button type="button" key={t} class={tab === t ? "active" : ""} onClick={() => setTab(t)}>
               {t[0]!.toUpperCase() + t.slice(1)}
             </button>
@@ -128,7 +129,7 @@ function Admin(props: { onLoggedOut: () => void }) {
         <button type="button" onClick={() => api.logout().finally(props.onLoggedOut)}>Log out</button>
       </header>
 
-      {catalogError && tab !== "connections" && <div class="banner">{catalogError}</div>}
+      {catalogError && tab !== "connections" && tab !== "logging" && <div class="banner">{catalogError}</div>}
 
       <main class="content">
         {tab === "connections" && (
@@ -156,16 +157,18 @@ function Admin(props: { onLoggedOut: () => void }) {
         {tab === "alerts" && (
           <AlertsTab rules={draft.alertRules} displays={draft.displays} catalog={catalog} onChange={(alertRules) => setDraft({ ...draft, alertRules })} />
         )}
+        {tab === "logging" && <LoggingTab onError={handle} />}
       </main>
 
-      <footer class={`savebar ${dirty ? "savebar--dirty" : ""}`}>
+      {/* The Logging tab saves as it goes, so the save bar shows there only for unsaved config. */}
+      {(tab !== "logging" || dirty) && <footer class={`savebar ${dirty ? "savebar--dirty" : ""}`}>
         <span>{notice || (dirty ? "You have unsaved changes." : "All changes saved.")}</span>
         <span class="spacer" />
         <button type="button" disabled={!dirty || saving} onClick={() => setDraft(saved)}>Discard</button>
         <button type="button" class="btn-primary" disabled={!dirty || saving} onClick={save}>
           {saving ? "Saving…" : "Save"}
         </button>
-      </footer>
+      </footer>}
     </div>
   );
 }

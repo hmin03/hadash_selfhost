@@ -16,6 +16,8 @@ import { go2rtcWsUrl, relayToGo2rtc } from "./integrations/go2rtc-proxy.js";
 import { fetchImage, fetchPlayerArt, MusicAssistant, NotMusicAssistantError } from "./integrations/music-assistant.js";
 import { isMediaKind, LIBRARY_KINDS } from "../../shared/media.js";
 import { listProjectTasks, listVikunjaProjects, setTaskDone } from "./integrations/vikunja.js";
+import { isLogLevel, LogBuffer, loadLogLevel, saveLogLevel } from "./logs.js";
+import type { LogLevel } from "../../shared/logs.js";
 
 export interface AppOptions {
   dataDir: string;
@@ -24,13 +26,18 @@ export interface AppOptions {
   adminPassword?: string;
   /** Set the Secure flag on the session cookie (when served over HTTPS). */
   secureCookies?: boolean;
+  /** Echo log lines to stdout. They are kept for the admin Logging tab either way. */
   logger?: boolean;
+  /** Log level to start with when none has been saved from the admin page. */
+  logLevel?: LogLevel;
   /** CARTO basemaps host. Tests point it at a fake server. */
   cartoBaseUrl?: string;
 }
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
-  const app = Fastify({ logger: opts.logger ?? false, trustProxy: true, bodyLimit: 1024 * 1024 });
+  const logs = new LogBuffer(2000, opts.logger ?? false);
+  const level = await loadLogLevel(opts.dataDir, opts.logLevel ?? "info");
+  const app = Fastify({ logger: { level, stream: logs }, trustProxy: true, bodyLimit: 1024 * 1024 });
   const store = await ConfigStore.open(opts.dataDir);
   const auth = await AdminAuth.open(opts.dataDir, opts.adminPassword);
 
@@ -58,6 +65,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   };
 
   const vikunjaError = (reply: FastifyReply, err: unknown) => {
+    reply.log.warn({ err }, `Vikunja request failed: ${(err as Error).message}`);
     const status = (err as { status?: number }).status;
     return reply.code(status === 403 || status === 404 ? status : 502).send({ error: (err as Error).message });
   };
@@ -167,6 +175,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     (key) => `/api/media/image/${key}`,
   );
   const mediaError = (reply: FastifyReply, err: unknown) => {
+    reply.log.warn({ err }, `Media request failed: ${(err as Error).message}`);
     if (err instanceof NotMusicAssistantError) return reply.code(409).send({ error: err.message, code: "not_music_assistant" });
     if (err instanceof HaError && err.code === "not_configured") return reply.code(409).send({ error: err.message });
     return reply.code(502).send({ error: (err as Error).message });
@@ -298,6 +307,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
   // ---- Admin ---------------------------------------------------------------
 
+  const logStreams = new Set<() => void>();
+  app.addHook("onClose", async () => {
+    for (const stop of [...logStreams]) stop();
+  });
+
   const isAdmin = (req: FastifyRequest) =>
     auth.verifySession(readCookie(req.headers.cookie, SESSION_COOKIE));
 
@@ -372,6 +386,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
     admin.put("/api/admin/config", async (req) => {
       await store.update(req.body);
+      req.log.info("Config saved from the admin page");
       return store.masked();
     });
 
@@ -388,6 +403,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         ]);
         return { ok: true, message: `Connected to ${results[0]?.location_name ?? "Home Assistant"} (HA ${haVersion})` };
       } catch (err) {
+        req.log.warn(`Home Assistant connection test failed: ${(err as Error).message}`);
         return reply.code(502).send({ ok: false, message: (err as Error).message });
       }
     });
@@ -418,6 +434,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         return await fetchCatalog(ha.url, ha.token);
       } catch (err) {
         const code = err instanceof HaError && err.code === "not_configured" ? 409 : 502;
+        if (code === 502) app.log.warn(`Loading the Home Assistant catalog failed: ${(err as Error).message}`);
         return reply.code(code).send({ error: (err as Error).message });
       }
     });
@@ -437,6 +454,55 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       } catch (err) {
         return reply.code(502).send({ error: (err as Error).message });
       }
+    });
+
+    // ---- Logging ----
+
+    admin.get<{ Querystring: { since?: string } }>("/api/admin/logs", async (req) => ({
+      level: app.log.level,
+      entries: logs.since(Number(req.query.since) || 0),
+    }));
+
+    admin.put<{ Body: { level?: unknown } }>("/api/admin/logs/level", async (req, reply) => {
+      const next = req.body?.level;
+      if (!isLogLevel(next)) return reply.code(400).send({ error: "Unknown log level" });
+      // Request loggers are children made per request, so new requests pick this up.
+      app.log.level = next;
+      await saveLogLevel(opts.dataDir, next);
+      app.log.warn(`Log level set to ${next}`);
+      return { level: next };
+    });
+
+    admin.delete("/api/admin/logs", async () => {
+      logs.clear();
+      return { ok: true };
+    });
+
+    // Live logs as server-sent events. A reconnecting browser sends
+    // Last-Event-ID, so it gets the lines it missed from the buffer.
+    admin.get<{ Querystring: { since?: string } }>("/api/admin/logs/stream", (req, reply) => {
+      reply.hijack();
+      const res = reply.raw;
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-store",
+        Connection: "keep-alive",
+        "X-Accel-Buffering": "no",
+      });
+      res.write(": connected\n\n");
+      const send = (e: { seq: number }) => res.write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`);
+      const since = Number(req.headers["last-event-id"] ?? req.query.since) || 0;
+      for (const e of logs.since(since)) send(e);
+      const unsubscribe = logs.subscribe(send);
+      const ping = setInterval(() => res.write(": ping\n\n"), 25_000);
+      const stop = () => {
+        clearInterval(ping);
+        unsubscribe();
+        logStreams.delete(stop);
+        res.end();
+      };
+      logStreams.add(stop);
+      req.raw.on("close", stop);
     });
   });
 

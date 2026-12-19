@@ -1,3 +1,4 @@
+import type { LogEntry, LogLevel } from "../../../shared/logs.js";
 import type { AppConfig } from "../../../shared/types.js";
 
 export interface CatalogEntity {
@@ -59,4 +60,7 @@ export const api = {
   catalog: () => request<Catalog>("GET", "/api/admin/ha/catalog"),
   vikunjaProjects: () => request<VikunjaProject[]>("GET", "/api/admin/vikunja/projects"),
   go2rtcStreams: () => request<string[]>("GET", "/api/admin/go2rtc/streams"),
+  logs: () => request<{ level: LogLevel; entries: LogEntry[] }>("GET", "/api/admin/logs"),
+  setLogLevel: (level: LogLevel) => request<{ level: LogLevel }>("PUT", "/api/admin/logs/level", { level }),
+  clearLogs: () => request("DELETE", "/api/admin/logs"),
 };
