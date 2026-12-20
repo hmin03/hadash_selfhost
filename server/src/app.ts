@@ -4,7 +4,7 @@ import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { filterTasksByDue } from "../../shared/tasks.js";
-import { displayEntityAllowlist, SECRET_MASK } from "../../shared/types.js";
+import { displayEntityAllowlist, displayWatchList, SECRET_MASK } from "../../shared/types.js";
 import { AdminAuth, readCookie, SESSION_COOKIE } from "./auth.js";
 import { normalizeUrl, DISPLAY_ID_RE } from "./config/normalize.js";
 import { ConfigStore } from "./config/store.js";
@@ -351,6 +351,22 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         return;
       }
       const { ha } = store.get().connections;
+      const watchList = () => {
+        const cfg = store.get();
+        const display = cfg.displays.find((d) => d.id === displayId);
+        return display ? displayWatchList(display, cfg.alertRules) : null;
+      };
+      // The entity subscription is fixed when it starts. When an admin edit
+      // changes which entities this display uses, drop the socket: the
+      // dashboard reconnects within a second and subscribes to the new list.
+      let watched = JSON.stringify(watchList());
+      const stopWatching = store.onChange(() => {
+        const next = JSON.stringify(watchList());
+        if (next === watched) return;
+        watched = next;
+        socket.close(4005, "display entities changed");
+      });
+      socket.on("close", stopWatching);
       relayToHa(socket, {
         haUrl: ha.url,
         token: ha.token,
@@ -359,6 +375,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
           const display = cfg.displays.find((d) => d.id === displayId);
           return display ? displayEntityAllowlist(display, cfg.alertRules) : null;
         },
+        watchList,
         log: (m) => app.log.info({ display: displayId }, m),
       });
     },
