@@ -11,7 +11,11 @@ import type { CalendarFilter } from "./calendar.js";
 
 export const SECRET_MASK = "__hadash_secret_set__";
 
-export type DisplayKind = "kid" | "parent" | "frame" | "generic";
+/**
+ * What a display is. "hub" is a small landscape smart display such as the
+ * Lenovo ThinkSmart View: weather, room controls, the doorbell pop-up and alerts only.
+ */
+export type DisplayKind = "kid" | "parent" | "frame" | "hub" | "generic";
 
 export type ThemeMode = "auto" | "light" | "dark";
 
@@ -292,7 +296,7 @@ const DARK_FIRST_THEMES = new Set(["rpg", "frame"]);
  * the sun, other displays keep their theme's original look.
  */
 export function defaultThemeMode(kind: DisplayKind, theme: string): ThemeMode {
-  if (kind === "parent") return "auto";
+  if (kind === "parent" || kind === "hub") return "auto";
   return DARK_FIRST_THEMES.has(theme) ? "dark" : "light";
 }
 
@@ -322,7 +326,7 @@ export function defaultDisplay(
     taskDays: 0,
     showUndatedTasks: true,
     doorbell: {
-      enabled: kind === "parent",
+      enabled: kind === "parent" || kind === "hub",
       persistent: kind === "frame",
       stream: "",
       format: "mjpeg",

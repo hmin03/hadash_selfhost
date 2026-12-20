@@ -10,6 +10,7 @@ const THEMES: Record<DisplayKind, string[]> = {
   kid: ["cats", "rpg", "beetle"],
   parent: ["material"],
   frame: ["frame"],
+  hub: ["hub"],
   generic: ["material"],
 };
 
@@ -115,6 +116,7 @@ const KIND_LABEL: Record<DisplayKind, string> = {
   kid: "Kid tablet",
   parent: "Parent tablet",
   frame: "Frame TV",
+  hub: "Smart display (ThinkSmart View)",
   generic: "Other",
 };
 
@@ -148,7 +150,9 @@ function DisplayEditor(props: {
   const set = (patch: Partial<DisplayConfig>) => props.onChange({ ...d, ...patch });
   const calendars = (props.catalog?.entities ?? []).filter((e) => e.domain === "calendar");
   const isTablet = d.kind !== "frame";
-  const ma = useMaPlayers(props.musicAssistantUrl, d.musicAssistantToken, d.id, isTablet);
+  // The smart display shows weather, room controls, the doorbell pop-up and alerts only.
+  const isHub = d.kind === "hub";
+  const ma = useMaPlayers(props.musicAssistantUrl, d.musicAssistantToken, d.id, isTablet && !isHub);
   const vik = useVikunjaProjects(props.vikunjaUrl, d.vikunjaToken, d.id, d.kind === "kid");
 
   return (
@@ -173,7 +177,14 @@ function DisplayEditor(props: {
             />
           </Field>
           <Field label="Type">
-            <select value={d.kind} onChange={(e) => set({ kind: (e.target as HTMLSelectElement).value as DisplayKind })}>
+            <select
+              value={d.kind}
+              onChange={(e) => {
+                const kind = (e.target as HTMLSelectElement).value as DisplayKind;
+                // Switch to the new type's theme when the current one isn't offered for it.
+                set({ kind, theme: THEMES[kind].includes(d.theme) ? d.theme : THEMES[kind][0]! });
+              }}
+            >
               {Object.entries(KIND_LABEL).map(([k, v]) => (
                 <option key={k} value={k}>{v}</option>
               ))}
@@ -232,6 +243,7 @@ function DisplayEditor(props: {
         </div>
       </section>
 
+      {!isHub && (
       <section class="card">
         <h3>Calendars</h3>
         {calendars.length === 0 ? (
@@ -292,6 +304,7 @@ function DisplayEditor(props: {
         </label>
         {isTablet && <p class="muted">Tap an event on the tablet to see its time, location and notes.</p>}
       </section>
+      )}
 
       {d.kind === "kid" && (
         <section class="card">
@@ -375,7 +388,7 @@ function DisplayEditor(props: {
               {d.areaId && !props.catalog?.areas.some((a) => a.area_id === d.areaId) && <option value={d.areaId}>{d.areaId}</option>}
             </select>
           </Field>
-          <p class="muted">Type a display name next to a control to rename it on this dashboard. Leave it blank to use the Home Assistant name. Tick "Garage door" on a cover, such as a ratgdo, to open garage door controls when it's tapped. Media players come from Music Assistant: set this display's token under Music Assistant below, then add its players here.</p>
+          <p class="muted">Type a display name next to a control to rename it on this dashboard. Leave it blank to use the Home Assistant name. Tick "Garage door" on a cover, such as a ratgdo, to open garage door controls when it's tapped.{!isHub && " Media players come from Music Assistant: set this display's token under Music Assistant below, then add its players here."}</p>
           {ma.error && <p class="muted bad">Music Assistant: {ma.error}</p>}
           <EntityPicker
             catalog={props.catalog}
@@ -386,12 +399,12 @@ function DisplayEditor(props: {
             onNamesChange={(entityNames) => set({ entityNames })}
             garageDoors={d.garageDoors}
             onGarageDoorsChange={(garageDoors) => set({ garageDoors })}
-            maPlayers={ma.players}
+            maPlayers={isHub ? null : ma.players}
           />
         </section>
       )}
 
-      {isTablet && (
+      {isTablet && !isHub && (
         <section class="card">
           <h3>Music Assistant</h3>
           <Field

@@ -1,0 +1,96 @@
+/*
+ * Hub theme: a calm, high-contrast layout for an 8" portrait smart display
+ * (Lenovo ThinkSmart View, 800×1280), read from across a kitchen counter.
+ * Sizes follow the viewport width, so the layout fits whether or not
+ * Android's navigation bar takes some of the height.
+ */
+.hub--light {
+  --bg: #eef2f6; --card: #ffffff; --card-edge: #dde3ea; --text: #17202a; --muted: #5b6875;
+  --accent: #0b6bcb; --on-accent: #fff; --tile: #f3f6f9; --tile-on: #dcebfb; --on-tile-on: #08345f;
+  --warn: #ffe7a3; --on-warn: #3d2e00; --crit: #c62828; --on-crit: #fff; --info: #d7e8fb; --on-info: #0a2e55;
+  --shadow: 0 6px 20px -12px rgba(20, 40, 70, 0.35);
+}
+.hub--dark {
+  --bg: #0d1117; --card: #161c24; --card-edge: #232b36; --text: #e8edf2; --muted: #93a1b0;
+  --accent: #5aa9ff; --on-accent: #04213f; --tile: #1d2530; --tile-on: #14365c; --on-tile-on: #d6e9ff;
+  --warn: #5c4500; --on-warn: #ffdf99; --crit: #b3261e; --on-crit: #fff; --info: #12355c; --on-info: #d6e9ff;
+  --shadow: 0 8px 24px -14px rgba(0, 0, 0, 0.8);
+}
+
+.hub {
+  height: 100vh; display: flex; flex-direction: column; gap: 2.5vw; padding: 3.5vw; box-sizing: border-box;
+  background: var(--bg); color: var(--text); font-family: Roboto, system-ui, sans-serif; font-size: max(15px, 3.4vw);
+  -webkit-user-select: none; user-select: none;
+}
+.hub button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hub-muted { color: var(--muted); }
+
+/* Top bar */
+.hub-top { display: flex; align-items: center; gap: 0.8em; padding: 0 0.3em; }
+.hub-clock { font-size: 3.6em; font-weight: 300; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.hub-date { font-size: 1.15em; color: var(--muted); }
+.hub-top-side { display: flex; flex-direction: column; gap: 0.15em; min-width: 0; }
+.hub-top .hub-chip { margin-left: auto; }
+.hub-name { font-weight: 500; color: var(--muted); }
+.hub-chip { padding: 0.25em 0.8em; border-radius: 999px; font-size: 0.85em; }
+.hub-chip--warn { background: var(--warn); color: var(--on-warn); }
+
+/* Alerts */
+.hub-banners { display: flex; flex-direction: column; gap: 1.2vw; }
+.hub-banner { display: flex; align-items: center; gap: 0.7em; padding: 0.7em 1em; border-radius: 16px; font-weight: 500; font-size: 1.05em; }
+.hub-banner--critical { background: var(--crit); color: var(--on-crit); animation: hub-pulse 2s ease-in-out infinite; }
+.hub-banner--warning { background: var(--warn); color: var(--on-warn); }
+.hub-banner--info { background: var(--info); color: var(--on-info); }
+@keyframes hub-pulse { 50% { filter: brightness(1.15); } }
+.hub-dot { flex: 0 0 auto; width: 0.6em; height: 0.6em; border-radius: 50%; background: currentColor; }
+.hub-dot--live { background: #ff5449; animation: hub-blink 1.4s infinite; }
+@keyframes hub-blink { 50% { opacity: 0.35; } }
+
+.hub-card { flex: 0 0 auto; min-height: 0; background: var(--card); border: 1px solid var(--card-edge); border-radius: 24px; box-shadow: var(--shadow); overflow: hidden; }
+
+/* Weather */
+.hub-weather { display: flex; flex-direction: column; gap: 2.2vw; padding: 3.5vw; }
+.hub-wx-now { display: flex; align-items: center; gap: 0.6em; }
+.hub .hd-icon { width: 1em; height: 1em; display: block; }
+.hub-wx-icon { font-size: 4em; flex: 0 0 auto; color: var(--accent); stroke-width: 1.4; }
+.hub-wx-temp { font-size: 3.4em; font-weight: 300; line-height: 1; }
+.hub-wx-cond { font-size: 1.1em; font-weight: 500; }
+.hub-wx-hilo { font-size: 0.95em; }
+.hub-wx-row { display: flex; justify-content: space-between; gap: 0.3em; padding-top: 2vw; border-top: 1px solid var(--card-edge); }
+.hub-wx-cell { display: flex; flex-direction: column; align-items: center; gap: 0.3em; font-size: 0.9em; min-width: 0; }
+.hub-wx-small { font-size: 1.6em; color: var(--accent); }
+
+/* Room controls */
+.hub-controls { flex: 1 1 auto; padding: 2vw; overflow-y: auto; }
+.hub-controls > .hub-muted { margin: 1em; }
+.hub-tiles { display: grid; gap: 2vw; grid-template-columns: repeat(auto-fill, minmax(7.6em, 1fr)); }
+.hub-tile { display: flex; flex-direction: column; border-radius: 18px; background: var(--tile); transition: background 0.2s ease, transform 0.1s ease; }
+.hub-tile.is-on { background: var(--tile-on); color: var(--on-tile-on); }
+.hub-tile.is-unavailable { opacity: 0.5; }
+.hub-tile.is-pressed { transform: scale(0.97); }
+.hub .hub-tile-main { display: flex; align-items: center; gap: 0.7em; padding: 0.85em 0.9em; width: 100%; text-align: left; min-height: 4.2em; box-sizing: border-box; }
+.hub-tile-icon { flex: 0 0 auto; display: grid; place-items: center; width: 2.4em; height: 2.4em; border-radius: 50%; background: var(--card); }
+.hub-tile-icon .hd-icon { width: 1.35em; height: 1.35em; }
+.hub-tile.is-on .hub-tile-icon { background: var(--accent); color: var(--on-accent); }
+.hub-tile-text { display: flex; flex-direction: column; min-width: 0; }
+.hub-tile-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hub-tile-state { font-size: 0.85em; opacity: 0.8; }
+.hub-slider { margin: 0 0.9em 0.8em; accent-color: var(--accent); height: 1.6em; }
+.hub-stepper { display: flex; align-items: center; justify-content: space-between; margin: 0 0.7em 0.7em; padding: 0.15em; border-radius: 999px; background: var(--card); }
+.hub-stepper button { width: 2.3em; height: 2.3em; border-radius: 50%; font-size: 1.15em; }
+.hub .hub-stepper button.ctl-range { width: auto; height: auto; padding: 0.5em 0.8em; font-size: 0.9em; }
+.hub-stepper span { font-weight: 500; }
+
+/* Portrait: three tiles across, icon above the name, so names have the tile's full width. */
+@media (orientation: portrait) {
+  .hub .hub-tile-main { flex-direction: column; align-items: flex-start; gap: 0.45em; padding: 0.75em 0.85em; }
+  .hub-tile-text { max-width: 100%; }
+}
+
+/* Turned sideways: weather on the left, controls on the right. */
+@media (orientation: landscape) {
+  .hub { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 2.1fr); grid-template-rows: auto auto minmax(0, 1fr); font-size: max(15px, 2.4vh); gap: 1.6vh; padding: 2.2vh; }
+  .hub-top, .hub-banners { grid-column: 1 / -1; }
+  .hub-weather { grid-column: 1; grid-row: -2; }
+  .hub-controls { grid-column: 2; grid-row: -2; }
+}

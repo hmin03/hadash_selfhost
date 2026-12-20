@@ -37,7 +37,7 @@ const strList = (v: unknown): string[] =>
 const oneOf = <T extends string>(v: unknown, options: readonly T[], fallback: T): T =>
   options.includes(v as T) ? (v as T) : fallback;
 
-const KINDS = ["kid", "parent", "frame", "generic"] as const satisfies readonly DisplayKind[];
+const KINDS = ["kid", "parent", "frame", "hub", "generic"] as const satisfies readonly DisplayKind[];
 const MODES = ["auto", "light", "dark"] as const satisfies readonly ThemeMode[];
 const OPERATORS = ["eq", "neq", "in", "not_in", "gt", "lt", "unavailable"] as const satisfies readonly AlertOperator[];
 const SEVERITIES = ["info", "warning", "critical"] as const satisfies readonly AlertSeverity[];

@@ -29,6 +29,16 @@ describe("normalizeConfig", () => {
   });
 });
 
+describe("smart display (hub)", () => {
+  it("keeps the hub type, follows the sun and pops up the doorbell by default", () => {
+    const hub = normalizeConfig({ displays: [{ id: "kitchen", kind: "hub", theme: "hub" }] }).displays[0]!;
+    expect(hub.kind).toBe("hub");
+    expect(hub.theme).toBe("hub");
+    expect(hub.themeSchedule.mode).toBe("auto");
+    expect(hub.doorbell.enabled).toBe(true);
+  });
+});
+
 describe("alert sounds", () => {
   it("defaults old rules to silent and drops unknown sounds and repeat intervals", () => {
     const c = normalizeConfig({
