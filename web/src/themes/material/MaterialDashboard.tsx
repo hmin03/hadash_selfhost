@@ -5,6 +5,7 @@ import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherI
 import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, type Tile } from "../../display/controls.js";
 import { useAgenda, useForecast, useNow } from "../../display/data.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
+import { WeatherAlertDetails, useWeatherAlertDetails, type WeatherAlertTap } from "../../display/WeatherAlertDetails.js";
 import { CoverButtons } from "../../display/CoverButtons.js";
 import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
 import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
@@ -20,7 +21,7 @@ import { WeatherFx, isNightFromSun } from "../../display/WeatherFx.js";
 const NO_CALENDARS: string[] = [];
 const round = (n: unknown) => (typeof n === "number" ? Math.round(n) : null);
 
-function WeatherCard(props: { conn: Connection | null; entities: HassEntities; weatherEntity: string; alertsEntity: string; showHourly: boolean }) {
+function WeatherCard(props: { conn: Connection | null; entities: HassEntities; weatherEntity: string; alertsEntity: string; showHourly: boolean; alertTap: WeatherAlertTap }) {
   const entity = props.weatherEntity ? props.entities[props.weatherEntity] : undefined;
   const forecast = useForecast(props.conn, props.weatherEntity);
   const hourly = useForecast(props.conn, props.showHourly ? props.weatherEntity : "", "hourly");
@@ -56,7 +57,7 @@ function WeatherCard(props: { conn: Connection | null; entities: HassEntities; w
       {alerts.length > 0 && (
         <div class="m3-chips">
           {alerts.map((a) => (
-            <span key={a.title} class={`m3-chip m3-chip--${a.severity === "extreme" || a.severity === "severe" ? "error" : "warn"}`}>
+            <span key={a.title} {...props.alertTap(a)} class={`m3-chip m3-chip--${a.severity === "extreme" || a.severity === "severe" ? "error" : "warn"} ev-tap`}>
               {a.title}
             </span>
           ))}
@@ -221,6 +222,8 @@ export function MaterialDashboard(props: ThemeProps) {
   const { dark } = props;
   const agenda = useAgenda(conn, config.display.kind === "hub" ? NO_CALENDARS : config.display.calendars, config.display.calendarDays, epoch, config.display.calendarFilters);
   const eventDetails = useEventDetails();
+  const weatherAlerts = parseWeatherAlerts(config.display.weatherAlertsEntity ? entities[config.display.weatherAlertsEntity] : undefined);
+  const alertDetails = useWeatherAlertDetails(weatherAlerts);
   const sheet = useControlSheet();
   const media: MediaContext = { displayId: props.id, entities, maPlayers: props.maPlayers, conn };
   const tiles = displayTiles(config.display, entities, props.maPlayers);
@@ -254,7 +257,7 @@ export function MaterialDashboard(props: ThemeProps) {
       )}
 
       <main class="m3-grid">
-        <WeatherCard conn={conn} entities={entities} weatherEntity={config.display.weatherEntity} alertsEntity={config.display.weatherAlertsEntity} showHourly={config.display.showHourly} />
+        <WeatherCard conn={conn} entities={entities} weatherEntity={config.display.weatherEntity} alertsEntity={config.display.weatherAlertsEntity} showHourly={config.display.showHourly} alertTap={alertDetails.tap} />
         {!hub && (
           <AgendaCard
             agenda={agenda}
@@ -279,6 +282,7 @@ export function MaterialDashboard(props: ThemeProps) {
       </main>
 
       {eventDetails.open && <EventDetails event={eventDetails.open} entities={entities} onClose={eventDetails.close} />}
+      {alertDetails.open && <WeatherAlertDetails alert={alertDetails.open} onClose={alertDetails.close} />}
       {sheet.open && <ControlSheet displayId={props.id} entityId={sheet.open} tiles={tiles} entities={entities} maPlayers={props.maPlayers} conn={conn} onClose={sheet.close} />}
     </div>
   );

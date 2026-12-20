@@ -9,6 +9,7 @@ import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../
 import { CoverButtons } from "../../display/CoverButtons.js";
 import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
 import { TaskDetails, useTaskDetails } from "../../display/TaskDetails.js";
+import { WeatherAlertDetails, useWeatherAlertDetails, type WeatherAlertTap } from "../../display/WeatherAlertDetails.js";
 import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
 import { useAgenda, useForecast, useNow, useTasks, type Task } from "../../display/data.js";
 import type { ThemeProps } from "../../display/theme.js";
@@ -65,7 +66,7 @@ function weatherLines(entity: HassEntities[string] | undefined, today: ForecastD
   return lines.join("\n");
 }
 
-function WeatherCard(props: { config: PublicDisplayConfig; conn: Connection | null; entities: HassEntities }) {
+function WeatherCard(props: { config: PublicDisplayConfig; conn: Connection | null; entities: HassEntities; alertTap: WeatherAlertTap }) {
   const { weatherEntity, weatherAlertsEntity } = props.config.display;
   const entity = weatherEntity ? props.entities[weatherEntity] : undefined;
   const forecast = useForecast(props.conn, weatherEntity);
@@ -97,7 +98,7 @@ function WeatherCard(props: { config: PublicDisplayConfig; conn: Connection | nu
       {alerts.length > 0 && (
         <div class="cats-weather-alerts">
           {alerts.slice(0, 2).map((a) => (
-            <p key={a.title} class={`cats-warn cats-warn--${a.severity}`}>
+            <p key={a.title} {...props.alertTap(a)} class={`cats-warn cats-warn--${a.severity} ev-tap`}>
               <span class="cats-warn-mark">!</span> {a.title}
             </p>
           ))}
@@ -311,6 +312,8 @@ export function CatsDashboard(props: ThemeProps) {
   const now = useNow();
   const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch, config.display.calendarFilters);
   const eventDetails = useEventDetails();
+  const weatherAlerts = parseWeatherAlerts(config.display.weatherAlertsEntity ? entities[config.display.weatherAlertsEntity] : undefined);
+  const alertDetails = useWeatherAlertDetails(weatherAlerts);
   const sheet = useControlSheet();
   const media: MediaContext = { displayId: props.id, entities, maPlayers: props.maPlayers, conn };
   const tiles = displayTiles(config.display, entities, props.maPlayers);
@@ -362,7 +365,7 @@ export function CatsDashboard(props: ThemeProps) {
       )}
 
       <main class="cats-main">
-        <WeatherCard config={config} conn={conn} entities={entities} />
+        <WeatherCard config={config} conn={conn} entities={entities} alertTap={alertDetails.tap} />
         <TaskCard id={props.id} config={config} onComplete={onComplete} />
         <ScheduleCard
           agenda={agenda}
@@ -382,6 +385,7 @@ export function CatsDashboard(props: ThemeProps) {
       )}
 
       {eventDetails.open && <EventDetails event={eventDetails.open} entities={entities} onClose={eventDetails.close} />}
+      {alertDetails.open && <WeatherAlertDetails alert={alertDetails.open} onClose={alertDetails.close} />}
       {sheet.open && <ControlSheet displayId={props.id} entityId={sheet.open} tiles={tiles} entities={entities} maPlayers={props.maPlayers} conn={conn} onClose={sheet.close} />}
       <Bursts bursts={bursts} />
       {party && <Purrfect onDone={() => setParty(false)} />}

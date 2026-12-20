@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildAgenda, describeWhen, plainText } from "../shared/calendar.js";
-import { hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon, weatherScene } from "../shared/weather.js";
+import { hourLabel, parseWeatherAlerts, reflowNwsText, upcomingHours, weatherIcon, weatherScene } from "../shared/weather.js";
 
 describe("parseWeatherAlerts", () => {
   it("reads the nws_alerts Alerts list and drops duplicates", () => {
@@ -14,9 +14,48 @@ describe("parseWeatherAlerts", () => {
         ],
       },
     });
-    expect(alerts).toEqual([
+    expect(alerts.map(({ title, severity, expires }) => ({ title, severity, expires }))).toEqual([
       { title: "Tornado Watch", severity: "severe", expires: "2026-12-18T20:00:00-06:00" },
       { title: "Wind Advisory issued", severity: "minor", expires: null },
+    ]);
+  });
+
+  it("keeps the bulletin fields for the details sheet", () => {
+    const [alert] = parseWeatherAlerts({
+      state: "1",
+      attributes: {
+        Alerts: [
+          {
+            Event: "Winter Storm Warning",
+            Headline: "WINTER STORM WARNING IN EFFECT FROM 6 PM SATURDAY",
+            Severity: "Moderate",
+            Certainty: "Likely",
+            Onset: "2026-12-20T18:00:00-06:00",
+            Expires: "2026-12-21T06:00:00-06:00",
+            Ends: "2026-12-21T12:00:00-06:00",
+            AreasAffected: "Lake, IL; Cook, IL",
+            Description: "* WHAT...Heavy snow.\n\n* WHERE...Lake County.",
+            Instruction: "",
+          },
+        ],
+      },
+    });
+    expect(alert).toMatchObject({
+      title: "Winter Storm Warning",
+      headline: "WINTER STORM WARNING IN EFFECT FROM 6 PM SATURDAY",
+      certainty: "Likely",
+      onset: "2026-12-20T18:00:00-06:00",
+      ends: "2026-12-21T12:00:00-06:00",
+      areas: "Lake, IL; Cook, IL",
+      description: "* WHAT...Heavy snow.\n\n* WHERE...Lake County.",
+      instruction: null,
+    });
+  });
+
+  it("reflows hard-wrapped NWS text into paragraphs", () => {
+    expect(reflowNwsText("* WHAT...Snow expected. Total\nsnow accumulations of 4 to 7\ninches.\n\n* WHERE...Lake County.\n")).toEqual([
+      "* WHAT...Snow expected. Total snow accumulations of 4 to 7 inches.",
+      "* WHERE...Lake County.",
     ]);
   });
 
