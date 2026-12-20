@@ -33,7 +33,8 @@ describe("smart display (hub)", () => {
   it("keeps the hub type, follows the sun and pops up the doorbell by default", () => {
     const hub = normalizeConfig({ displays: [{ id: "kitchen", kind: "hub", theme: "hub" }] }).displays[0]!;
     expect(hub.kind).toBe("hub");
-    expect(hub.theme).toBe("hub");
+    // The short-lived "hub" theme moves to Material, which the hub shares with parent tablets.
+    expect(hub.theme).toBe("material");
     expect(hub.themeSchedule.mode).toBe("auto");
     expect(hub.doorbell.enabled).toBe(true);
   });
