@@ -126,14 +126,15 @@
 /* Beetle of the day */
 .bt-specimen { align-items: center; text-align: center; }
 .bt-specimen .bt-h { align-self: center; }
-.bt-pin { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: center; }
-/* A sunburst behind the beetle. */
+.bt-pin { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: center; container-type: size; }
+/* A sunburst behind the beetle. Both scale to the room the pin has left, so the
+   title, label, notes and fun fact always stay in view. */
 .bt-pin::before {
   content: "";
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(100%, 15em);
+  width: min(15em, 100cqw, 100cqh);
   aspect-ratio: 1;
   translate: -50% -50%;
   border-radius: 50%;
@@ -152,7 +153,7 @@
     drop-shadow(2.5px 0 0 #fff) drop-shadow(-2.5px 0 0 #fff) drop-shadow(0 2.5px 0 #fff) drop-shadow(0 -2.5px 0 #fff)
     drop-shadow(0 0 1px var(--shade)) drop-shadow(4px 5px 0 rgb(0 0 0 / 0.28));
 }
-.bt-pin .bt-beetle-art { max-height: 12.5em; animation: bt-wiggle 3.2s ease-in-out infinite; transform-origin: 50% 80%; }
+.bt-pin .bt-beetle-art { height: min(12.5em, 80cqh); max-height: none; animation: bt-wiggle 3.2s ease-in-out infinite; transform-origin: 50% 80%; }
 .bt-label { border: 3px solid var(--edge); background: var(--card); border-radius: 0.9rem; padding: 0.3rem 1rem 0.35rem; box-shadow: 0.2rem 0.22rem 0 var(--shade); transform: rotate(-2deg); }
 .bt-name { font-weight: 700; font-size: 1.15em; line-height: 1.15; }
 .bt-latin { font-style: italic; font-weight: 400; color: var(--ink-2); font-size: 0.85em; }
