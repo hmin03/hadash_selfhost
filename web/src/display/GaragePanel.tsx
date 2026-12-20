@@ -44,7 +44,7 @@ export function GaragePanel(props: { entityId: string; name: string; entities: H
         class={`ev-sheet gar-sheet gar-sheet--${g.state} ${g.obstructed ? "is-obstructed" : ""}`}
         role="dialog"
         aria-modal="true"
-        aria-label={`${props.name} garage door`}
+        aria-label={`${props.name} controls`}
         onClick={() => setPoke((n) => n + 1)}
       >
         <button type="button" class="ev-close" onClick={onClose} aria-label="Close">

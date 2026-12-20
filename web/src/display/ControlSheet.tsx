@@ -13,7 +13,7 @@ export function useControlSheet(): { open: string | null; show: (entityId: strin
   return { open, show: setOpen, close };
 }
 
-/** The sheet for a tile: thermostat controls for climate, garage door controls for a garage cover, a player for media. */
+/** The sheet for a tile: thermostat controls for climate, door controls for a cover (laid out for a ratgdo garage door), a player for media. */
 export function ControlSheet(props: {
   displayId: string;
   entityId: string;
@@ -27,7 +27,7 @@ export function ControlSheet(props: {
   if (!tile) return null;
   const common = { entityId: tile.entityId, name: tile.name, entities: props.entities, conn: props.conn, onClose: props.onClose };
   if (tile.kind === "climate") return <ClimatePanel {...common} />;
-  if (tile.garage) return <GaragePanel {...common} />;
+  if (tile.kind === "cover") return <GaragePanel {...common} />;
   if (tile.kind === "media") return <MediaPanel {...common} displayId={props.displayId} maPlayers={props.maPlayers ?? {}} />;
   return null;
 }

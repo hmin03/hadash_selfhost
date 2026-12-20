@@ -6,6 +6,7 @@ import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherI
 import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, type Tile } from "../../display/controls.js";
 import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
+import { CoverButtons } from "../../display/CoverButtons.js";
 import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
 import { TaskDetails, useTaskDetails } from "../../display/TaskDetails.js";
 import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
@@ -272,6 +273,7 @@ function ControlButton(props: { tile: Tile; conn: Connection | null; onOpen: (en
           <button type="button" onClick={() => nudgeTemperature(conn, tile, 1)}>+</button>
         </div>
       )}
+      {tile.kind === "cover" && conn && <CoverButtons tile={tile} conn={conn} class="rpg-ctl-steps" />}
       {rangeText(tile) && (
         <div class="rpg-ctl-steps">
           <button type="button" class="ctl-range" onClick={() => props.onOpen(tile.entityId)}>{rangeText(tile)}</button>

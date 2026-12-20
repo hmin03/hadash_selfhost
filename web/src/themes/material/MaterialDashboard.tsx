@@ -5,6 +5,7 @@ import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherI
 import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, type Tile } from "../../display/controls.js";
 import { useAgenda, useForecast, useNow } from "../../display/data.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
+import { CoverButtons } from "../../display/CoverButtons.js";
 import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
 import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
@@ -204,6 +205,7 @@ function ControlTile(props: { tile: Tile; conn: Connection | null; onOpen: (enti
           <button type="button" onClick={() => nudgeTemperature(conn, tile, 1)} aria-label="Raise">+</button>
         </div>
       )}
+      {tile.kind === "cover" && conn && <CoverButtons tile={tile} conn={conn} class="m3-stepper" />}
       {rangeText(tile) && (
         <div class="m3-stepper">
           <button type="button" class="ctl-range" onClick={() => props.onOpen(tile.entityId)}>{rangeText(tile)}</button>
