@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { MAX_FILTER_PATTERNS, patternError, type CalendarFilter } from "../../../shared/calendar.js";
 import type { MaPlayerChoice } from "../../../shared/media.js";
-import { defaultDisplay, MAX_CAMERAS, type CameraConfig, type DisplayConfig, type DisplayKind, type MaterialGradient } from "../../../shared/types.js";
+import { defaultDisplay, type DisplayConfig, type DisplayKind, type MaterialGradient } from "../../../shared/types.js";
 import { api, type Catalog, type VikunjaProject } from "./api.js";
 import { SecretInput, TestButton } from "./ConnectionsTab.js";
 import { EntityPicker, EntitySelect } from "./EntityPicker.js";
@@ -150,7 +150,7 @@ function DisplayEditor(props: {
   const set = (patch: Partial<DisplayConfig>) => props.onChange({ ...d, ...patch });
   const calendars = (props.catalog?.entities ?? []).filter((e) => e.domain === "calendar");
   const isTablet = d.kind !== "frame";
-  // The smart display shows weather, room controls, cameras and alerts only.
+  // The smart display shows weather, room controls, the doorbell pop-up and alerts only.
   const isHub = d.kind === "hub";
   const ma = useMaPlayers(props.musicAssistantUrl, d.musicAssistantToken, d.id, isTablet && !isHub);
   const vik = useVikunjaProjects(props.vikunjaUrl, d.vikunjaToken, d.id, d.kind === "kid");
@@ -404,8 +404,6 @@ function DisplayEditor(props: {
         </section>
       )}
 
-      {isHub && <CamerasEditor cameras={d.cameras} streams={props.streams} onChange={(cameras) => set({ cameras })} />}
-
       {isTablet && !isHub && (
         <section class="card">
           <h3>Music Assistant</h3>
@@ -537,97 +535,6 @@ export function DisplaysTab(props: {
         <p class="muted">No displays yet.</p>
       )}
     </div>
-  );
-}
-
-/** The hub's camera grid: go2rtc streams in order, each with a label and a live-view format. */
-function CamerasEditor(props: { cameras: CameraConfig[]; streams: string[] | null; onChange: (c: CameraConfig[]) => void }) {
-  const { cameras } = props;
-  const update = (i: number, patch: Partial<CameraConfig>) => props.onChange(cameras.map((c, j) => (j === i ? { ...c, ...patch } : c)));
-  const move = (i: number, d: number) => {
-    const next = [...cameras];
-    const [c] = next.splice(i, 1);
-    next.splice(i + d, 0, c!);
-    props.onChange(next);
-  };
-  const unused = (props.streams ?? []).filter((s) => !cameras.some((c) => c.stream === s));
-  const [custom, setCustom] = useState("");
-  const add = (stream: string) => {
-    const s = stream.trim();
-    if (!s || cameras.some((c) => c.stream === s) || cameras.length >= MAX_CAMERAS) return;
-    props.onChange([...cameras, { stream: s, name: "", format: "mjpeg" }]);
-  };
-  return (
-    <section class="card">
-      <h3>Cameras</h3>
-      <p class="muted">
-        go2rtc streams shown on the dashboard, up to {MAX_CAMERAS}. Each tile shows a snapshot that refreshes every 10 seconds;
-        tap it on the display to watch that camera live, full screen. Frigate's low-resolution substreams load fastest.
-      </p>
-      {cameras.length > 0 && (
-        <table class="cam-table">
-          <thead>
-            <tr>
-              <th>Stream</th>
-              <th>Label</th>
-              <th>Live view</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {cameras.map((c, i) => (
-              <tr key={c.stream}>
-                <td><code>{c.stream}</code></td>
-                <td>
-                  <input value={c.name} maxLength={60} placeholder={c.stream} onInput={(e) => update(i, { name: (e.target as HTMLInputElement).value })} />
-                </td>
-                <td>
-                  <select value={c.format} onChange={(e) => update(i, { format: (e.target as HTMLSelectElement).value as CameraConfig["format"] })}>
-                    <option value="mjpeg">MJPEG</option>
-                    <option value="mse">MSE (H.264 / H.265)</option>
-                  </select>
-                </td>
-                <td class="cam-actions">
-                  <button type="button" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">↑</button>
-                  <button type="button" disabled={i === cameras.length - 1} onClick={() => move(i, 1)} aria-label="Move down">↓</button>
-                  <button type="button" onClick={() => props.onChange(cameras.filter((_, j) => j !== i))}>Remove</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {cameras.length < MAX_CAMERAS &&
-        (props.streams ? (
-          unused.length > 0 ? (
-            <Field label="Add a camera">
-              <select value="" onChange={(e) => add((e.target as HTMLSelectElement).value)}>
-                <option value="">Choose a stream…</option>
-                {unused.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-            </Field>
-          ) : (
-            <p class="muted">Every go2rtc stream is already on this display.</p>
-          )
-        ) : (
-          <Field label="Add a camera" hint="Add the go2rtc URL under Connections to pick from its streams.">
-            <div class="inline">
-              <input value={custom} placeholder="front_door" onInput={(e) => setCustom((e.target as HTMLInputElement).value)} />
-              <button
-                type="button"
-                onClick={() => {
-                  add(custom);
-                  setCustom("");
-                }}
-              >
-                Add
-              </button>
-            </div>
-          </Field>
-        ))}
-    </section>
   );
 }
 

@@ -27,12 +27,8 @@ export function mseSupported(): boolean {
   return mediaSourceCtor() !== null;
 }
 
-/**
- * Start playback into `video`: the display's doorbell, or its grid camera
- * number `camera` when given. Returns a stop function. Calls onError if the
- * stream fails.
- */
-export function playGo2rtc(video: HTMLVideoElement, displayId: string, onError: () => void, camera?: number): () => void {
+/** Start playback into `video`. Returns a stop function. Calls onError if the stream fails. */
+export function playGo2rtc(video: HTMLVideoElement, displayId: string, onError: () => void): () => void {
   const MS = mediaSourceCtor();
   if (!MS) {
     onError();
@@ -91,9 +87,7 @@ export function playGo2rtc(video: HTMLVideoElement, displayId: string, onError: 
 
   ms.addEventListener("sourceopen", () => {
     if (objectUrl) URL.revokeObjectURL(objectUrl);
-    const query = new URLSearchParams({ display: displayId });
-    if (camera !== undefined) query.set("camera", String(camera));
-    ws = new WebSocket(`${proto}//${location.host}/api/go2rtc/ws?${query}`);
+    ws = new WebSocket(`${proto}//${location.host}/api/go2rtc/ws?display=${encodeURIComponent(displayId)}`);
     ws.binaryType = "arraybuffer";
     ws.onopen = () => {
       const supported = CODECS.filter((c) => MS.isTypeSupported(`video/mp4; codecs="${c}"`)).join();

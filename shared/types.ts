@@ -13,7 +13,7 @@ export const SECRET_MASK = "__hadash_secret_set__";
 
 /**
  * What a display is. "hub" is a small landscape smart display such as the
- * Lenovo ThinkSmart View: weather, room controls, cameras and alerts only.
+ * Lenovo ThinkSmart View: weather, room controls, the doorbell pop-up and alerts only.
  */
 export type DisplayKind = "kid" | "parent" | "frame" | "hub" | "generic";
 
@@ -81,28 +81,12 @@ export interface DoorbellSettings {
    * How the browser plays it: "mjpeg" passes go2rtc's MJPEG stream through
    * (best for MJPEG cameras, no H.264 decoding); "mse" plays H.264/H.265.
    */
-  format: StreamFormat;
+  format: "mjpeg" | "mse";
   /** HA entity that turns on when a person is detected, e.g. binary_sensor.doorbell_person_occupancy */
   personEntity: string;
   /** Seconds the pop-up stays open after detection ends. */
   timeoutSec: number;
 }
-
-/** How a browser plays a go2rtc stream: see DoorbellSettings.format. */
-export type StreamFormat = "mjpeg" | "mse";
-
-/** A go2rtc camera shown on a display's camera grid (the hub theme). */
-export interface CameraConfig {
-  /** go2rtc stream name. */
-  stream: string;
-  /** Label on the dashboard. Blank shows the stream name. */
-  name: string;
-  /** How the live view plays when the camera is opened full screen. */
-  format: StreamFormat;
-}
-
-/** Most cameras one display can show. */
-export const MAX_CAMERAS = 8;
 
 /** Gradient looks for the Material theme. "aurora" is the original; "off" is flat Material 3. */
 export const MATERIAL_GRADIENTS = ["aurora", "ocean", "sunset", "forest", "off"] as const;
@@ -162,8 +146,6 @@ export interface DisplayConfig {
   /** With a task look-ahead, also show open tasks that have no due date. */
   showUndatedTasks: boolean;
   doorbell: DoorbellSettings;
-  /** go2rtc cameras on the display's camera grid, in order (used by the hub theme). */
-  cameras: CameraConfig[];
   themeSchedule: ThemeSchedule;
   /** Gradient look, used by the Material theme. */
   gradient: MaterialGradient;
@@ -351,7 +333,6 @@ export function defaultDisplay(
       personEntity: "",
       timeoutSec: 30,
     },
-    cameras: [],
     themeSchedule: { mode: defaultThemeMode(kind, theme), offsetMin: 0 },
     gradient: "aurora",
     musicAssistantToken: "",
