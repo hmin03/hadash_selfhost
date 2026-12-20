@@ -1,3 +1,9 @@
+import {
+  MAX_FILTER_PATTERNS,
+  MAX_FILTER_PATTERN_LENGTH,
+  patternError,
+  type CalendarFilter,
+} from "../../../shared/calendar.js";
 import { MA_ROOM_ID_RE } from "../../../shared/media.js";
 import {
   ALERT_REPEATS,
@@ -65,6 +71,25 @@ function entityNames(v: unknown, entities: string[]): Record<string, string> {
   return out;
 }
 
+/** A list of usable filter patterns: trimmed, de-duplicated and capped. */
+function patternList(v: unknown): string[] {
+  return strList(v)
+    .filter((p) => p.length <= MAX_FILTER_PATTERN_LENGTH && !patternError(p))
+    .slice(0, MAX_FILTER_PATTERNS);
+}
+
+/** Keep filters only for the display's own calendars, and only non-empty ones. */
+function calendarFilters(v: unknown, calendars: string[]): Record<string, CalendarFilter> {
+  const out: Record<string, CalendarFilter> = {};
+  if (!isObj(v)) return out;
+  for (const id of calendars) {
+    const f = isObj(v[id]) ? v[id] : {};
+    const filter = { allow: patternList(f.allow), block: patternList(f.block) };
+    if (filter.allow.length || filter.block.length) out[id] = filter;
+  }
+  return out;
+}
+
 /** Strip a trailing slash so URL joins are predictable. Only http(s) is accepted. */
 export function normalizeUrl(v: unknown): string {
   const s = str(v).replace(/\/+$/, "");
@@ -98,6 +123,7 @@ function normalizeDisplay(v: unknown, legacy: boolean): DisplayConfig | null {
   // Older configs held a single project in vikunjaProjectId.
   const projectIds = Array.isArray(v.vikunjaProjectIds) ? v.vikunjaProjectIds : [v.vikunjaProjectId];
   // Room controls are HA entities or Music Assistant players ("ma:<player id>").
+  const calendars = entityList(v.calendars).filter((e) => e.startsWith("calendar."));
   const entities = [...new Set(strList(v.entities).filter((e) => ENTITY_ID_RE.test(e) || MA_ROOM_ID_RE.test(e)))];
   return {
     ...base,
@@ -106,7 +132,8 @@ function normalizeDisplay(v: unknown, legacy: boolean): DisplayConfig | null {
     entities,
     entityNames: entityNames(v.entityNames, entities),
     garageDoors: [...new Set(entityList(v.garageDoors))].filter((e) => e.startsWith("cover.") && entities.includes(e)),
-    calendars: entityList(v.calendars).filter((e) => e.startsWith("calendar.")),
+    calendars,
+    calendarFilters: calendarFilters(v.calendarFilters, calendars),
     showEventLocation: bool(v.showEventLocation, base.showEventLocation),
     calendarDays: Math.min(MAX_LOOKAHEAD_DAYS, Math.max(1, Math.round(num(v.calendarDays, base.calendarDays)))),
     weatherEntity: entity(v.weatherEntity),
