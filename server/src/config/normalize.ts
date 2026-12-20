@@ -9,12 +9,14 @@ import {
   ALERT_REPEATS,
   ALERT_SOUNDS,
   MATERIAL_GRADIENTS,
+  MAX_CAMERAS,
   defaultConfig,
   defaultDisplay,
   type AlertOperator,
   type AlertRule,
   type AlertSeverity,
   type AppConfig,
+  type CameraConfig,
   type DisplayConfig,
   type DisplayKind,
   type ThemeMode,
@@ -37,7 +39,7 @@ const strList = (v: unknown): string[] =>
 const oneOf = <T extends string>(v: unknown, options: readonly T[], fallback: T): T =>
   options.includes(v as T) ? (v as T) : fallback;
 
-const KINDS = ["kid", "parent", "frame", "generic"] as const satisfies readonly DisplayKind[];
+const KINDS = ["kid", "parent", "frame", "hub", "generic"] as const satisfies readonly DisplayKind[];
 const MODES = ["auto", "light", "dark"] as const satisfies readonly ThemeMode[];
 const OPERATORS = ["eq", "neq", "in", "not_in", "gt", "lt", "unavailable"] as const satisfies readonly AlertOperator[];
 const SEVERITIES = ["info", "warning", "critical"] as const satisfies readonly AlertSeverity[];
@@ -88,6 +90,22 @@ function calendarFilters(v: unknown, calendars: string[]): Record<string, Calend
     if (filter.allow.length || filter.block.length) out[id] = filter;
   }
   return out;
+}
+
+/** A go2rtc stream name: one line, not too long. It is URL-encoded wherever it is sent. */
+const STREAM_NAME_RE = /^[^\x00-\x1f\x7f]{1,100}$/;
+
+/** A display's camera grid: known formats, unique streams, capped. */
+function cameraList(v: unknown): CameraConfig[] {
+  const out: CameraConfig[] = [];
+  if (!Array.isArray(v)) return out;
+  for (const c of v) {
+    if (!isObj(c)) continue;
+    const stream = str(c.stream);
+    if (!STREAM_NAME_RE.test(stream) || out.some((x) => x.stream === stream)) continue;
+    out.push({ stream, name: label(c.name, MAX_ENTITY_NAME), format: oneOf(c.format, ["mjpeg", "mse"] as const, "mjpeg") });
+  }
+  return out.slice(0, MAX_CAMERAS);
 }
 
 /** Strip a trailing slash so URL joins are predictable. Only http(s) is accepted. */
@@ -149,6 +167,7 @@ function normalizeDisplay(v: unknown, legacy: boolean): DisplayConfig | null {
       personEntity: entity(doorbell.personEntity),
       timeoutSec: Math.min(600, Math.max(5, Math.round(num(doorbell.timeoutSec, 30)))),
     },
+    cameras: cameraList(v.cameras),
     themeSchedule: {
       mode: legacy
         ? legacyMode(kind, oneOf(schedule.mode, MODES, base.themeSchedule.mode), base.themeSchedule.mode)

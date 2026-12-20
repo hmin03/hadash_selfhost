@@ -112,20 +112,33 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     },
   );
 
-  // Doorbell camera for a display, from Frigate's go2rtc. The stream name is
-  // taken from config so a tablet can't open other cameras.
-  const doorbellStream = (id: string) => {
+  // Cameras for a display, from Frigate's go2rtc: the doorbell, and the
+  // hub theme's camera grid. Stream names are taken from config so a tablet
+  // can't open other cameras.
+  type StreamTarget = { url: string; stream: string };
+  const doorbellStream = (id: string): StreamTarget | null => {
     const cfg = store.get();
     const display = cfg.displays.find((d) => d.id === id);
     const url = cfg.connections.go2rtc.url;
     if (!display || !(display.doorbell.enabled || display.doorbell.persistent) || !display.doorbell.stream || !url) return null;
     return { url, stream: display.doorbell.stream };
   };
+  /** The display's nth grid camera. `n` is its position, as the dashboard sees it. */
+  const cameraStream = (id: string, n: unknown): StreamTarget | null => {
+    const cfg = store.get();
+    const display = cfg.displays.find((d) => d.id === id);
+    const url = cfg.connections.go2rtc.url;
+    const index = typeof n === "string" && /^\d{1,2}$/.test(n) ? Number(n) : -1;
+    const camera = display?.cameras[index];
+    if (!camera || !url) return null;
+    return { url, stream: camera.stream };
+  };
 
-  app.get<{ Querystring: { display?: string } }>("/api/go2rtc/ws", { websocket: true }, (socket, req) => {
-    const target = doorbellStream(req.query.display ?? "");
+  app.get<{ Querystring: { display?: string; camera?: string } }>("/api/go2rtc/ws", { websocket: true }, (socket, req) => {
+    const display = req.query.display ?? "";
+    const target = req.query.camera === undefined ? doorbellStream(display) : cameraStream(display, req.query.camera);
     if (!target) {
-      socket.close(4004, "no doorbell stream");
+      socket.close(4004, "no such stream");
       return;
     }
     relayToGo2rtc(socket, go2rtcWsUrl(target.url, target.stream), (m) => app.log.info(m));
@@ -134,9 +147,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   // MJPEG passthrough: go2rtc relays an MJPEG camera as-is (and can
   // transcode other sources). The response is streamed until the tablet
   // disconnects.
-  app.get<{ Params: { id: string } }>("/api/displays/:id/doorbell.mjpeg", async (req, reply) => {
-    const target = doorbellStream(req.params.id);
-    if (!target) return reply.code(404).send({ error: "No doorbell stream for this display" });
+  const sendMjpeg = async (target: StreamTarget, req: FastifyRequest, reply: FastifyReply) => {
     const abort = new AbortController();
     req.raw.on("close", () => abort.abort());
     const connectTimer = setTimeout(() => abort.abort(), 10_000);
@@ -158,11 +169,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       if (abort.signal.aborted && req.raw.destroyed) return reply;
       return reply.code(502).send({ error: (err as Error).message });
     }
-  });
+  };
 
-  app.get<{ Params: { id: string } }>("/api/displays/:id/doorbell.jpg", async (req, reply) => {
-    const target = doorbellStream(req.params.id);
-    if (!target) return reply.code(404).send({ error: "No doorbell stream for this display" });
+  const sendSnapshot = async (target: StreamTarget, reply: FastifyReply) => {
     try {
       const res = await fetch(`${target.url}/api/frame.jpeg?src=${encodeURIComponent(target.stream)}`, {
         signal: AbortSignal.timeout(8000),
@@ -175,6 +184,30 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     } catch (err) {
       return reply.code(502).send({ error: (err as Error).message });
     }
+  };
+
+  app.get<{ Params: { id: string } }>("/api/displays/:id/doorbell.mjpeg", async (req, reply) => {
+    const target = doorbellStream(req.params.id);
+    if (!target) return reply.code(404).send({ error: "No doorbell stream for this display" });
+    return sendMjpeg(target, req, reply);
+  });
+
+  app.get<{ Params: { id: string } }>("/api/displays/:id/doorbell.jpg", async (req, reply) => {
+    const target = doorbellStream(req.params.id);
+    if (!target) return reply.code(404).send({ error: "No doorbell stream for this display" });
+    return sendSnapshot(target, reply);
+  });
+
+  app.get<{ Params: { id: string; n: string } }>("/api/displays/:id/cameras/:n/stream.mjpeg", async (req, reply) => {
+    const target = cameraStream(req.params.id, req.params.n);
+    if (!target) return reply.code(404).send({ error: "No such camera on this display" });
+    return sendMjpeg(target, req, reply);
+  });
+
+  app.get<{ Params: { id: string; n: string } }>("/api/displays/:id/cameras/:n/snapshot.jpg", async (req, reply) => {
+    const target = cameraStream(req.params.id, req.params.n);
+    if (!target) return reply.code(404).send({ error: "No such camera on this display" });
+    return sendSnapshot(target, reply);
   });
 
   // Media players. Music Assistant players ("ma:<player id>" room controls)

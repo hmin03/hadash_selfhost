@@ -7,6 +7,7 @@ import { displayIdFromPath } from "../lib/ha.js";
 import { BeetleDashboard } from "../themes/beetle/BeetleDashboard.js";
 import { CatsDashboard } from "../themes/cats/CatsDashboard.js";
 import { FrameDashboard } from "../themes/frame/FrameDashboard.js";
+import { HubDashboard } from "../themes/hub/HubDashboard.js";
 import { MaterialDashboard } from "../themes/material/MaterialDashboard.js";
 import { RpgDashboard } from "../themes/rpg/RpgDashboard.js";
 import { DoorbellOverlay, useDoorbell } from "./Doorbell.js";
@@ -28,6 +29,7 @@ const THEMES: Record<string, (p: ThemeProps) => preact.JSX.Element> = {
   beetle: BeetleDashboard,
   material: MaterialDashboard,
   frame: FrameDashboard,
+  hub: HubDashboard,
 };
 
 function Display({ id }: { id: string }) {

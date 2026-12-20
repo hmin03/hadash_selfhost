@@ -29,6 +29,42 @@ describe("normalizeConfig", () => {
   });
 });
 
+describe("smart display (hub) cameras", () => {
+  it("keeps the hub type and a clean, capped camera list", () => {
+    const c = normalizeConfig({
+      displays: [
+        {
+          id: "kitchen",
+          kind: "hub",
+          theme: "hub",
+          cameras: [
+            { stream: "driveway", name: "  Driveway   cam ", format: "mse" },
+            { stream: "driveway", name: "dupe" },
+            { stream: "", name: "blank" },
+            { stream: "bad\nname" },
+            "not a camera",
+            { stream: "porch", format: "webrtc" },
+            ...Array.from({ length: 10 }, (_, i) => ({ stream: `cam${i}` })),
+          ],
+        },
+        { id: "old", kind: "parent" },
+      ],
+    });
+    const hub = c.displays[0]!;
+    expect(hub.kind).toBe("hub");
+    expect(hub.cameras.slice(0, 2)).toEqual([
+      { stream: "driveway", name: "Driveway cam", format: "mse" },
+      { stream: "porch", name: "", format: "mjpeg" },
+    ]);
+    expect(hub.cameras).toHaveLength(8);
+    // New hubs follow the sun and pop up the doorbell, like parent tablets.
+    expect(hub.themeSchedule.mode).toBe("auto");
+    expect(hub.doorbell.enabled).toBe(true);
+    // Displays saved before cameras existed get none.
+    expect(c.displays[1]!.cameras).toEqual([]);
+  });
+});
+
 describe("alert sounds", () => {
   it("defaults old rules to silent and drops unknown sounds and repeat intervals", () => {
     const c = normalizeConfig({

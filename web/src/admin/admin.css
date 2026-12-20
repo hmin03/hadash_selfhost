@@ -131,3 +131,11 @@ code { background: #eef0f3; padding: 0 0.25rem; border-radius: 0.25rem; }
 .logs-file-list a { color: var(--accent); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85rem; }
 .logs-file-size { min-width: 4.5rem; text-align: right; }
 .logs-current { background: #e8f5e9; color: var(--ok); padding: 0.05rem 0.5rem; font-size: 0.75rem; }
+
+/* Hub camera list */
+.cam-table { width: 100%; border-collapse: collapse; }
+.cam-table th { text-align: left; font-weight: 500; font-size: 0.85rem; color: var(--muted, #666); padding: 0 0.4rem 0.3rem; }
+.cam-table td { padding: 0.3rem 0.4rem; border-top: 1px solid var(--line); vertical-align: middle; }
+.cam-table input, .cam-table select { width: 100%; box-sizing: border-box; }
+.cam-actions { white-space: nowrap; text-align: right; }
+.cam-actions button + button { margin-left: 0.3rem; }

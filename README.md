@@ -14,7 +14,7 @@ The dashboards are standalone web pages. They don't use HA's Lovelace dashboards
 | ParentH | Samsung S9 FE | `/d/parentH` |
 | Frame TV | Raspberry Pi 5 + TouchKio | `/d/frame` |
 
-You can add more displays from the admin page.
+You can add more displays from the admin page, including a **Smart display (ThinkSmart View)** for a Lenovo ThinkSmart View (see [Lenovo ThinkSmart View](#lenovo-thinksmart-view) below).
 
 ## Install
 
@@ -112,6 +112,16 @@ bash <(wget -qO- https://raw.githubusercontent.com/leukipp/touchkio/main/install
 ```
 
 When setup asks for the web URL, enter `http://<host>:8080/d/frame`. To change it later, run `touchkio --setup` again, or edit `web_url` in `~/.config/touchkio/Arguments.json`. The TV has no touchscreen, so you can add `--app-disable=web_touch`. The Pi's browser also needs internet access for the radar map (details below).
+
+### Lenovo ThinkSmart View
+
+The **Smart display (ThinkSmart View)** type, with its `hub` theme, is laid out for the ThinkSmart View's 8" 1280×800 landscape screen. It shows only weather, room controls, cameras and alerts: no calendar, tasks or music.
+
+1. On the admin page, under **Displays**, press **+ Add display**, give it an id such as `kitchen`, and set **Type** to **Smart display (ThinkSmart View)**. The theme switches to `hub`.
+2. Pick the weather and weather alerts entities, the room controls, and the alert rules that should show on it (under **Alerts**).
+3. Under **Cameras**, add the go2rtc streams to show, in order (up to 8), with an optional label each. Camera tiles show a snapshot that refreshes every 10 seconds, so the device never decodes more than one video at a time. Tapping a tile opens that camera live, full screen, with buttons to step through the others; it closes itself after 3 minutes. Pick MJPEG or MSE per camera for the live view, as for the doorbell. Frigate's low-resolution substreams load fastest.
+4. The doorbell pop-up works as on the parent tablets. If its stream is also one of the cameras, that tile gets a red outline while someone is at the door.
+5. On the device, run Fully Kiosk Browser (or another kiosk browser) with the start URL `http://<host>:8080/d/<id>`, as in step 6 above. Keep Android System WebView up to date, since the kiosk browser draws the page with it.
 
 ### Updating
 

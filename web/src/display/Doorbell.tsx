@@ -1,6 +1,6 @@
 import type { HassEntities } from "home-assistant-js-websocket";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { DisplayConfig } from "../../../shared/types.js";
+import type { DisplayConfig, StreamFormat } from "../../../shared/types.js";
 import { mseSupported, playGo2rtc } from "../lib/mse.js";
 import "./doorbell.css";
 
@@ -37,7 +37,8 @@ export function useDoorbell(display: DisplayConfig | undefined, entities: HassEn
 }
 
 /**
- * Live view of the doorbell camera.
+ * Live view of a go2rtc camera: the display's doorbell, or its grid camera
+ * number `camera` when given.
  *
  * - "mjpeg": an <img> on the server's MJPEG passthrough. Reconnects every
  *   30 minutes so a silently stalled stream can't freeze the view.
@@ -46,19 +47,24 @@ export function useDoorbell(display: DisplayConfig | undefined, entities: HassEn
  * Either way, a failure falls back to a snapshot refreshed every second and
  * retries the live stream a minute later.
  */
-export function DoorbellVideo(props: { displayId: string; format: "mjpeg" | "mse"; class?: string }) {
-  const { displayId, format } = props;
+export function CameraVideo(props: { displayId: string; format: StreamFormat; camera?: number; label?: string; class?: string }) {
+  const { displayId, format, camera } = props;
   const videoRef = useRef<HTMLVideoElement>(null);
   const [fallback, setFallback] = useState(format === "mse" && !mseSupported());
   const [tick, setTick] = useState(0);
   const [session, setSession] = useState(() => Date.now());
   const base = `/api/displays/${encodeURIComponent(displayId)}`;
+  const urls =
+    camera === undefined
+      ? { mjpeg: `${base}/doorbell.mjpeg`, jpg: `${base}/doorbell.jpg` }
+      : { mjpeg: `${base}/cameras/${camera}/stream.mjpeg`, jpg: `${base}/cameras/${camera}/snapshot.jpg` };
+  const alt = props.label ?? "Doorbell camera";
   const cls = `hd-doorbell-media ${props.class ?? ""}`;
 
   useEffect(() => {
     if (fallback || format !== "mse" || !videoRef.current) return;
-    return playGo2rtc(videoRef.current, displayId, () => setFallback(true));
-  }, [displayId, fallback, format]);
+    return playGo2rtc(videoRef.current, displayId, () => setFallback(true), camera);
+  }, [displayId, fallback, format, camera]);
 
   useEffect(() => {
     if (fallback || format !== "mjpeg") return;
@@ -82,11 +88,16 @@ export function DoorbellVideo(props: { displayId: string; format: "mjpeg" | "mse
     };
   }, [fallback, format]);
 
-  if (fallback) return <img class={cls} src={`${base}/doorbell.jpg?t=${tick}`} alt="Doorbell camera" />;
+  if (fallback) return <img class={cls} src={`${urls.jpg}?t=${tick}`} alt={alt} />;
   if (format === "mjpeg") {
-    return <img key={session} class={cls} src={`${base}/doorbell.mjpeg?s=${session}`} alt="Doorbell camera" onError={() => setFallback(true)} />;
+    return <img key={session} class={cls} src={`${urls.mjpeg}?s=${session}`} alt={alt} onError={() => setFallback(true)} />;
   }
   return <video ref={videoRef} class={cls} autoplay muted playsInline />;
+}
+
+/** Live view of the display's doorbell camera. */
+export function DoorbellVideo(props: { displayId: string; format: StreamFormat; class?: string }) {
+  return <CameraVideo displayId={props.displayId} format={props.format} class={props.class} />;
 }
 
 export function DoorbellOverlay(props: { displayId: string; format: "mjpeg" | "mse"; onClose: () => void; dark?: boolean }) {
