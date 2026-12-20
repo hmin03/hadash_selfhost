@@ -7,6 +7,11 @@ export interface ProxyContext {
   token: string;
   /** Looked up on every message so admin edits apply without reconnecting. */
   allowlist: () => Set<string> | null;
+  /**
+   * Entities the display's subscribe_entities is limited to. Without this,
+   * HA streams every state change in the house to every tablet.
+   */
+  watchList?: () => string[] | null;
   log?: (msg: string) => void;
 }
 
@@ -64,6 +69,15 @@ export function relayToHa(client: WebSocket, ctx: ProxyContext): void {
       if (typeof msg.id === "number") {
         send({ id: msg.id, type: "result", success: false, error: { code: "not_allowed", message: reason } });
       }
+      return;
+    }
+    if (msg.type === "subscribe_entities" && ctx.watchList) {
+      const ids = ctx.watchList();
+      if (!ids) {
+        closeBoth(4004, "display removed");
+        return;
+      }
+      upstream.send(JSON.stringify({ ...msg, entity_ids: ids }));
       return;
     }
     upstream.send(raw);

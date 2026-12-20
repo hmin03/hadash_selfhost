@@ -160,6 +160,32 @@ describe("display API and HA proxy", () => {
     ws.close();
   });
 
+  it("limits the entity subscription to the display's entities and resubscribes after edits", async () => {
+    const { ws, next } = await openProxy("kidS");
+    await next((m) => m.type === "auth_ok");
+    ws.send(JSON.stringify({ id: 1, type: "subscribe_entities" }));
+    await next((m) => m.id === 1 && m.type === "result");
+    const sub = ha.received.filter((m) => m.type === "subscribe_entities").at(-1)!;
+    expect(sub.entity_ids).toEqual(["calendar.family", "light.kids_room", "media_player.ma_kitchen", "sun.sun"]);
+
+    // An edit that doesn't touch kidS's entities keeps the socket open...
+    const closed = new Promise<number>((r) => ws.on("close", (code) => r(code)));
+    let cfg = (await call("GET", "/api/admin/config")).body as AppConfig;
+    cfg.displays.find((d) => d.id === "kidL")!.entities = ["light.hidden"];
+    await call("PUT", "/api/admin/config", cfg);
+    expect(ws.readyState).toBe(WebSocket.OPEN);
+    // ...one that does closes it so the dashboard reconnects with the new list.
+    cfg = (await call("GET", "/api/admin/config")).body as AppConfig;
+    cfg.displays.find((d) => d.id === "kidS")!.weatherEntity = "weather.home";
+    await call("PUT", "/api/admin/config", cfg);
+    expect(await closed).toBe(4005);
+
+    cfg = (await call("GET", "/api/admin/config")).body as AppConfig;
+    cfg.displays.find((d) => d.id === "kidS")!.weatherEntity = "";
+    cfg.displays.find((d) => d.id === "kidL")!.entities = [];
+    await call("PUT", "/api/admin/config", cfg);
+  });
+
   it("rejects unknown displays", async () => {
     const { next } = await openProxy("ghost");
     expect(await next((m) => m.type === "auth_invalid")).toBeTruthy();

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
 import { doorStatus, openness, readGarageDoor } from "../web/src/display/garage.js";
 import { opensSheet, tapAction, toTile } from "../web/src/display/controls.js";
-import { defaultDisplay, displayEntityAllowlist } from "../shared/types.js";
+import { defaultDisplay, displayEntityAllowlist, displayWatchList } from "../shared/types.js";
 import { normalizeConfig } from "../server/src/config/normalize.js";
 
 const ent = (entity_id: string, state: string, attributes: Record<string, unknown> = {}) =>
@@ -73,6 +73,28 @@ describe("garage door", () => {
       "lock.ratgdov25i_lock_remotes",
     ]);
     expect([...displayEntityAllowlist({ ...display, garageDoors: [] }, [])]).toEqual(["cover.ratgdov25i_door"]);
+  });
+
+  it("subscribes a display to its garage door's sensors, sun.sun and nothing else", () => {
+    const display = {
+      ...defaultDisplay("d", "D", "parent", "material"),
+      entities: ["cover.ratgdov25i_door", "ma:kitchen"],
+      garageDoors: ["cover.ratgdov25i_door"],
+      weatherEntity: "weather.home",
+    };
+    const rules = [{ id: "r", enabled: true, entityId: "sensor.vacuum_error", displays: ["d"] }, { id: "s", enabled: true, entityId: "sensor.other", displays: ["x"] }];
+    expect(displayWatchList(display, rules as never)).toEqual([
+      "binary_sensor.ratgdov25i_motion",
+      "binary_sensor.ratgdov25i_motor",
+      "binary_sensor.ratgdov25i_obstruction",
+      "cover.ratgdov25i_door",
+      "light.ratgdov25i_light",
+      "lock.ratgdov25i_lock_remotes",
+      "sensor.ratgdov25i_openings",
+      "sensor.vacuum_error",
+      "sun.sun",
+      "weather.home",
+    ]);
   });
 
   it("keeps only the display's own covers as garage doors", () => {

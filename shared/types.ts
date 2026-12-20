@@ -268,6 +268,22 @@ export function displayEntityAllowlist(
   return ids;
 }
 
+/**
+ * Entities a display's HA subscription delivers: everything it may control,
+ * plus what it only reads (sun.sun for night and light/dark, a ratgdo's
+ * sensors for the garage sheet). The proxy limits subscribe_entities to
+ * these, so a house full of chatty sensors doesn't wake every tablet.
+ */
+export function displayWatchList(display: DisplayConfig, rules: AlertRule[]): string[] {
+  const ids = displayEntityAllowlist(display, rules);
+  ids.add("sun.sun");
+  for (const g of display.garageDoors ?? []) {
+    const extra = display.entities.includes(g) ? garageCompanions(g) : null;
+    if (extra) ids.add(extra.obstruction).add(extra.motion).add(extra.motor).add(extra.openings);
+  }
+  return [...ids].filter((id) => /^[a-z0-9_]+\.[A-Za-z0-9_]+$/.test(id)).sort();
+}
+
 /** Themes whose original look is dark. Their light mode came later. */
 const DARK_FIRST_THEMES = new Set(["rpg", "frame"]);
 
