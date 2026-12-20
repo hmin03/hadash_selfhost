@@ -19,10 +19,10 @@ import { WeatherFx, isNightFromSun } from "../../display/WeatherFx.js";
 const NO_CALENDARS: string[] = [];
 const round = (n: unknown) => (typeof n === "number" ? Math.round(n) : null);
 
-function WeatherCard(props: { conn: Connection | null; entities: HassEntities; weatherEntity: string; alertsEntity: string }) {
+function WeatherCard(props: { conn: Connection | null; entities: HassEntities; weatherEntity: string; alertsEntity: string; showHourly: boolean }) {
   const entity = props.weatherEntity ? props.entities[props.weatherEntity] : undefined;
   const forecast = useForecast(props.conn, props.weatherEntity);
-  const hourly = useForecast(props.conn, props.weatherEntity, "hourly");
+  const hourly = useForecast(props.conn, props.showHourly ? props.weatherEntity : "", "hourly");
   const now = useNow(60_000);
   const hours = upcomingHours(hourly, now, 8);
   const alerts = parseWeatherAlerts(props.alertsEntity ? props.entities[props.alertsEntity] : undefined);
@@ -252,7 +252,7 @@ export function MaterialDashboard(props: ThemeProps) {
       )}
 
       <main class="m3-grid">
-        <WeatherCard conn={conn} entities={entities} weatherEntity={config.display.weatherEntity} alertsEntity={config.display.weatherAlertsEntity} />
+        <WeatherCard conn={conn} entities={entities} weatherEntity={config.display.weatherEntity} alertsEntity={config.display.weatherAlertsEntity} showHourly={config.display.showHourly} />
         {!hub && (
           <AgendaCard
             agenda={agenda}

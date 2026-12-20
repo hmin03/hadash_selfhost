@@ -40,6 +40,13 @@ describe("smart display (hub)", () => {
   });
 });
 
+describe("hourly forecast setting", () => {
+  it("is on unless a display turns it off", () => {
+    const c = normalizeConfig({ displays: [{ id: "a", kind: "parent" }, { id: "b", kind: "hub", showHourly: false }, { id: "c", showHourly: "no" }] });
+    expect(c.displays.map((d) => d.showHourly)).toEqual([true, false, true]);
+  });
+});
+
 describe("alert sounds", () => {
   it("defaults old rules to silent and drops unknown sounds and repeat intervals", () => {
     const c = normalizeConfig({

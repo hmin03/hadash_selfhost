@@ -38,7 +38,7 @@ export function FrameDashboard(props: ThemeProps) {
   const { weatherEntity, weatherAlertsEntity, calendars } = config.display;
   const weather = weatherEntity ? entities[weatherEntity] : undefined;
   const forecast = useForecast(conn, weatherEntity);
-  const hourly = useForecast(conn, weatherEntity, "hourly");
+  const hourly = useForecast(conn, config.display.showHourly ? weatherEntity : "", "hourly");
   const hours = upcomingHours(hourly, now, 6);
   const agenda = useAgenda(conn, calendars, config.display.calendarDays, epoch, config.display.calendarFilters);
   const home = useHomeLocation(conn, epoch);

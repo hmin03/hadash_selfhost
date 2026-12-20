@@ -84,7 +84,10 @@ export function useNow(intervalMs = 15_000) {
 export function useForecast(conn: Connection | null, entityId: string, type: "daily" | "hourly" = "daily") {
   const [forecast, setForecast] = useState<ForecastDay[]>([]);
   useEffect(() => {
-    if (!conn || !entityId) return;
+    if (!conn || !entityId) {
+      setForecast([]);
+      return;
+    }
     let unsub: (() => void) | undefined;
     let closed = false;
     conn

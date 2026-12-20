@@ -241,6 +241,10 @@ function DisplayEditor(props: {
             <EntitySelect catalog={props.catalog} domains={["sensor"]} value={d.weatherAlertsEntity} onChange={(weatherAlertsEntity) => set({ weatherAlertsEntity })} placeholder="sensor.nws_alerts" />
           </Field>
         </div>
+        <label class="check">
+          <input type="checkbox" checked={d.showHourly} onChange={(e) => set({ showHourly: (e.target as HTMLInputElement).checked })} />
+          Show the hourly forecast
+        </label>
       </section>
 
       {!isHub && (

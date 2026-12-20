@@ -168,7 +168,7 @@ function FieldConditions(props: { conn: Connection | null; entities: HassEntitie
   const { weatherEntity, weatherAlertsEntity } = props.config.display;
   const entity = weatherEntity ? props.entities[weatherEntity] : undefined;
   const forecast = useForecast(props.conn, weatherEntity);
-  const hourly = useForecast(props.conn, weatherEntity, "hourly");
+  const hourly = useForecast(props.conn, props.config.display.showHourly ? weatherEntity : "", "hourly");
   const now = useNow(60_000);
   const hours = upcomingHours(hourly, now, 6);
   const alerts = parseWeatherAlerts(weatherAlertsEntity ? props.entities[weatherAlertsEntity] : undefined);

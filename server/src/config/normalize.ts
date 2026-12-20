@@ -139,6 +139,7 @@ function normalizeDisplay(v: unknown, legacy: boolean): DisplayConfig | null {
     showEventLocation: bool(v.showEventLocation, base.showEventLocation),
     calendarDays: Math.min(MAX_LOOKAHEAD_DAYS, Math.max(1, Math.round(num(v.calendarDays, base.calendarDays)))),
     weatherEntity: entity(v.weatherEntity),
+    showHourly: bool(v.showHourly, base.showHourly),
     weatherAlertsEntity: entity(v.weatherAlertsEntity),
     vikunjaProjectIds: [...new Set(projectIds.filter(isProjectId))].slice(0, 50),
     taskDays: Math.min(MAX_LOOKAHEAD_DAYS, Math.max(0, Math.round(num(v.taskDays, base.taskDays)))),
