@@ -4,6 +4,22 @@ export interface WeatherAlert {
   title: string;
   severity: "extreme" | "severe" | "moderate" | "minor" | "unknown";
   expires: string | null;
+  /** The rest is for the details sheet. nws_alerts fills them; other sensors leave them null. */
+  headline: string | null;
+  onset: string | null;
+  ends: string | null;
+  areas: string | null;
+  certainty: string | null;
+  description: string | null;
+  instruction: string | null;
+}
+
+const NO_DETAILS = { headline: null, onset: null, ends: null, areas: null, certainty: null, description: null, instruction: null };
+
+function text(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const t = value.trim();
+  return t ? t : null;
 }
 
 const SEVERITIES = ["extreme", "severe", "moderate", "minor"] as const;
@@ -37,6 +53,13 @@ export function parseWeatherAlerts(
         title,
         severity: (SEVERITIES as readonly string[]).includes(sev) ? (sev as WeatherAlert["severity"]) : "unknown",
         expires: (pick(a, "Expires", "expires", "Ends", "ends") as string | undefined) ?? null,
+        headline: text(pick(a, "Headline", "headline")),
+        onset: text(pick(a, "Onset", "onset", "Effective", "effective")),
+        ends: text(pick(a, "Ends", "ends")),
+        areas: text(pick(a, "AreasAffected", "areaDesc", "areas")),
+        certainty: text(pick(a, "Certainty", "certainty")),
+        description: text(pick(a, "Description", "description")),
+        instruction: text(pick(a, "Instruction", "instruction")),
       });
     }
     return out;
@@ -44,9 +67,22 @@ export function parseWeatherAlerts(
   const count = Number(entity.state);
   if (Number.isFinite(count) && count > 0) {
     const title = String(pick(entity.attributes, "title", "Title", "headline", "friendly_name") ?? "Weather alert");
-    return [{ title, severity: "unknown", expires: null }];
+    return [{ title, severity: "unknown", expires: null, ...NO_DETAILS }];
   }
   return [];
+}
+
+/**
+ * NWS bulletins are hard-wrapped at about 70 columns. Join each paragraph's
+ * lines so the text flows to the sheet's width, keeping the blank lines
+ * between paragraphs.
+ */
+export function reflowNwsText(raw: string): string[] {
+  return raw
+    .replace(/\r\n?/g, "\n")
+    .split(/\n\s*\n/)
+    .map((p) => p.replace(/\s*\n\s*/g, " ").replace(/\s{2,}/g, " ").trim())
+    .filter((p) => p.length > 0);
 }
 
 /** HA weather conditions, grouped into the icons the themes draw. */

@@ -9,6 +9,7 @@ import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../
 import { CoverButtons } from "../../display/CoverButtons.js";
 import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
 import { TaskDetails, useTaskDetails } from "../../display/TaskDetails.js";
+import { WeatherAlertDetails, useWeatherAlertDetails, type WeatherAlertTap } from "../../display/WeatherAlertDetails.js";
 import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
 import { useAgenda, useForecast, useNow, useTasks } from "../../display/data.js";
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
@@ -165,7 +166,7 @@ function Specimens(props: { id: string; config: PublicDisplayConfig; beetle: Bee
   );
 }
 
-function FieldConditions(props: { conn: Connection | null; entities: HassEntities; config: PublicDisplayConfig }) {
+function FieldConditions(props: { conn: Connection | null; entities: HassEntities; config: PublicDisplayConfig; alertTap: WeatherAlertTap }) {
   const { weatherEntity, weatherAlertsEntity } = props.config.display;
   const entity = weatherEntity ? props.entities[weatherEntity] : undefined;
   const forecast = useForecast(props.conn, weatherEntity);
@@ -195,7 +196,7 @@ function FieldConditions(props: { conn: Connection | null; entities: HassEntitie
             )}
           </div>
           {alerts.map((a) => (
-            <p key={a.title} class={`bt-alert bt-alert--${a.severity}`}>⚠ {a.title}</p>
+            <p key={a.title} {...props.alertTap(a)} class={`bt-alert bt-alert--${a.severity} ev-tap`}>⚠ {a.title}</p>
           ))}
           {hours.length > 0 && (
             <div class="bt-hourly">
@@ -336,6 +337,8 @@ export function BeetleDashboard(props: ThemeProps) {
   const closeDetails = useMemo(() => () => setDetails(false), []);
   const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch, config.display.calendarFilters);
   const eventDetails = useEventDetails();
+  const weatherAlerts = parseWeatherAlerts(config.display.weatherAlertsEntity ? entities[config.display.weatherAlertsEntity] : undefined);
+  const alertDetails = useWeatherAlertDetails(weatherAlerts);
   const sheet = useControlSheet();
   const media: MediaContext = { displayId: props.id, entities, maPlayers: props.maPlayers, conn };
   const tiles = displayTiles(config.display, entities, props.maPlayers);
@@ -362,7 +365,7 @@ export function BeetleDashboard(props: ThemeProps) {
         <BeetleOfTheDay daily={daily} onOpen={() => setDetails(true)} />
         <Specimens id={props.id} config={config} beetle={beetle} />
         <div class="bt-col">
-          <FieldConditions conn={conn} entities={entities} config={config} />
+          <FieldConditions conn={conn} entities={entities} config={config} alertTap={alertDetails.tap} />
           <Expeditions
           agenda={agenda}
           hasCalendars={config.display.calendars.length > 0}
@@ -382,6 +385,7 @@ export function BeetleDashboard(props: ThemeProps) {
       )}
 
       {eventDetails.open && <EventDetails event={eventDetails.open} entities={entities} onClose={eventDetails.close} />}
+      {alertDetails.open && <WeatherAlertDetails alert={alertDetails.open} onClose={alertDetails.close} />}
       {sheet.open && <ControlSheet displayId={props.id} entityId={sheet.open} tiles={tiles} entities={entities} maPlayers={props.maPlayers} conn={conn} onClose={sheet.close} />}
       {details && <BeetleDetails beetle={beetle} onClose={closeDetails} />}
 

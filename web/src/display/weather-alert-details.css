@@ -1,0 +1,32 @@
+/*
+ * NWS weather alert sheet. It sits on the event sheet's classes (ev-backdrop,
+ * ev-sheet, ev-close, ev-sheet-title), so each theme's colours and borders
+ * carry over. Only the severity accents and the bulletin text are styled here.
+ */
+.wa-sheet { width: min(44rem, 100%); }
+.wa-headline { margin: -0.4rem 0 0; font-weight: 600; line-height: 1.35; opacity: 0.85; }
+.wa-sev { display: inline-block; padding: 0.05em 0.6em; border-radius: 999px; font-weight: 600; background: #f6c343; color: #3a2a00; }
+.wa-sev--extreme, .wa-sev--severe { background: #d93025; color: #fff; }
+.wa-cert { opacity: 0.7; }
+.wa-areas { line-height: 1.4; }
+.wa-text, .wa-do { display: flex; flex-direction: column; gap: 0.6rem; line-height: 1.45; overflow-wrap: anywhere; }
+.wa-text p, .wa-do p { margin: 0; }
+.wa-do { padding: 0.8rem 1rem; border-radius: 12px; background: color-mix(in srgb, currentColor 8%, transparent); border-left: 4px solid #f6c343; }
+.wa-sheet--extreme .wa-do, .wa-sheet--severe .wa-do { border-left-color: #d93025; }
+.wa-do h3 { margin: 0; font-size: 1em; }
+.wa-none { margin: 0; opacity: 0.7; }
+
+/* Theme touches, kept with the sheet like task-details.css does. */
+.rpg .wa-sev { border-radius: 0; background: var(--rpg-yellow); color: var(--rpg-bg); }
+.rpg .wa-sev--extreme, .rpg .wa-sev--severe { background: var(--rpg-red); color: var(--rpg-white); }
+.rpg .wa-do { border-radius: 0; border: 2px solid var(--rpg-white); border-left-width: 6px; }
+.bt .wa-sev { border: 2px solid var(--edge); background: var(--sun); color: var(--line); }
+.bt .wa-sev--extreme, .bt .wa-sev--severe { background: var(--coral); }
+.bt .wa-do { border-radius: 14px; border: 2px solid var(--edge); border-left-width: 6px; }
+.cats .wa-sev { border: var(--cats-line, 3px) solid var(--cats-ink); background: var(--cats-warn); color: var(--cats-ink); }
+.cats .wa-sev--extreme, .cats .wa-sev--severe { background: var(--cats-hot); color: #fff; }
+.cats .wa-do { border-radius: 18px; border-left-color: var(--cats-warn); }
+.cats .wa-sheet--extreme .wa-do, .cats .wa-sheet--severe .wa-do { border-left-color: var(--cats-hot); }
+.m3 .wa-sev { border-radius: 8px; background: var(--warn-container); color: var(--on-warn-container); }
+.m3 .wa-sev--extreme, .m3 .wa-sev--severe { background: var(--error-container); color: var(--on-error-container); }
+.m3 .wa-do { border-radius: 12px; }
