@@ -135,6 +135,8 @@ export interface DisplayConfig {
   calendarDays: number;
   /** weather.* entity. */
   weatherEntity: string;
+  /** Show the next few hours' forecast with the weather. */
+  showHourly: boolean;
   /** Sensor holding weather alerts (e.g. NWS alerts integration). */
   weatherAlertsEntity: string;
   /** Vikunja projects whose tasks this display shows, in the order chosen. Empty for no task list. */
@@ -322,6 +324,7 @@ export function defaultDisplay(
     showEventLocation: false,
     calendarDays: kind === "frame" ? 2 : 7,
     weatherEntity: "",
+    showHourly: true,
     weatherAlertsEntity: "",
     vikunjaProjectIds: [],
     taskDays: 0,
