@@ -75,13 +75,23 @@ export function compilePattern(pattern: string): ((title: string) => boolean) | 
   return (title) => title.toLocaleLowerCase().includes(needle);
 }
 
-/** A test for whether an event title passes the filter. */
-export function compileFilter(filter: CalendarFilter | undefined): (title: string) => boolean {
+type TitleTest = (title: string) => boolean;
+
+function compileTests(filter: CalendarFilter | undefined): { allowed: TitleTest; blocked: TitleTest } {
   const compile = (list: string[] | undefined) =>
-    (list ?? []).map(compilePattern).filter((t): t is (title: string) => boolean => t !== null);
+    (list ?? []).map(compilePattern).filter((t): t is TitleTest => t !== null);
   const allow = compile(filter?.allow);
   const block = compile(filter?.block);
-  return (title) => (allow.length === 0 || allow.some((t) => t(title))) && !block.some((t) => t(title));
+  return {
+    allowed: (title) => allow.length === 0 || allow.some((t) => t(title)),
+    blocked: (title) => block.some((t) => t(title)),
+  };
+}
+
+/** A test for whether an event title passes the filter. */
+export function compileFilter(filter: CalendarFilter | undefined): TitleTest {
+  const { allowed, blocked } = compileTests(filter);
+  return (title) => allowed(title) && !blocked(title);
 }
 
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -117,8 +127,10 @@ const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(
  * { "calendar.x": { events: [{ start, end, summary, ... }] } }.
  * Events from several calendars with the same title and start are shown once,
  * keeping the first location and description found. `filters` holds each
- * calendar's allow and block lists; an event one calendar filters out can
- * still show from another calendar that has it.
+ * calendar's allow and block lists. An event a calendar hides is hidden from
+ * every calendar that has it (same title and start), so a hide pattern works
+ * even when the event is also on another ticked calendar. An event left out
+ * only by a calendar's show-only list still shows from other calendars.
  */
 export function buildAgenda(
   response: unknown,
@@ -130,17 +142,29 @@ export function buildAgenda(
   const seen = new Map<string, AgendaEvent>();
   const today = midnight(now);
   if (typeof response !== "object" || response === null) return [];
+  const calendars = Object.entries(response as Record<string, { events?: RawEvent[] }>).map(
+    ([calendar, value]) => ({ calendar, events: value?.events ?? [], tests: compileTests(filters[calendar]) }),
+  );
+  const keyOf = (ev: RawEvent) => {
+    const parsed = ev.start && ev.summary ? parseStart(ev.start) : null;
+    return parsed ? { parsed, key: `${ev.summary}|${parsed.date.getTime()}` } : null;
+  };
 
-  for (const [calendar, value] of Object.entries(response as Record<string, { events?: RawEvent[] }>)) {
-    const passes = compileFilter(filters[calendar]);
-    for (const ev of value?.events ?? []) {
-      if (!ev.start || !ev.summary) continue;
-      if (!passes(ev.summary)) continue;
-      const parsed = parseStart(ev.start);
-      if (!parsed) continue;
+  const hidden = new Set<string>();
+  for (const { events, tests } of calendars) {
+    for (const ev of events) {
+      const k = keyOf(ev);
+      if (k && tests.blocked(ev.summary!)) hidden.add(k.key);
+    }
+  }
+
+  for (const { calendar, events, tests } of calendars) {
+    for (const ev of events) {
+      const k = keyOf(ev);
+      if (!k || hidden.has(k.key) || !tests.allowed(ev.summary!)) continue;
+      const { parsed, key } = k;
       // Multi-day events that started earlier show on today.
       const day = parsed.date < today ? today : midnight(parsed.date);
-      const key = `${ev.summary}|${parsed.date.getTime()}`;
       const location = text(ev.location);
       const description = plainText(ev.description);
       const dupe = seen.get(key);
@@ -151,7 +175,7 @@ export function buildAgenda(
       }
       const end = ev.end ? parseStart(ev.end)?.date ?? null : null;
       const event: AgendaEvent = {
-        title: ev.summary,
+        title: ev.summary!,
         calendar,
         start: parsed.date,
         end,

@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
@@ -44,6 +45,14 @@ export interface AppOptions {
   cartoBaseUrl?: string;
 }
 
+export const BUILD_HEADER = "x-hadash-build";
+
+function webBuildId(webDir: string | undefined): string {
+  const file = webDir ? path.join(webDir, "display.html") : "";
+  if (!file || !existsSync(file)) return "";
+  return createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 16);
+}
+
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const logs = new LogBuffer(2000, opts.logger ?? false);
   const logSettings = await loadLogSettings(opts.dataDir, opts.logLevel ?? "info");
@@ -62,9 +71,15 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     store.get().displays.map((d) => ({ id: d.id, name: d.name, kind: d.kind })),
   );
 
+  // Identifies the web build. display.html names the hashed bundles, so it
+  // changes with every build; a display that sees a new value reloads itself
+  // to pick up the new code instead of running the old bundle indefinitely.
+  const buildId = webBuildId(opts.webDir);
+
   app.get<{ Params: { id: string } }>("/api/displays/:id", async (req, reply) => {
     const pub = store.publicDisplay(req.params.id);
     if (!pub) return reply.code(404).send({ error: "Unknown display" });
+    if (buildId) reply.header(BUILD_HEADER, buildId);
     return pub;
   });
 

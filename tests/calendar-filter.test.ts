@@ -46,11 +46,25 @@ describe("calendar filters", () => {
       1,
       { "calendar.school": { allow: ["release", "/no school/"], block: [] }, "calendar.family": { allow: [], block: ["pizza"] } },
     );
-    // Staff meeting is filtered from school but still comes from family.
+    // Staff meeting is left out of school by its show-only list but still comes from family.
     expect(days[0]?.events.map((e) => [e.title, e.calendar])).toEqual([
       ["Early release", "calendar.school"],
       ["Staff meeting", "calendar.family"],
     ]);
+  });
+
+  it("hides an event from every calendar that has it once one calendar hides it", () => {
+    const now = new Date(2026, 11, 20, 9, 0);
+    const days = buildAgenda(
+      {
+        "calendar.school": { events: [{ start: "2026-12-21", end: "2026-12-22", summary: "Winter Break" }] },
+        "calendar.family": { events: [{ start: "2026-12-21", end: "2026-12-22", summary: "Winter Break" }, { start: "2026-12-21", summary: "Dinner" }] },
+      },
+      now,
+      3,
+      { "calendar.school": { allow: [], block: ["GPS –", "Board", "Break"] } },
+    );
+    expect(days.flatMap((d) => d.events.map((e) => e.title))).toEqual(["Dinner"]);
   });
 
   it("normalizes filters: only for chosen calendars, trimmed, valid and non-empty", () => {

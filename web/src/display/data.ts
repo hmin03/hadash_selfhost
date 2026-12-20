@@ -11,9 +11,14 @@ export function useDisplayConfig(id: string) {
   const [error, setError] = useState("");
   useEffect(() => {
     let cancelled = false;
+    let build: string | null = null;
     const load = () =>
       fetch(`/api/displays/${encodeURIComponent(id)}`)
         .then((r) => {
+          // The server was updated: reload so this display runs the new code.
+          const next = r.headers.get("x-hadash-build");
+          if (next && build && next !== build) window.location.reload();
+          if (next) build = next;
           if (r.status === 404) throw new Error(`No display named "${id}". Add it in /admin.`);
           if (!r.ok) throw new Error(`Server returned ${r.status}`);
           return r.json() as Promise<PublicDisplayConfig>;
