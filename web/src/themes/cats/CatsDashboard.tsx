@@ -307,7 +307,7 @@ function ControlButton(props: { tile: Tile; conn: Connection | null; onOpen: (en
 export function CatsDashboard(props: ThemeProps) {
   const { config, conn, entities, status, epoch } = props;
   const now = useNow();
-  const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch);
+  const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch, config.display.calendarFilters);
   const eventDetails = useEventDetails();
   const sheet = useControlSheet();
   const media: MediaContext = { displayId: props.id, entities, maPlayers: props.maPlayers, conn };

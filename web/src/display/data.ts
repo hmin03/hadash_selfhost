@@ -1,6 +1,6 @@
 import { subscribeEntities, type Connection, type HassEntities } from "home-assistant-js-websocket";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { buildAgenda, type AgendaDay } from "../../../shared/calendar.js";
+import { buildAgenda, type AgendaDay, type CalendarFilter } from "../../../shared/calendar.js";
 import type { PublicDisplayConfig } from "../../../shared/types.js";
 import type { ForecastDay } from "../../../shared/weather.js";
 import { connectDisplay, type ConnectionStatus } from "../lib/ha.js";
@@ -107,9 +107,16 @@ export function useForecast(conn: Connection | null, entityId: string, type: "da
 }
 
 /** Title-only agenda for the next `days` days, refreshed every 10 minutes. */
-export function useAgenda(conn: Connection | null, calendars: string[], days: number, epoch: number) {
+export function useAgenda(
+  conn: Connection | null,
+  calendars: string[],
+  days: number,
+  epoch: number,
+  filters: Record<string, CalendarFilter> = {},
+) {
   const [agenda, setAgenda] = useState<AgendaDay[] | null>(null);
   const key = calendars.join(",");
+  const filterKey = JSON.stringify(filters);
   useEffect(() => {
     if (!conn || calendars.length === 0) {
       setAgenda(null);
@@ -129,7 +136,7 @@ export function useAgenda(conn: Connection | null, calendars: string[], days: nu
           service_data: { start_date_time: start.toISOString(), end_date_time: end.toISOString() },
           return_response: true,
         });
-        if (!cancelled) setAgenda(buildAgenda(result.response, now, days));
+        if (!cancelled) setAgenda(buildAgenda(result.response, now, days, filters));
       } catch {
         /* keep the last agenda; try again on the next tick */
       }
@@ -140,7 +147,7 @@ export function useAgenda(conn: Connection | null, calendars: string[], days: nu
       cancelled = true;
       clearInterval(timer);
     };
-  }, [conn, key, days, epoch]);
+  }, [conn, key, days, epoch, filterKey]);
   return agenda;
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { MAX_FILTER_PATTERNS, patternError, type CalendarFilter } from "../../../shared/calendar.js";
 import type { MaPlayerChoice } from "../../../shared/media.js";
 import { defaultDisplay, type DisplayConfig, type DisplayKind, type MaterialGradient } from "../../../shared/types.js";
 import { api, type Catalog, type VikunjaProject } from "./api.js";
@@ -255,6 +256,26 @@ function DisplayEditor(props: {
             ))}
           </div>
         )}
+        {calendars.some((cal) => d.calendars.includes(cal.entity_id)) && (
+          <div class="cal-filters">
+            <div class="field-label">Event filters</div>
+            <p class="muted">
+              One pattern per line, matched against event titles and ignoring case. A plain word or phrase matches anywhere in
+              the title; write <code>/pattern/</code> for a regular expression, such as <code>/^(soccer|swim)\b/</code>. With
+              any Show only patterns, only matching events appear. Hide patterns always win.
+            </p>
+            {calendars
+              .filter((cal) => d.calendars.includes(cal.entity_id))
+              .map((cal) => (
+                <CalendarFilterEditor
+                  key={cal.entity_id}
+                  name={cal.name}
+                  filter={d.calendarFilters[cal.entity_id] ?? { allow: [], block: [] }}
+                  onChange={(f) => set({ calendarFilters: { ...d.calendarFilters, [cal.entity_id]: f } })}
+                />
+              ))}
+          </div>
+        )}
         <Field
           label="Look ahead"
           hint={d.kind === "frame" ? "The TV lists up to 4 events: today's first, then the next days." : "Days with no events are skipped after today."}
@@ -501,5 +522,67 @@ export function DisplaysTab(props: {
         <p class="muted">No displays yet.</p>
       )}
     </div>
+  );
+}
+
+/** Lines that are kept as typed, blanks included, so Enter adds a line while editing. Saving drops the blanks. */
+function PatternList(props: { label: string; hint: string; lines: string[]; onChange: (lines: string[]) => void }) {
+  const errors = props.lines
+    .map((line, i) => ({ line: i + 1, error: line.trim() ? patternError(line) : "" }))
+    .filter((e) => e.error);
+  const count = props.lines.filter((l) => l.trim()).length;
+  return (
+    <label>
+      <span class="field-label">{props.label}</span>
+      <textarea
+        rows={3}
+        value={props.lines.join("\n")}
+        placeholder={props.hint}
+        spellcheck={false}
+        onInput={(e) => {
+          const v = (e.target as HTMLTextAreaElement).value;
+          props.onChange(v === "" ? [] : v.split("\n"));
+        }}
+      />
+      {errors.map((e) => (
+        <span key={e.line} class="muted bad">Line {e.line}: {e.error}. It is ignored.</span>
+      ))}
+      {count > MAX_FILTER_PATTERNS && <span class="muted bad">Only the first {MAX_FILTER_PATTERNS} patterns are kept.</span>}
+    </label>
+  );
+}
+
+function filterSummary(f: CalendarFilter): string {
+  const n = (lines: string[]) => lines.filter((l) => l.trim() && !patternError(l)).length;
+  const allow = n(f.allow);
+  const block = n(f.block);
+  if (!allow && !block) return "All events";
+  return [allow && `${allow} show only`, block && `${block} hide`].filter(Boolean).join(" · ");
+}
+
+function CalendarFilterEditor(props: { name: string; filter: CalendarFilter; onChange: (f: CalendarFilter) => void }) {
+  const f = props.filter;
+  // Starts open when the calendar already has patterns.
+  const [open, setOpen] = useState(() => f.allow.some((l) => l.trim()) || f.block.some((l) => l.trim()));
+  return (
+    <details class="cal-filter" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary>
+        <strong>{props.name}</strong> <span class="muted">· {filterSummary(f)}</span>
+      </summary>
+      <div class="grid2">
+        <PatternList
+          label="Show only events matching"
+          hint={"Leave empty to show every event\nsoccer\n/^(swim|piano) lesson/"}
+          lines={f.allow}
+          onChange={(allow) => props.onChange({ ...f, allow })}
+        />
+        <PatternList
+          label="Hide events matching"
+          hint={"cancelled\n/^(busy|private)$/"}
+          lines={f.block}
+          onChange={(block) => props.onChange({ ...f, block })}
+        />
+      </div>
+    </details>
   );
 }

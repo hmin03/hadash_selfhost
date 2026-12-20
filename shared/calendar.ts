@@ -27,6 +27,63 @@ interface RawEvent {
   description?: string;
 }
 
+/**
+ * Which of a calendar's events a display shows, matched against each event's
+ * title. A pattern written as /pattern/ (flags optional) is a regular
+ * expression; anything else is a keyword found anywhere in the title. Both
+ * ignore case. With allow patterns, only events matching one of them show;
+ * events matching a block pattern never show.
+ */
+export interface CalendarFilter {
+  allow: string[];
+  block: string[];
+}
+
+export const MAX_FILTER_PATTERNS = 50;
+export const MAX_FILTER_PATTERN_LENGTH = 200;
+
+const REGEX_PATTERN = /^\/(.+)\/([a-z]*)$/s;
+
+/** Why a pattern can't be used, or "" when it can. */
+export function patternError(pattern: string): string {
+  const p = pattern.trim();
+  if (p.length > MAX_FILTER_PATTERN_LENGTH) return `Longer than ${MAX_FILTER_PATTERN_LENGTH} characters`;
+  const m = REGEX_PATTERN.exec(p);
+  if (!m) return "";
+  const flags = m[2] ?? "";
+  if (/[^imsu]/.test(flags)) return `Unsupported regex flag (use i, m, s or u)`;
+  try {
+    new RegExp(m[1] ?? "", flags);
+    return "";
+  } catch (e) {
+    // "Invalid regular expression: /(x/: Unterminated group" → "Unterminated group"
+    return e instanceof Error ? e.message.replace(/^Invalid regular expression: \/.*\/[a-z]*: /s, "") : "Not a valid regular expression";
+  }
+}
+
+/** A test for one pattern, or null when it is blank or invalid. */
+export function compilePattern(pattern: string): ((title: string) => boolean) | null {
+  const p = pattern.trim();
+  if (!p || patternError(p)) return null;
+  const m = REGEX_PATTERN.exec(p);
+  if (m) {
+    const flags = m[2] ?? "";
+    const re = new RegExp(m[1] ?? "", flags.includes("i") ? flags : `${flags}i`);
+    return (title) => re.test(title);
+  }
+  const needle = p.toLocaleLowerCase();
+  return (title) => title.toLocaleLowerCase().includes(needle);
+}
+
+/** A test for whether an event title passes the filter. */
+export function compileFilter(filter: CalendarFilter | undefined): (title: string) => boolean {
+  const compile = (list: string[] | undefined) =>
+    (list ?? []).map(compilePattern).filter((t): t is (title: string) => boolean => t !== null);
+  const allow = compile(filter?.allow);
+  const block = compile(filter?.block);
+  return (title) => (allow.length === 0 || allow.some((t) => t(title))) && !block.some((t) => t(title));
+}
+
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'", nbsp: " " };
@@ -59,17 +116,26 @@ const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(
  * `response` is the `response` field of calendar.get_events:
  * { "calendar.x": { events: [{ start, end, summary, ... }] } }.
  * Events from several calendars with the same title and start are shown once,
- * keeping the first location and description found.
+ * keeping the first location and description found. `filters` holds each
+ * calendar's allow and block lists; an event one calendar filters out can
+ * still show from another calendar that has it.
  */
-export function buildAgenda(response: unknown, now: Date, days: number): AgendaDay[] {
+export function buildAgenda(
+  response: unknown,
+  now: Date,
+  days: number,
+  filters: Record<string, CalendarFilter> = {},
+): AgendaDay[] {
   const byDay = new Map<number, AgendaEvent[]>();
   const seen = new Map<string, AgendaEvent>();
   const today = midnight(now);
   if (typeof response !== "object" || response === null) return [];
 
   for (const [calendar, value] of Object.entries(response as Record<string, { events?: RawEvent[] }>)) {
+    const passes = compileFilter(filters[calendar]);
     for (const ev of value?.events ?? []) {
       if (!ev.start || !ev.summary) continue;
+      if (!passes(ev.summary)) continue;
       const parsed = parseStart(ev.start);
       if (!parsed) continue;
       // Multi-day events that started earlier show on today.

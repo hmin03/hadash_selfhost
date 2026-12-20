@@ -7,6 +7,7 @@
 
 import { garageCompanions } from "./garage.js";
 import { thermostatCompanions } from "./thermostat.js";
+import type { CalendarFilter } from "./calendar.js";
 
 export const SECRET_MASK = "__hadash_secret_set__";
 
@@ -121,6 +122,8 @@ export interface DisplayConfig {
   garageDoors: string[];
   /** calendar.* entities shown on this display. */
   calendars: string[];
+  /** Allow and block lists for event titles, keyed by calendar entity id. */
+  calendarFilters: Record<string, CalendarFilter>;
   /** Show each event's location under its title in the calendar list. */
   showEventLocation: boolean;
   /** How many days of events the calendar looks ahead, today included (1–30). */
@@ -294,6 +297,7 @@ export function defaultDisplay(
     entityNames: {},
     garageDoors: [],
     calendars: [],
+    calendarFilters: {},
     showEventLocation: false,
     calendarDays: kind === "frame" ? 2 : 7,
     weatherEntity: "",

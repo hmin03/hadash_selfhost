@@ -332,7 +332,7 @@ export function BeetleDashboard(props: ThemeProps) {
   const beetle = daily.beetle;
   const [details, setDetails] = useState(false);
   const closeDetails = useMemo(() => () => setDetails(false), []);
-  const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch);
+  const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch, config.display.calendarFilters);
   const eventDetails = useEventDetails();
   const sheet = useControlSheet();
   const media: MediaContext = { displayId: props.id, entities, maPlayers: props.maPlayers, conn };
