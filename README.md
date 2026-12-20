@@ -115,9 +115,9 @@ When setup asks for the web URL, enter `http://<host>:8080/d/frame`. To change i
 
 ### Lenovo ThinkSmart View
 
-The **Smart display (ThinkSmart View)** type, with its `hub` theme, is laid out for the ThinkSmart View's 8" 800×1280 portrait screen. It shows only weather, room controls and alerts, and pops up the doorbell camera when a person is detected. There's no calendar, tasks or music.
+The **Smart display (ThinkSmart View)** type uses the same Material theme as the parent tablets, with its light/dark and gradient settings, laid out in one column for the ThinkSmart View's 8" 800×1280 portrait screen. It shows only weather, room controls and alerts, and pops up the doorbell camera when a person is detected. There's no calendar, tasks or music.
 
-1. On the admin page, under **Displays**, press **+ Add display**, give it an id such as `kitchen`, and set **Type** to **Smart display (ThinkSmart View)**. The theme switches to `hub`.
+1. On the admin page, under **Displays**, press **+ Add display**, give it an id such as `kitchen`, and set **Type** to **Smart display (ThinkSmart View)**. The theme switches to `material`; pick a **Gradient** as for the parent tablets.
 2. Pick the weather and weather alerts entities, the room controls, and the alert rules that should show on it (under **Alerts**). Smart home alerts and NWS weather alerts both show as banners across the top.
 3. Under **Doorbell camera**, the pop-up is on by default for this type: pick the go2rtc stream and Frigate's person sensor, as for the parent tablets.
 4. On the device, run Fully Kiosk Browser (or another kiosk browser) with the start URL `http://<host>:8080/d/<id>`, as in step 6 above. Keep Android System WebView up to date, since the kiosk browser draws the page with it.

@@ -16,6 +16,7 @@ import "@fontsource/roboto/300.css";
 import "./material.css";
 import { WeatherFx, isNightFromSun } from "../../display/WeatherFx.js";
 
+const NO_CALENDARS: string[] = [];
 const round = (n: unknown) => (typeof n === "number" ? Math.round(n) : null);
 
 function WeatherCard(props: { conn: Connection | null; entities: HassEntities; weatherEntity: string; alertsEntity: string }) {
@@ -216,14 +217,16 @@ export function MaterialDashboard(props: ThemeProps) {
   const { config, conn, entities, epoch, status } = props;
   const now = useNow(10_000);
   const { dark } = props;
-  const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch, config.display.calendarFilters);
+  const agenda = useAgenda(conn, config.display.kind === "hub" ? NO_CALENDARS : config.display.calendars, config.display.calendarDays, epoch, config.display.calendarFilters);
   const eventDetails = useEventDetails();
   const sheet = useControlSheet();
   const media: MediaContext = { displayId: props.id, entities, maPlayers: props.maPlayers, conn };
   const tiles = displayTiles(config.display, entities, props.maPlayers);
+  // The ThinkSmart View shows weather, room controls and alerts only, in one portrait column.
+  const hub = config.display.kind === "hub";
 
   return (
-    <div class={`m3 ${dark ? "m3--dark" : "m3--light"} m3--grad-${config.display.gradient ?? "aurora"}`}>
+    <div class={`m3 ${dark ? "m3--dark" : "m3--light"} m3--grad-${config.display.gradient ?? "aurora"} ${hub ? "m3--hub" : ""}`}>
       <header class="m3-top">
         <div>
           <div class="m3-clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>
@@ -250,13 +253,15 @@ export function MaterialDashboard(props: ThemeProps) {
 
       <main class="m3-grid">
         <WeatherCard conn={conn} entities={entities} weatherEntity={config.display.weatherEntity} alertsEntity={config.display.weatherAlertsEntity} />
-        <AgendaCard
-          agenda={agenda}
-          hasCalendars={config.display.calendars.length > 0}
-          now={now}
-          showLocation={config.display.showEventLocation}
-          tap={eventDetails.tap}
-        />
+        {!hub && (
+          <AgendaCard
+            agenda={agenda}
+            hasCalendars={config.display.calendars.length > 0}
+            now={now}
+            showLocation={config.display.showEventLocation}
+            tap={eventDetails.tap}
+          />
+        )}
         <section class="m3-card m3-controls">
           <h2 class="m3-title">Room</h2>
           {tiles.length === 0 ? (

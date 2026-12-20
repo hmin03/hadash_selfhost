@@ -10,7 +10,7 @@ const THEMES: Record<DisplayKind, string[]> = {
   kid: ["cats", "rpg", "beetle"],
   parent: ["material"],
   frame: ["frame"],
-  hub: ["hub"],
+  hub: ["material"],
   generic: ["material"],
 };
 

@@ -201,6 +201,24 @@
   .m3-grid { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; }
   .m3-controls { grid-column: span 2; }
 }
+/*
+ * Smart display (Lenovo ThinkSmart View, 8" 800×1280 portrait): no calendar,
+ * so weather sits above the room controls in one column, sized for the
+ * narrow screen. Turned sideways, they sit side by side.
+ */
+.m3--hub { font-size: clamp(15px, 3vw, 26px); padding: 1rem; gap: 0.8rem; }
+.m3--hub .m3-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0.8rem; }
+.m3--hub .m3-controls { grid-column: auto; }
+.m3--hub .m3-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; }
+/* Icon above the name, so names get the tile's full width three across. */
+.m3--hub .m3-tile-main { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+.m3--hub .m3-tile-text { max-width: 100%; }
+.m3--hub .m3-clock { font-size: 3.4em; }
+@media (orientation: landscape) {
+  .m3--hub { font-size: clamp(14px, 2.3vh, 22px); }
+  .m3--hub .m3-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); grid-template-rows: minmax(0, 1fr); }
+  .m3--hub .m3-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .m3-weather-icon { filter: drop-shadow(0 6px 16px var(--glow-soft)); }
 
 /* Event details sheet */

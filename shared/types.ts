@@ -13,7 +13,8 @@ export const SECRET_MASK = "__hadash_secret_set__";
 
 /**
  * What a display is. "hub" is a small landscape smart display such as the
- * Lenovo ThinkSmart View: weather, room controls, the doorbell pop-up and alerts only.
+ * Lenovo ThinkSmart View: the Material theme with weather, room controls,
+ * the doorbell pop-up and alerts only.
  */
 export type DisplayKind = "kid" | "parent" | "frame" | "hub" | "generic";
 

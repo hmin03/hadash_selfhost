@@ -116,7 +116,9 @@ function normalizeDisplay(v: unknown, legacy: boolean): DisplayConfig | null {
   const id = str(v.id);
   if (!DISPLAY_ID_RE.test(id)) return null;
   const kind = oneOf(v.kind, KINDS, "generic");
-  const base = defaultDisplay(id, str(v.name, id) || id, kind, str(v.theme) || "default");
+  // The ThinkSmart View briefly had its own "hub" theme; it now uses Material like the parent tablets.
+  const theme = str(v.theme) === "hub" ? "material" : str(v.theme);
+  const base = defaultDisplay(id, str(v.name, id) || id, kind, theme || "default");
   const doorbell = isObj(v.doorbell) ? v.doorbell : {};
   const schedule = isObj(v.themeSchedule) ? v.themeSchedule : {};
   const isProjectId = (p: unknown): p is number => typeof p === "number" && Number.isInteger(p) && p > 0;
