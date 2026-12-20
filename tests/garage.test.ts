@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
 import { doorStatus, openness, readGarageDoor } from "../web/src/display/garage.js";
-import { opensSheet, tapAction, toTile } from "../web/src/display/controls.js";
+import { coverAction, opensSheet, tapAction, toTile } from "../web/src/display/controls.js";
 import { defaultDisplay, displayEntityAllowlist, displayWatchList } from "../shared/types.js";
 import { normalizeConfig } from "../server/src/config/normalize.js";
 
@@ -55,13 +55,14 @@ describe("garage door", () => {
     expect(openness(g)).toBe(100);
   });
 
-  it("opens the sheet only for covers marked as garage doors", () => {
+  it("opens the sheet for every cover, garage door or not", () => {
     const states = ratgdo("closed", 0);
     const garage = toTile("cover.ratgdov25i_door", states["cover.ratgdov25i_door"], undefined, true);
     const shade = toTile("cover.ratgdov25i_door", states["cover.ratgdov25i_door"]);
     expect(opensSheet(garage)).toBe(true);
     expect(tapAction({} as never, garage)).toBeUndefined();
-    expect(opensSheet(shade)).toBe(false);
+    // Every cover opens the panel; its tile has quick up / stop / down buttons.
+    expect(opensSheet(shade)).toBe(true);
     expect(toTile("light.ratgdov25i_light", states["light.ratgdov25i_light"], undefined, true).garage).toBe(false);
   });
 
@@ -108,5 +109,21 @@ describe("garage door", () => {
       ],
     });
     expect(c.displays[0]?.garageDoors).toEqual(["cover.ratgdov25i_door"]);
+  });
+});
+
+describe("cover quick buttons", () => {
+  it("open, stop and close a cover from its tile, and know when it can stop", async () => {
+    const calls: unknown[] = [];
+    const conn = { sendMessagePromise: async (m: unknown) => void calls.push(m) } as never;
+    const blind = toTile("cover.office_blind", { entity_id: "cover.office_blind", state: "open", attributes: { supported_features: 15 } } as never);
+    const basic = toTile("cover.vent", { entity_id: "cover.vent", state: "closed", attributes: { supported_features: 3 } } as never);
+    expect(blind.canStop).toBe(true);
+    expect(basic.canStop).toBe(false);
+    await coverAction(conn, blind, "open");
+    await coverAction(conn, blind, "stop");
+    await coverAction(conn, blind, "close");
+    expect(calls.map((c) => (c as { service: string }).service)).toEqual(["open_cover", "stop_cover", "close_cover"]);
+    expect(coverAction(conn, toTile("light.x", undefined), "open")).toBeUndefined();
   });
 });

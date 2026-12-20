@@ -28,7 +28,12 @@ export interface Tile {
   garage: boolean;
   /** Cover position, 0 (closed) to 100 (open), when it reports one. */
   position: number | null;
+  /** A cover that can stop mid-travel (supports cover.stop_cover). */
+  canStop: boolean;
 }
+
+/** Home Assistant's CoverEntityFeature.STOP. */
+const COVER_STOP = 8;
 
 const TOGGLE_DOMAINS = new Set(["switch", "fan", "input_boolean", "automation", "siren", "humidifier"]);
 const ACTIVATE_DOMAINS = new Set(["scene", "script", "button", "input_button"]);
@@ -116,6 +121,7 @@ export function toTile(entityId: string, entity: HassEntity | undefined, alias?:
     domain,
     garage: garage && kind === "cover",
     position: kind === "cover" && typeof a.current_position === "number" ? a.current_position : null,
+    canStop: kind === "cover" && typeof a.supported_features === "number" && (a.supported_features & COVER_STOP) !== 0,
   };
 }
 
@@ -151,6 +157,7 @@ export function maTile(id: string, m: MaPlayerState | undefined, alias?: string)
     domain: "media_player",
     garage: false,
     position: null,
+    canStop: false,
   };
 }
 
@@ -161,9 +168,20 @@ export function displayTiles(display: DisplayConfig, entities: HassEntities, maP
   );
 }
 
-/** Tiles whose tap opens a control sheet (thermostat, garage door, media player) instead of acting. */
+/**
+ * Tiles whose tap opens a control sheet instead of acting: thermostats,
+ * covers (blinds, shades, garage doors), and media players. Covers also get
+ * quick up / stop / down buttons on the tile (see coverAction).
+ */
 export function opensSheet(tile: Tile): boolean {
-  return tile.kind === "climate" || tile.garage || tile.kind === "media";
+  return tile.kind === "climate" || tile.kind === "cover" || tile.kind === "media";
+}
+
+/** A cover tile's quick buttons: open (up), stop, or close (down). */
+export function coverAction(conn: Connection, tile: Tile, action: "open" | "stop" | "close") {
+  if (tile.kind !== "cover" || tile.unavailable) return;
+  const service = action === "open" ? "open_cover" : action === "close" ? "close_cover" : "stop_cover";
+  return callService(conn, "cover", service, undefined, { entity_id: tile.entityId });
 }
 
 /**
