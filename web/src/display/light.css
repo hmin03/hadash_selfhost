@@ -1,0 +1,150 @@
+/*
+ * Light controls sheet. Like the garage and thermostat sheets it sits on the
+ * event sheet's classes (ev-backdrop, ev-sheet, ev-close, ev-sheet-title), so
+ * each theme's colours carry over; everything here draws from currentColor,
+ * plus --lt-glow, the light's own colour while it's on.
+ */
+.lt-sheet {
+  --lt-glow: #ffd27a;
+  --lt-radius: 14px;
+  width: min(42rem, 100%);
+  gap: 1.1rem;
+}
+.lt-sheet button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.lt-sheet button:disabled { cursor: default; opacity: 0.4; }
+
+.lt-head { display: flex; align-items: center; gap: 1rem; padding-right: 2rem; }
+.lt-head-text { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.lt-head .ev-sheet-title { padding-right: 0; }
+.lt-state { opacity: 0.7; }
+.lt-sheet .lt-power {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.1s ease;
+}
+.lt-power svg { width: 2rem; height: 2rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.lt-sheet .lt-power.is-on { background: var(--lt-glow); border-color: var(--lt-glow); color: #1c1b1f; box-shadow: 0 0 1.4rem color-mix(in srgb, var(--lt-glow) 70%, transparent); }
+.lt-sheet .lt-power:active:not(:disabled) { transform: scale(0.94); }
+
+.lt-row, .lt-section { display: flex; flex-direction: column; gap: 0.45rem; margin: 0; }
+.lt-row-label { margin: 0; font-size: 0.85em; font-weight: 600; opacity: 0.65; text-transform: uppercase; letter-spacing: 0.06em; }
+.lt-row-label strong { opacity: 1; margin-left: 0.3em; }
+
+.lt-slider {
+  position: relative;
+  height: 3.2rem;
+  border-radius: var(--lt-radius);
+  border: 2px solid color-mix(in srgb, currentColor 22%, transparent);
+  background: var(--lt-track);
+  background-origin: border-box;
+  overflow: hidden;
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+}
+.lt-slider.is-disabled { opacity: 0.4; cursor: default; }
+.lt-slider:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.lt-slider-fill { position: absolute; inset: 0 auto 0 0; }
+.lt-slider-thumb {
+  position: absolute;
+  top: 0.35rem;
+  bottom: 0.35rem;
+  width: 0.45rem;
+  margin-left: -0.225rem;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.35);
+}
+
+.lt-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; padding: 0.3rem; border-radius: calc(var(--lt-radius) + 0.3rem); background: color-mix(in srgb, currentColor 8%, transparent); }
+.lt-sheet .lt-tabs button { padding: 0.6rem; border: none; border-radius: var(--lt-radius); background: transparent; font-weight: 600; }
+.lt-sheet .lt-tabs button.is-on { background: color-mix(in srgb, var(--lt-glow) 45%, transparent); }
+
+.lt-white { display: flex; flex-direction: column; gap: 0.8rem; }
+
+.lt-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.lt-sheet .lt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.95rem;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  background: transparent;
+  font-weight: 600;
+}
+.lt-sheet .lt-chip.is-on { border-color: var(--lt-glow); background: color-mix(in srgb, var(--lt-glow) 30%, transparent); }
+.lt-chip-dot { width: 1.1rem; height: 1.1rem; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25); }
+/* Effect lists can run to a hundred names (WLED); scroll them. */
+.lt-effects { max-height: 9.5rem; overflow-y: auto; padding: 0.1rem; }
+
+.lt-color { display: flex; align-items: center; gap: 1.4rem; }
+.lt-wheel {
+  position: relative;
+  flex: none;
+  width: min(15rem, 55vw, 34vh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, #fff, rgb(255 255 255 / 0) 100%),
+    conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+  box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 22%, transparent);
+  touch-action: none;
+  cursor: crosshair;
+}
+.lt-wheel.is-disabled { opacity: 0.4; cursor: default; }
+.lt-wheel-dot {
+  position: absolute;
+  width: 1.8rem;
+  height: 1.8rem;
+  margin: -0.9rem 0 0 -0.9rem;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.4), 0 0.2rem 0.6rem rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+.lt-swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.7rem; flex: 1; }
+.lt-sheet .lt-swatch {
+  aspect-ratio: 1;
+  min-width: 2.8rem;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, currentColor 18%, transparent);
+  transition: transform 0.1s ease;
+}
+.lt-sheet .lt-swatch.is-on { border-color: currentColor; transform: scale(1.08); }
+.lt-sheet .lt-swatch:active:not(:disabled) { transform: scale(0.92); }
+
+@media (max-width: 34rem) {
+  .lt-color { flex-direction: column; }
+  .lt-swatches { width: 100%; grid-template-columns: repeat(8, 1fr); gap: 0.4rem; }
+  .lt-sheet .lt-swatch { min-width: 0; }
+}
+
+/* Tiles: a long press opens the sheet, so don't let the browser select text or show its own menu. */
+.lt-pressable { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+
+/* Per-theme touches. */
+.rpg .lt-sheet { --lt-radius: 0; }
+.rpg .lt-sheet .lt-power, .rpg .lt-sheet .lt-chip, .rpg .lt-slider-thumb { border-radius: 0; }
+.rpg .lt-row-label { color: var(--rpg-dim); opacity: 1; }
+.m3 .lt-sheet { --lt-radius: 16px; }
+.m3 .lt-row-label { color: var(--primary); opacity: 1; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.cats .lt-sheet { --lt-radius: 18px; }
+.cats .lt-row-label { color: var(--cats-dim); opacity: 1; }
+.bt .lt-sheet { --lt-radius: 12px; }
+.bt .lt-sheet .lt-power, .bt .lt-sheet .lt-chip, .bt .lt-slider { border-color: var(--edge, currentColor); }
+
+/* Short landscape tablets (1024×600): tighten so the whole sheet fits. */
+@media (max-height: 40rem) {
+  .lt-sheet { gap: 0.75rem; }
+  .lt-slider { height: 2.7rem; }
+  .lt-sheet .lt-power { width: 3.2rem; height: 3.2rem; }
+  .lt-swatches { gap: 0.5rem; }
+  .lt-sheet .lt-swatch { min-width: 0; width: min(100%, 4rem); justify-self: center; }
+}

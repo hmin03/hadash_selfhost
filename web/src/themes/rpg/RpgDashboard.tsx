@@ -8,6 +8,7 @@ import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { CoverButtons } from "../../display/CoverButtons.js";
 import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
+import { useLongPress } from "../../display/longPress.js";
 import { TaskDetails, useTaskDetails } from "../../display/TaskDetails.js";
 import { WeatherAlertDetails, useWeatherAlertDetails, type WeatherAlertTap } from "../../display/WeatherAlertDetails.js";
 import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
@@ -230,6 +231,8 @@ function ControlButton(props: { tile: Tile; conn: Connection | null; onOpen: (en
   const { tile, conn } = props;
   const mini = useMini(tile, props.media);
   const [busy, setBusy] = useState(false);
+  // Lights: a long press opens the light controls sheet.
+  const longPress = useLongPress(tile.kind === "light" ? () => props.onOpen(tile.entityId) : undefined);
   const press = () => {
     if (opensSheet(tile)) return props.onOpen(tile.entityId);
     if (!conn || busy) return;
@@ -254,7 +257,12 @@ function ControlButton(props: { tile: Tile; conn: Connection | null; onOpen: (en
   }
   return (
     <div class={`rpg-ctl ${tile.active ? "is-on" : ""} ${tile.unavailable ? "is-off" : ""} ${busy ? "is-busy" : ""}`}>
-      <button type="button" class="rpg-ctl-main" onClick={press} disabled={tile.kind === "readonly" || tile.unavailable}>
+      <button
+        type="button"
+        class={`rpg-ctl-main ${tile.kind === "light" ? "lt-pressable" : ""}`}
+        {...longPress.handlers}
+        onClick={() => !longPress.consumed() && press()}
+        disabled={tile.kind === "readonly" || tile.unavailable}>
         <ControlSprite domain={tile.domain} dim={!tile.active && tile.kind !== "activate" && tile.kind !== "readonly"} size="2.4rem" />
         <span class="rpg-ctl-name">{tile.name}</span>
         <span class="rpg-ctl-state">
