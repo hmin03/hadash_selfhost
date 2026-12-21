@@ -8,6 +8,7 @@ import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../
 import { WeatherAlertDetails, useWeatherAlertDetails, type WeatherAlertTap } from "../../display/WeatherAlertDetails.js";
 import { CoverButtons } from "../../display/CoverButtons.js";
 import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
+import { useLongPress } from "../../display/longPress.js";
 import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
 import { dashboardTitle } from "../../../../shared/types.js";
@@ -147,6 +148,8 @@ function ControlTile(props: { tile: Tile; conn: Connection | null; onOpen: (enti
   const { tile, conn } = props;
   const mini = useMini(tile, props.media);
   const [pressed, setPressed] = useState(false);
+  // Lights: a long press opens the light controls sheet.
+  const longPress = useLongPress(tile.kind === "light" ? () => props.onOpen(tile.entityId) : undefined);
   const press = () => {
     if (opensSheet(tile)) return props.onOpen(tile.entityId);
     if (!conn) return;
@@ -179,7 +182,12 @@ function ControlTile(props: { tile: Tile; conn: Connection | null; onOpen: (enti
   }
   return (
     <div class={`m3-tile ${tile.active ? "is-on" : ""} ${tile.unavailable ? "is-unavailable" : ""} ${pressed ? "is-pressed" : ""}`}>
-      <button type="button" class="m3-tile-main" onClick={press} disabled={tile.kind === "readonly" || tile.unavailable}>
+      <button
+        type="button"
+        class={`m3-tile-main ${tile.kind === "light" ? "lt-pressable" : ""}`}
+        {...longPress.handlers}
+        onClick={() => !longPress.consumed() && press()}
+        disabled={tile.kind === "readonly" || tile.unavailable}>
         <span class="m3-tile-icon">
           <ControlGlyph domain={tile.domain} />
         </span>
