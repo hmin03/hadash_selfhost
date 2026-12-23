@@ -54,13 +54,54 @@ function kindFor(domain: string): TileKind {
   return "readonly";
 }
 
-function formatAttribute(raw: unknown): string {
-  if (raw === undefined || raw === null || raw === "") return "—";
-  if (typeof raw === "number") return String(raw);
+/** Fields that best describe an object in a list attribute, such as a calendar event. */
+const LABEL_KEYS = ["friendly_name", "name", "title", "summary", "message", "label", "event"];
+
+/** Plain text for one attribute value. Lists are joined; objects show their name, or their fields. */
+function plainText(raw: unknown): string {
+  if (raw === undefined || raw === null) return "";
   if (typeof raw === "boolean") return raw ? "True" : "False";
-  if (typeof raw === "string") return titleCase(raw);
-  if (Array.isArray(raw)) return raw.length ? raw.join(", ") : "—";
-  return JSON.stringify(raw);
+  if (Array.isArray(raw)) return raw.map(plainText).filter(Boolean).join(", ");
+  if (typeof raw === "object") {
+    const o = raw as Record<string, unknown>;
+    const key = LABEL_KEYS.find((k) => typeof o[k] === "string" && o[k]);
+    if (key) return String(o[key]);
+    return Object.entries(o)
+      .map(([k, v]) => [k.replace(/_/g, " "), plainText(v)])
+      .filter(([, v]) => v)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join(", ");
+  }
+  return String(raw);
+}
+
+/**
+ * The unit to put after a numeric attribute. Home Assistant sends attributes
+ * without units, so this goes by the names its integrations use.
+ */
+function attributeUnit(domain: string, attr: string, a: Record<string, unknown>): string {
+  // Weather entities name their units: temperature_unit, wind_speed_unit and so on.
+  const own = a[`${attr}_unit`];
+  if (typeof own === "string" && own) return own.startsWith("°") || own === "%" ? own : ` ${own}`;
+  if (/(^|_)(battery|battery_level|percentage)$/.test(attr)) return "%";
+  // Absolute humidity is a weight per volume, not a percentage.
+  if (/(^|_)humidity$/.test(attr) && !attr.includes("absolute")) return "%";
+  if (domain === "cover" && /^current_(tilt_)?position$/.test(attr)) return "%";
+  if (/color_temp_kelvin$/.test(attr)) return " K";
+  if (/(^|_)temperature$/.test(attr) || /^(target_temp_(low|high)|min_temp|max_temp)$/.test(attr)) return "°";
+  return "";
+}
+
+function formatAttribute(domain: string, attr: string, a: Record<string, unknown>): string {
+  const raw = a[attr];
+  const numeric = typeof raw === "number" || (typeof raw === "string" && raw.trim() !== "" && Number.isFinite(Number(raw)));
+  if (numeric) {
+    // HA stores light brightness as 0-255; the rest of the dashboard shows a percentage.
+    if (domain === "light" && attr === "brightness") return `${Math.round((Number(raw) / 255) * 100)}%`;
+    return `${raw}${attributeUnit(domain, attr, a)}`;
+  }
+  const text = plainText(raw);
+  return text ? titleCase(text) : "—";
 }
 
 /**
@@ -117,8 +158,9 @@ export function toTile(entityId: string, entity: HassEntity | undefined, alias?:
 
   const customState = Boolean(attrName);
   if (customState && !unavailable) {
-    const raw = attrName === "state" ? state : a[attrName];
-    stateText = formatAttribute(raw);
+    // "state" is the entity's own state; read-only tiles already show it with its unit.
+    if (attrName !== "state") stateText = formatAttribute(domain, attrName, a);
+    else if (kind !== "readonly") stateText = titleCase(state);
   }
 
   const brightness =

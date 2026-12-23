@@ -159,7 +159,7 @@ export function EntityPicker(props: {
                       }}
                     />
                     <datalist id={`${attrListPrefix}-${i}`}>
-                      {(byId.get(id)?.attributes ?? []).map((attr) => (
+                      {["state", ...(byId.get(id)?.attributes ?? []).filter((attr) => attr !== "state")].map((attr) => (
                         <option key={attr} value={attr} />
                       ))}
                     </datalist>
