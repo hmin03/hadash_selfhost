@@ -53,6 +53,9 @@ export const CONTROL_DOMAINS = [
   "button",
 ];
 
+/** Values every entity can show that aren't in its attributes. */
+const BUILT_IN_VALUES = ["state", "last_changed"];
+
 /**
  * Ordered multi-select of entities. Suggests the display's area first and
  * lets you search everything else.
@@ -149,7 +152,7 @@ export function EntityPicker(props: {
                       value={props.attributes[id] ?? ""}
                       placeholder="Attribute (default state)"
                       aria-label={`Attribute to display for ${id}`}
-                      title="Optional Home Assistant attribute (or 'state') to display on the tile instead of its default state."
+                      title="Optional Home Assistant attribute (or 'state' or 'last_changed') to display on the tile instead of its default state."
                       onInput={(e) => {
                         const next = { ...props.attributes };
                         const v = (e.target as HTMLInputElement).value;
@@ -159,7 +162,7 @@ export function EntityPicker(props: {
                       }}
                     />
                     <datalist id={`${attrListPrefix}-${i}`}>
-                      {["state", ...(byId.get(id)?.attributes ?? []).filter((attr) => attr !== "state")].map((attr) => (
+                      {[...BUILT_IN_VALUES, ...(byId.get(id)?.attributes ?? []).filter((attr) => !BUILT_IN_VALUES.includes(attr))].map((attr) => (
                         <option key={attr} value={attr} />
                       ))}
                     </datalist>
