@@ -104,10 +104,24 @@ function formatAttribute(domain: string, attr: string, a: Record<string, unknown
   return text ? titleCase(text) : "—";
 }
 
+/** How long ago an ISO time was, for a tile: "Just now", "5 min ago", "3 hr ago", "2 days ago". */
+export function timeAgo(iso: string | undefined, nowMs = Date.now()): string {
+  const then = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(then)) return "—";
+  // A tablet's clock can run behind Home Assistant's, so never go negative.
+  const min = Math.floor(Math.max(0, nowMs - then) / 60_000);
+  if (min < 1) return "Just now";
+  if (min < 60) return `${min} min ago`;
+  const hours = Math.floor(min / 60);
+  if (hours < 24) return `${hours} hr ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "1 day ago" : `${days} days ago`;
+}
+
 /**
  * Build a tile. `alias` is the admin-set display name; when blank the tile
  * uses Home Assistant's friendly name. `attribute`, when set, shows that
- * single attribute (or "state") as the tile's state text.
+ * single attribute (or "state" or "last_changed") as the tile's state text.
  */
 export function toTile(entityId: string, entity: HassEntity | undefined, alias?: string, garage = false, attribute?: string): Tile {
   const domain = entityId.split(".")[0] ?? "";
@@ -159,7 +173,9 @@ export function toTile(entityId: string, entity: HassEntity | undefined, alias?:
   const customState = Boolean(attrName);
   if (customState && !unavailable) {
     // "state" is the entity's own state; read-only tiles already show it with its unit.
-    if (attrName !== "state") stateText = formatAttribute(domain, attrName, a);
+    // "last_changed" isn't an attribute either: it's when the state last changed.
+    if (attrName === "last_changed") stateText = timeAgo(entity?.last_changed);
+    else if (attrName !== "state") stateText = formatAttribute(domain, attrName, a);
     else if (kind !== "readonly") stateText = titleCase(state);
   }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HassEntity } from "home-assistant-js-websocket";
-import { displayTiles, tileValue, toTile } from "../web/src/display/controls.js";
+import { displayTiles, tileValue, timeAgo, toTile } from "../web/src/display/controls.js";
 import { defaultDisplay } from "../shared/types.js";
 
 const lamp = {
@@ -66,6 +66,22 @@ describe("control tile attributes", () => {
 
   it("keeps a sensor's unit when showing its state", () => {
     expect(value("sensor.outdoor", "58.4", { unit_of_measurement: "°F" }, "state")).toBe("58.4 °F");
+  });
+
+  it("shows how long ago the state last changed", () => {
+    const now = Date.parse("2026-12-23T12:00:00Z");
+    const ago = (sec: number) => timeAgo(new Date(now - sec * 1000).toISOString(), now);
+    expect(ago(-30)).toBe("Just now");
+    expect(ago(59)).toBe("Just now");
+    expect(ago(60)).toBe("1 min ago");
+    expect(ago(59 * 60)).toBe("59 min ago");
+    expect(ago(60 * 60)).toBe("1 hr ago");
+    expect(ago(24 * 3600)).toBe("1 day ago");
+    expect(ago(49 * 3600)).toBe("2 days ago");
+    expect(timeAgo(undefined, now)).toBe("—");
+
+    const door = { ...lamp, last_changed: new Date(Date.now() - 5 * 60_000 - 1000).toISOString() } as HassEntity;
+    expect(tileValue(toTile("light.lamp", door, undefined, false, "last_changed"))).toBe("5 min ago");
   });
 
   it("shows lists and objects as readable text", () => {
