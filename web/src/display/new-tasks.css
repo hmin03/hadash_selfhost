@@ -1,0 +1,38 @@
+/* The new-task announcement's layout. Each theme adds its look and its animation in its own new-tasks.css.
+   Resting styles are the finished picture, so it still reads with animations off.
+   It sits above the detail sheets (40) and below the doorbell (50). */
+.nt {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem 1.25rem;
+  overflow: hidden;
+  transition: opacity 0.4s ease;
+  animation: ev-fade 0.25s ease;
+}
+.nt.is-leaving { opacity: 0; }
+.nt-backdrop { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+/* A pulsing alert would let the dashboard show through it. */
+.nt > [role="alert"] > * { animation: none; }
+.nt-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.nt-art { position: relative; flex: none; height: clamp(8rem, 34vh, 19rem); aspect-ratio: 1.2; }
+.nt-card { position: relative; box-sizing: border-box; width: min(38rem, 100%); min-height: 0; display: flex; flex-direction: column; gap: 0.6rem; text-align: center; }
+.nt .nt-title { margin: 0; font-size: 2.3em; line-height: 1.05; }
+.nt .nt-sub { margin: 0; font-size: 1.1em; }
+.nt .nt-list { min-height: 3.2rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.5rem; }
+.nt-task { display: flex; align-items: center; gap: 0.7rem; text-align: left; font-size: 1.25em; }
+.nt-bullet { flex: none; display: grid; }
+.nt-task-title { min-width: 0; overflow-wrap: anywhere; }
+.nt-due { margin-left: auto; flex: none; font-size: 0.75em; }
+.nt .nt-ok { flex: none; align-self: center; margin-top: 0.3rem; padding: 0.7rem 2.2rem; font-size: 1.45em; font-weight: 700; }
+.nt-ok:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+
+/* Short landscape screens: art beside the card. */
+@media (orientation: landscape) and (max-height: 640px) {
+  .nt-stage { flex-direction: row; gap: 1.5rem; }
+  .nt-art { height: min(48vh, 30vw); }
+  .nt-card { max-height: 100%; flex: 0 1 34rem; }
+}

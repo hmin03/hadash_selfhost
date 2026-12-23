@@ -4,6 +4,7 @@ import { agendaDayLabel, type AgendaDay } from "../../../../shared/calendar.js";
 import { dashboardTitle, type PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon, type ForecastDay } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, tileValue, type Tile } from "../../display/controls.js";
+import { RpgNewTasks } from "./NewTasks.js";
 import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { CoverButtons } from "../../display/CoverButtons.js";
@@ -12,7 +13,8 @@ import { useLongPress } from "../../display/longPress.js";
 import { TaskDetails, useTaskDetails } from "../../display/TaskDetails.js";
 import { WeatherAlertDetails, useWeatherAlertDetails, type WeatherAlertTap } from "../../display/WeatherAlertDetails.js";
 import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
-import { useAgenda, useForecast, useNow, useTasks, type Task } from "../../display/data.js";
+import { useAgenda, useForecast, useDisplayTasks, useNow, type DisplayTasks, type Task } from "../../display/data.js";
+import { useNewTasks } from "../../display/NewTasks.js";
 import type { ThemeProps } from "../../display/theme.js";
 import { Bursts, DarkWorld, LevelUp, type Burst } from "./effects.js";
 import { ControlSprite, HEART, Pixel, WeatherSprite } from "./pixels.js";
@@ -123,9 +125,8 @@ function WeatherBox(props: { config: PublicDisplayConfig; conn: Connection | nul
   );
 }
 
-function QuestBox(props: { id: string; config: PublicDisplayConfig; onComplete: (el: HTMLElement, all: boolean) => void }) {
-  const enabled = props.config.hasVikunja && props.config.display.vikunjaProjectIds.length > 0;
-  const { tasks, error, toggle } = useTasks(props.id, enabled);
+function QuestBox(props: { list: DisplayTasks; onComplete: (el: HTMLElement, all: boolean) => void }) {
+  const { enabled, tasks, error, toggle } = props.list;
   const details = useTaskDetails();
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -297,6 +298,8 @@ export function RpgDashboard(props: ThemeProps) {
   const now = useNow();
   const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch, config.display.calendarFilters);
   const eventDetails = useEventDetails();
+  const list = useDisplayTasks(props.id, config);
+  const { fresh, confirm } = useNewTasks(props.id, list.tasks);
   const weatherAlerts = parseWeatherAlerts(config.display.weatherAlertsEntity ? entities[config.display.weatherAlertsEntity] : undefined);
   const alertDetails = useWeatherAlertDetails(weatherAlerts);
   const sheet = useControlSheet();
@@ -316,6 +319,16 @@ export function RpgDashboard(props: ThemeProps) {
   };
   const time = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const [hh, mm] = time.split(":");
+
+  const banners = props.alerts.length > 0 && (
+    <div class="rpg-alerts" role="alert">
+      {props.alerts.map((a) => (
+        <p key={a.ruleId} class={`rpg-alert rpg-alert--${a.severity}`}>
+          <Pixel rows={HEART} size="1rem" /> {a.message}
+        </p>
+      ))}
+    </div>
+  );
 
   return (
     <div class={`rpg ${props.dark ? "" : "rpg--light"} ${shake ? "is-shaking" : ""}`} onAnimationEnd={(e) => e.target === e.currentTarget && setShake(0)}>
@@ -339,19 +352,11 @@ export function RpgDashboard(props: ThemeProps) {
         <div class="rpg-date">{now.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }).toUpperCase()}</div>
       </header>
 
-      {props.alerts.length > 0 && (
-        <div class="rpg-alerts" role="alert">
-          {props.alerts.map((a) => (
-            <p key={a.ruleId} class={`rpg-alert rpg-alert--${a.severity}`}>
-              <Pixel rows={HEART} size="1rem" /> {a.message}
-            </p>
-          ))}
-        </div>
-      )}
+      {banners}
 
       <main class="rpg-main">
         <WeatherBox config={config} conn={conn} entities={entities} alertTap={alertDetails.tap} />
-        <QuestBox id={props.id} config={config} onComplete={onComplete} />
+        <QuestBox list={list} onComplete={onComplete} />
         <ScheduleBox
           agenda={agenda}
           hasCalendars={config.display.calendars.length > 0}
@@ -374,6 +379,8 @@ export function RpgDashboard(props: ThemeProps) {
       {sheet.open && <ControlSheet displayId={props.id} entityId={sheet.open} tiles={tiles} entities={entities} maPlayers={props.maPlayers} conn={conn} onClose={sheet.close} />}
       <Bursts bursts={bursts} />
       {levelUp && <LevelUp onDone={() => setLevelUp(false)} />}
+
+      {fresh.length > 0 && <RpgNewTasks tasks={fresh} onConfirm={confirm} alerts={banners} />}
 
       {status.state !== "connected" && (
         <div class="rpg-conn">{status.state === "connecting" ? "* Connecting..." : `* ${status.message}`}</div>

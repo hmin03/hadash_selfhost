@@ -1,0 +1,70 @@
+/* New tasks: the beetle of the day flies in carrying the card on two strings. */
+.bt .nt { background: rgb(35 48 27 / 0.5); }
+.bt--dark .nt { background: rgb(0 0 0 / 0.62); }
+.bt .nt-stage { animation: bnt-fly 1.5s cubic-bezier(0.3, 0.6, 0.35, 1) backwards; }
+@keyframes bnt-fly {
+  0% { transform: translate(-105vw, 25vh) rotate(16deg); }
+  55% { transform: translate(6vw, -7vh) rotate(-7deg); }
+  78% { transform: translate(-2vw, 2vh) rotate(3deg); }
+  100% { transform: none; }
+}
+.bt .nt.is-leaving .nt-stage { transform: translate(60vw, -70vh) rotate(18deg); transition: transform 0.45s ease-in; }
+.bt .nt-card {
+  padding: 1.2rem 1.5rem 1.4rem;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--sun) 22%, transparent) 0.16rem, transparent 0.2rem) 0 0 / 1.3rem 1.3rem,
+    var(--card);
+  border: 4px solid var(--edge);
+  border-radius: 1.8rem;
+  box-shadow: 0.5rem 0.5rem 0 var(--shade);
+}
+.bt .nt-title { font-weight: 700; }
+.bt .nt-sub { font-weight: 600; color: var(--ink-2); }
+.bt .nt-list { padding: 0.3rem 0.4rem; }
+/* Stickers slapped on one by one, a little crooked. */
+.bt .nt-task {
+  padding: 0.5rem 0.9rem;
+  font-weight: 600;
+  background: var(--sun-2);
+  border: 3px solid var(--edge);
+  border-radius: 1rem;
+  box-shadow: 0.2rem 0.22rem 0 var(--shade);
+  rotate: -0.7deg;
+  animation: bnt-stick 0.35s calc(1.5s + var(--i) * 0.16s) cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+.bt .nt-task:nth-child(even) { rotate: 0.7deg; background: var(--sky-2); }
+@keyframes bnt-stick { from { transform: scale(0.5) rotate(-5deg); opacity: 0; } }
+.bnt-new { padding: 0 0.6em; font-size: 0.7em; font-weight: 700; color: var(--line); background: var(--coral); border: 2px solid var(--edge); border-radius: 999px; rotate: -6deg; }
+.bt .nt-due { padding: 0 0.6rem; border: 2px solid var(--edge); border-radius: 999px; background: var(--card); color: var(--ink); font-weight: 600; }
+.bt .nt-due.is-overdue { background: var(--coral); color: var(--line); }
+.bt .nt-ok {
+  padding: 0.55rem 2rem 0.65rem;
+  color: var(--line);
+  background: var(--leaf);
+  border: 3px solid var(--edge);
+  border-radius: 999px;
+  box-shadow: 0.25rem 0.3rem 0 var(--shade);
+  animation: bnt-stick 0.35s 1.8s cubic-bezier(0.34, 1.56, 0.64, 1) backwards, bnt-nudge 2.6s 3s ease-in-out infinite;
+}
+.bt .nt-ok:active { translate: 0.2rem 0.25rem; box-shadow: 0.05rem 0.05rem 0 var(--shade); }
+@keyframes bnt-nudge { 0%, 75%, 100% { transform: none; } 85% { transform: scale(1.07) rotate(-2deg); } }
+
+.bnt-flyer { position: absolute; inset: 0; }
+.bnt-strings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke: var(--edge); stroke-width: 4; }
+.bnt-hover { position: absolute; inset: 0; display: grid; place-items: center; animation: bnt-hover 2.2s ease-in-out infinite; }
+@keyframes bnt-hover { 25% { transform: translate(1.5%, -3%) rotate(3deg); } 75% { transform: translate(-1.5%, -2%) rotate(-3deg); } }
+.bnt-wings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.bnt-wing { fill: rgb(214 240 255 / 0.8); stroke: var(--edge); stroke-width: 3; stroke-linejoin: round; transform-origin: 0 0; animation: bnt-flap 0.13s linear infinite alternate; }
+@keyframes bnt-flap { from { transform: rotate(-16deg) scaleY(1); } to { transform: rotate(14deg) scaleY(0.72); } }
+.bt .bnt-beetle { height: 92%; min-height: 0; }
+
+.bnt-leaf { position: absolute; top: -3.5rem; width: 2.4rem; height: 2.4rem; animation: bnt-leaf 9s calc(0.9s + var(--n) * 0.85s) linear infinite backwards; }
+@keyframes bnt-leaf {
+  25% { transform: translate(var(--dx), 28vh) rotate(110deg); }
+  50% { transform: translate(0, 56vh) rotate(170deg); }
+  75% { transform: translate(var(--dx), 84vh) rotate(290deg); }
+  100% { transform: translate(0, 115vh) rotate(360deg); }
+}
+
+/* Beside the card there is nothing below for the strings to hold. */
+@media (orientation: landscape) and (max-height: 640px) { .bnt-strings { display: none; } }

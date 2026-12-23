@@ -157,6 +157,8 @@ Doorbell: enable it per display under **Displays**, pick Frigate's person sensor
 
 Kid themes: `cats` (cartoon cats, the default for kidS), `rpg` (pixel-art RPG) and `beetle`. An existing install keeps whatever theme a display already has, so switch kidS to `cats` under **Displays** to try it.
 
+New tasks: when a task joins a kid theme's list, a full-screen animation announces it: a cat in a delivery box, a treasure chest of quests, or the beetle of the day flying in. It stays, even through a reload, until someone taps the button. Repeating tasks and tasks that come into the due-date look-ahead count as new when they appear. What has been confirmed is remembered by each tablet's browser, and the first load after installing announces nothing. Open `/d/<id>?newtasks=test` to preview it with the first few open tasks.
+
 Frame TV: set the display's theme to `frame` and add the Immich Kiosk URL under **Connections**. The radar uses RainViewer's free API (personal use only) and CARTO base map tiles. The TV's browser needs internet access to `api.rainviewer.com` and `tilecache.rainviewer.com`. The base map tiles go through the HADash server, which adds your CARTO API key, so the server needs internet access to `basemaps.cartocdn.com` and keeps recent tiles in memory. The map centres on the home location set in HA.
 
 Backups: settings live in `./data/config.json` (mode 600). Back up that folder.

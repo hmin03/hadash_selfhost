@@ -360,7 +360,7 @@
 }
 
 /* ---------- Ambience ---------- */
-.cats > :not(.cats-world, .cats-conn, .cats-bursts, .cats-party, .ev-backdrop) { position: relative; z-index: 1; }
+.cats > :not(.cats-world, .cats-conn, .cats-bursts, .cats-party, .ev-backdrop, .nt) { position: relative; z-index: 1; }
 .cats-conn { z-index: 2; }
 .cats > .cats-world { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 
