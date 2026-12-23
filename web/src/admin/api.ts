@@ -7,6 +7,7 @@ export interface CatalogEntity {
   name: string;
   domain: string;
   area_id: string | null;
+  attributes: string[];
 }
 
 export interface Catalog {

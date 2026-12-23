@@ -30,6 +30,8 @@ export interface Tile {
   position: number | null;
   /** A cover that can stop mid-travel (supports cover.stop_cover). */
   canStop: boolean;
+  /** True when stateText shows an admin-selected attribute instead of the default display. */
+  customState: boolean;
 }
 
 /** Home Assistant's CoverEntityFeature.STOP. */
@@ -52,11 +54,62 @@ function kindFor(domain: string): TileKind {
   return "readonly";
 }
 
+/** Fields that best describe an object in a list attribute, such as a calendar event. */
+const LABEL_KEYS = ["friendly_name", "name", "title", "summary", "message", "label", "event"];
+
+/** Plain text for one attribute value. Lists are joined; objects show their name, or their fields. */
+function plainText(raw: unknown): string {
+  if (raw === undefined || raw === null) return "";
+  if (typeof raw === "boolean") return raw ? "True" : "False";
+  if (Array.isArray(raw)) return raw.map(plainText).filter(Boolean).join(", ");
+  if (typeof raw === "object") {
+    const o = raw as Record<string, unknown>;
+    const key = LABEL_KEYS.find((k) => typeof o[k] === "string" && o[k]);
+    if (key) return String(o[key]);
+    return Object.entries(o)
+      .map(([k, v]) => [k.replace(/_/g, " "), plainText(v)])
+      .filter(([, v]) => v)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join(", ");
+  }
+  return String(raw);
+}
+
+/**
+ * The unit to put after a numeric attribute. Home Assistant sends attributes
+ * without units, so this goes by the names its integrations use.
+ */
+function attributeUnit(domain: string, attr: string, a: Record<string, unknown>): string {
+  // Weather entities name their units: temperature_unit, wind_speed_unit and so on.
+  const own = a[`${attr}_unit`];
+  if (typeof own === "string" && own) return own.startsWith("°") || own === "%" ? own : ` ${own}`;
+  if (/(^|_)(battery|battery_level|percentage)$/.test(attr)) return "%";
+  // Absolute humidity is a weight per volume, not a percentage.
+  if (/(^|_)humidity$/.test(attr) && !attr.includes("absolute")) return "%";
+  if (domain === "cover" && /^current_(tilt_)?position$/.test(attr)) return "%";
+  if (/color_temp_kelvin$/.test(attr)) return " K";
+  if (/(^|_)temperature$/.test(attr) || /^(target_temp_(low|high)|min_temp|max_temp)$/.test(attr)) return "°";
+  return "";
+}
+
+function formatAttribute(domain: string, attr: string, a: Record<string, unknown>): string {
+  const raw = a[attr];
+  const numeric = typeof raw === "number" || (typeof raw === "string" && raw.trim() !== "" && Number.isFinite(Number(raw)));
+  if (numeric) {
+    // HA stores light brightness as 0-255; the rest of the dashboard shows a percentage.
+    if (domain === "light" && attr === "brightness") return `${Math.round((Number(raw) / 255) * 100)}%`;
+    return `${raw}${attributeUnit(domain, attr, a)}`;
+  }
+  const text = plainText(raw);
+  return text ? titleCase(text) : "—";
+}
+
 /**
  * Build a tile. `alias` is the admin-set display name; when blank the tile
- * uses Home Assistant's friendly name.
+ * uses Home Assistant's friendly name. `attribute`, when set, shows that
+ * single attribute (or "state") as the tile's state text.
  */
-export function toTile(entityId: string, entity: HassEntity | undefined, alias?: string, garage = false): Tile {
+export function toTile(entityId: string, entity: HassEntity | undefined, alias?: string, garage = false, attribute?: string): Tile {
   const domain = entityId.split(".")[0] ?? "";
   const kind = kindFor(domain);
   const a = entity?.attributes ?? {};
@@ -64,6 +117,7 @@ export function toTile(entityId: string, entity: HassEntity | undefined, alias?:
   const unavailable = state === "unavailable" || state === "unknown";
   const name = alias?.trim() || (a.friendly_name as string | undefined) || entityId;
   const unit = (a.unit_of_measurement as string | undefined) ?? (domain === "climate" ? "°" : "");
+  const attrName = attribute?.trim() || "";
 
   let active = false;
   let stateText = titleCase(state);
@@ -102,6 +156,13 @@ export function toTile(entityId: string, entity: HassEntity | undefined, alias?:
       break;
   }
 
+  const customState = Boolean(attrName);
+  if (customState && !unavailable) {
+    // "state" is the entity's own state; read-only tiles already show it with its unit.
+    if (attrName !== "state") stateText = formatAttribute(domain, attrName, a);
+    else if (kind !== "readonly") stateText = titleCase(state);
+  }
+
   const brightness =
     kind === "light" && typeof a.brightness === "number" && state === "on" ? Math.round((a.brightness / 255) * 100) : null;
 
@@ -122,6 +183,7 @@ export function toTile(entityId: string, entity: HassEntity | undefined, alias?:
     garage: garage && kind === "cover",
     position: kind === "cover" && typeof a.current_position === "number" ? a.current_position : null,
     canStop: kind === "cover" && typeof a.supported_features === "number" && (a.supported_features & COVER_STOP) !== 0,
+    customState,
   };
 }
 
@@ -158,13 +220,24 @@ export function maTile(id: string, m: MaPlayerState | undefined, alias?: string)
     garage: false,
     position: null,
     canStop: false,
+    customState: false,
   };
+}
+
+/** The display value shown on a room-control tile. */
+export function tileValue(tile: Tile, climateSuffix = ""): string {
+  if (tile.customState) return tile.stateText;
+  if (tile.kind === "climate" && tile.current !== null) return `${Math.round(tile.current)}°${climateSuffix}`;
+  if (tile.brightness !== null) return `${tile.brightness}%`;
+  return tile.stateText;
 }
 
 /** The room-control tiles for a display, in the admin's order. */
 export function displayTiles(display: DisplayConfig, entities: HassEntities, maPlayers: Record<string, MaPlayerState> = {}): Tile[] {
   return display.entities.map((e) =>
-    isMaPlayerId(e) ? maTile(e, maPlayers[e], display.entityNames[e]) : toTile(e, entities[e], display.entityNames[e], display.garageDoors.includes(e)),
+    isMaPlayerId(e)
+      ? maTile(e, maPlayers[e], display.entityNames[e])
+      : toTile(e, entities[e], display.entityNames[e], display.garageDoors.includes(e), display.entityAttributes?.[e]),
   );
 }
 

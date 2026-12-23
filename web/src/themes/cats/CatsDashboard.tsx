@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { agendaDayLabel, type AgendaDay } from "../../../../shared/calendar.js";
 import { dashboardTitle, type PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon, type ForecastDay } from "../../../../shared/weather.js";
-import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, type Tile } from "../../display/controls.js";
+import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, tileValue, type Tile } from "../../display/controls.js";
 import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { CoverButtons } from "../../display/CoverButtons.js";
@@ -289,7 +289,7 @@ function ControlButton(props: { tile: Tile; conn: Connection | null; onOpen: (en
         </span>
         <span class="cats-ctl-name">{tile.name}</span>
         <span class="cats-ctl-state">
-          {tile.kind === "climate" && tile.current !== null ? `${Math.round(tile.current)}°` : tile.brightness !== null ? `${tile.brightness}%` : tile.stateText}
+          {tileValue(tile)}
         </span>
       </button>
       {tile.kind === "light" && tile.active && tile.brightness !== null && conn && (

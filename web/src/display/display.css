@@ -13,3 +13,16 @@ html, body { margin: 0; height: 100%; background: #111; color: #eee; font-family
 .hd-alert--critical { background: #c62828; color: #fff; }
 .hd-alert--warning { background: #f9a825; color: #1d1d1d; }
 .hd-alert--info { background: #1565c0; color: #fff; }
+
+/* Room-control values stop at two lines, so a long attribute can't stretch the row. */
+.m3-tile:not(.is-mini) .m3-tile-state,
+.bt-tag:not(.is-mini) .bt-tag-state,
+.cats-ctl:not(.is-mini) .cats-ctl-state,
+.rpg-ctl:not(.is-mini) .rpg-ctl-state {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}

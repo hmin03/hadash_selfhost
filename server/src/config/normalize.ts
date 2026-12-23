@@ -52,6 +52,7 @@ const entity = (v: unknown) => {
 };
 
 export const MAX_ENTITY_NAME = 60;
+export const MAX_ENTITY_ATTRIBUTE = 80;
 export const MAX_DISPLAY_TITLE = 60;
 
 /** One line of text, whitespace collapsed and length capped. */
@@ -67,6 +68,18 @@ function entityNames(v: unknown, entities: string[]): Record<string, string> {
   for (const id of entities) {
     const name = label(v[id], MAX_ENTITY_NAME);
     if (name) out[id] = name;
+  }
+  return out;
+}
+
+/** Keep attribute overrides only for the display's own HA entities, trimmed and non-blank. */
+function entityAttributes(v: unknown, entities: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!isObj(v)) return out;
+  for (const id of entities) {
+    if (!ENTITY_ID_RE.test(id)) continue;
+    const attr = label(v[id], MAX_ENTITY_ATTRIBUTE);
+    if (attr) out[id] = attr;
   }
   return out;
 }
@@ -133,6 +146,7 @@ function normalizeDisplay(v: unknown, legacy: boolean): DisplayConfig | null {
     areaId: str(v.areaId),
     entities,
     entityNames: entityNames(v.entityNames, entities),
+    entityAttributes: entityAttributes(v.entityAttributes, entities),
     garageDoors: [...new Set(entityList(v.garageDoors))].filter((e) => e.startsWith("cover.") && entities.includes(e)),
     calendars,
     calendarFilters: calendarFilters(v.calendarFilters, calendars),

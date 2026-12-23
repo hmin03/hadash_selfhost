@@ -91,6 +91,39 @@ describe("control display names", () => {
   });
 });
 
+describe("control entity attributes", () => {
+  it("keeps trimmed attribute names only for the display's own HA entities", () => {
+    const c = normalizeConfig({
+      displays: [
+        {
+          id: "parentS",
+          kind: "parent",
+          entities: ["climate.hall", "sensor.temp", "ma:player_1"],
+          entityAttributes: {
+            "climate.hall": "  current_humidity  ",
+            "sensor.temp": "   ",
+            "ma:player_1": "volume_level",
+            "light.other": "brightness",
+            "climate.x": 123,
+          },
+        },
+      ],
+    });
+    expect(c.displays[0]?.entityAttributes).toEqual({ "climate.hall": "current_humidity" });
+  });
+
+  it("defaults to empty and caps attribute length", () => {
+    const c = normalizeConfig({
+      displays: [
+        { id: "a", entities: ["sensor.a"] },
+        { id: "b", entities: ["sensor.a"], entityAttributes: { "sensor.a": "x".repeat(200) } },
+      ],
+    });
+    expect(c.displays[0]?.entityAttributes).toEqual({});
+    expect(c.displays[1]?.entityAttributes["sensor.a"]).toHaveLength(80);
+  });
+});
+
 describe("event location option", () => {
   it("is off by default and kept when turned on", () => {
     const c = normalizeConfig({

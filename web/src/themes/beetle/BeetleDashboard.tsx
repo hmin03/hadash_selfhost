@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { agendaDayLabel, type AgendaDay } from "../../../../shared/calendar.js";
 import { dashboardTitle, type PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
-import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, type Tile } from "../../display/controls.js";
+import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, tileValue, type Tile } from "../../display/controls.js";
 import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { CoverButtons } from "../../display/CoverButtons.js";
@@ -279,8 +279,7 @@ function Tag(props: { tile: Tile; conn: Connection | null; onOpen: (entityId: st
     setBusy(true);
     p.catch(() => {}).finally(() => setTimeout(() => setBusy(false), 250));
   };
-  const value =
-    tile.kind === "climate" && tile.current !== null ? `${Math.round(tile.current)}°` : tile.brightness !== null ? `${tile.brightness}%` : tile.stateText;
+  const value = tileValue(tile);
   if (mini) {
     const t = miniText(mini, tile.name);
     return (

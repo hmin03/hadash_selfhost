@@ -98,6 +98,7 @@ export interface CatalogEntity {
   name: string;
   domain: string;
   area_id: string | null;
+  attributes: string[];
 }
 
 export interface CatalogArea {
@@ -129,7 +130,7 @@ interface RegistryDevice {
 
 interface HaState {
   entity_id: string;
-  attributes: { friendly_name?: string };
+  attributes: Record<string, unknown> & { friendly_name?: string };
 }
 
 /** Areas and entities (with their resolved area) for the admin entity picker. */
@@ -158,6 +159,7 @@ export async function fetchCatalog(baseUrl: string, token: string): Promise<HaCa
       name: s.attributes.friendly_name ?? reg?.name ?? reg?.original_name ?? s.entity_id,
       domain: s.entity_id.split(".")[0] ?? "",
       area_id: area,
+      attributes: Object.keys(s.attributes ?? {}).sort(),
     });
   }
   entities.sort((a, b) => a.name.localeCompare(b.name));

@@ -65,6 +65,9 @@ export function EntityPicker(props: {
   /** Display names keyed by entity id. Blank uses the Home Assistant name. */
   names: Record<string, string>;
   onNamesChange: (v: Record<string, string>) => void;
+  /** Optional HA attribute name to show instead of default state, keyed by entity id. */
+  attributes: Record<string, string>;
+  onAttributesChange: (v: Record<string, string>) => void;
   /** Covers marked as garage doors. */
   garageDoors: string[];
   onGarageDoorsChange: (v: string[]) => void;
@@ -72,10 +75,11 @@ export function EntityPicker(props: {
   maPlayers: MaPlayerChoice[] | null;
 }) {
   const [query, setQuery] = useState("");
+  const attrListPrefix = useMemo(() => `attrs-${Math.random().toString(36).slice(2)}`, []);
   // Media players come from Music Assistant, not Home Assistant's media_player entities.
   const haEntities = useMemo(() => (props.catalog?.entities ?? []).filter((e) => e.domain !== "media_player"), [props.catalog]);
   const maEntities: CatalogEntity[] = useMemo(
-    () => (props.maPlayers ?? []).map((p) => ({ entity_id: p.id, name: p.name, domain: "music_assistant", area_id: null })),
+    () => (props.maPlayers ?? []).map((p) => ({ entity_id: p.id, name: p.name, domain: "music_assistant", area_id: null, attributes: [] })),
     [props.maPlayers],
   );
   const byId = useMemo(() => new Map([...haEntities, ...maEntities].map((e) => [e.entity_id, e])), [haEntities, maEntities]);
@@ -135,6 +139,32 @@ export function EntityPicker(props: {
                     props.onNamesChange(next);
                   }}
                 />
+                {!id.startsWith("ma:") && (
+                  <>
+                    <input
+                      type="text"
+                      class="picker-attr"
+                      list={`${attrListPrefix}-${i}`}
+                      maxLength={80}
+                      value={props.attributes[id] ?? ""}
+                      placeholder="Attribute (default state)"
+                      aria-label={`Attribute to display for ${id}`}
+                      title="Optional Home Assistant attribute (or 'state') to display on the tile instead of its default state."
+                      onInput={(e) => {
+                        const next = { ...props.attributes };
+                        const v = (e.target as HTMLInputElement).value;
+                        if (v.trim()) next[id] = v;
+                        else delete next[id];
+                        props.onAttributesChange(next);
+                      }}
+                    />
+                    <datalist id={`${attrListPrefix}-${i}`}>
+                      {["state", ...(byId.get(id)?.attributes ?? []).filter((attr) => attr !== "state")].map((attr) => (
+                        <option key={attr} value={attr} />
+                      ))}
+                    </datalist>
+                  </>
+                )}
                 {id.startsWith("cover.") && (
                   <label class="check picker-garage" title="Tapping it opens garage door controls (open, stop, close, light, remote lockout) laid out for a ratgdo.">
                     <input
