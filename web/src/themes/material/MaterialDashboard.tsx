@@ -2,7 +2,7 @@ import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { useState } from "preact/hooks";
 import type { AgendaDay } from "../../../../shared/calendar.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
-import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, type Tile } from "../../display/controls.js";
+import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, tileValue, type Tile } from "../../display/controls.js";
 import { useAgenda, useForecast, useNow } from "../../display/data.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { WeatherAlertDetails, useWeatherAlertDetails, type WeatherAlertTap } from "../../display/WeatherAlertDetails.js";
@@ -158,12 +158,7 @@ function ControlTile(props: { tile: Tile; conn: Connection | null; onOpen: (enti
     setPressed(true);
     p.catch(() => {}).finally(() => setTimeout(() => setPressed(false), 250));
   };
-  const value =
-    tile.kind === "climate" && tile.current !== null
-      ? `${Math.round(tile.current)}° now`
-      : tile.brightness !== null
-        ? `${tile.brightness}%`
-        : tile.stateText;
+  const value = tileValue(tile, " now");
   if (mini) {
     const t = miniText(mini, tile.name);
     return (

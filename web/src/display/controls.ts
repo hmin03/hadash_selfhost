@@ -30,6 +30,8 @@ export interface Tile {
   position: number | null;
   /** A cover that can stop mid-travel (supports cover.stop_cover). */
   canStop: boolean;
+  /** True when stateText shows an admin-selected attribute instead of the default display. */
+  customState: boolean;
 }
 
 /** Home Assistant's CoverEntityFeature.STOP. */
@@ -52,11 +54,21 @@ function kindFor(domain: string): TileKind {
   return "readonly";
 }
 
+function formatAttribute(raw: unknown): string {
+  if (raw === undefined || raw === null || raw === "") return "—";
+  if (typeof raw === "number") return String(raw);
+  if (typeof raw === "boolean") return raw ? "True" : "False";
+  if (typeof raw === "string") return titleCase(raw);
+  if (Array.isArray(raw)) return raw.length ? raw.join(", ") : "—";
+  return JSON.stringify(raw);
+}
+
 /**
  * Build a tile. `alias` is the admin-set display name; when blank the tile
- * uses Home Assistant's friendly name.
+ * uses Home Assistant's friendly name. `attribute`, when set, shows that
+ * single attribute (or "state") as the tile's state text.
  */
-export function toTile(entityId: string, entity: HassEntity | undefined, alias?: string, garage = false): Tile {
+export function toTile(entityId: string, entity: HassEntity | undefined, alias?: string, garage = false, attribute?: string): Tile {
   const domain = entityId.split(".")[0] ?? "";
   const kind = kindFor(domain);
   const a = entity?.attributes ?? {};
@@ -64,6 +76,7 @@ export function toTile(entityId: string, entity: HassEntity | undefined, alias?:
   const unavailable = state === "unavailable" || state === "unknown";
   const name = alias?.trim() || (a.friendly_name as string | undefined) || entityId;
   const unit = (a.unit_of_measurement as string | undefined) ?? (domain === "climate" ? "°" : "");
+  const attrName = attribute?.trim() || "";
 
   let active = false;
   let stateText = titleCase(state);
@@ -102,6 +115,12 @@ export function toTile(entityId: string, entity: HassEntity | undefined, alias?:
       break;
   }
 
+  const customState = Boolean(attrName);
+  if (customState && !unavailable) {
+    const raw = attrName === "state" ? state : a[attrName];
+    stateText = formatAttribute(raw);
+  }
+
   const brightness =
     kind === "light" && typeof a.brightness === "number" && state === "on" ? Math.round((a.brightness / 255) * 100) : null;
 
@@ -122,6 +141,7 @@ export function toTile(entityId: string, entity: HassEntity | undefined, alias?:
     garage: garage && kind === "cover",
     position: kind === "cover" && typeof a.current_position === "number" ? a.current_position : null,
     canStop: kind === "cover" && typeof a.supported_features === "number" && (a.supported_features & COVER_STOP) !== 0,
+    customState,
   };
 }
 
@@ -158,13 +178,24 @@ export function maTile(id: string, m: MaPlayerState | undefined, alias?: string)
     garage: false,
     position: null,
     canStop: false,
+    customState: false,
   };
+}
+
+/** The display value shown on a room-control tile. */
+export function tileValue(tile: Tile, climateSuffix = ""): string {
+  if (tile.customState) return tile.stateText;
+  if (tile.kind === "climate" && tile.current !== null) return `${Math.round(tile.current)}°${climateSuffix}`;
+  if (tile.brightness !== null) return `${tile.brightness}%`;
+  return tile.stateText;
 }
 
 /** The room-control tiles for a display, in the admin's order. */
 export function displayTiles(display: DisplayConfig, entities: HassEntities, maPlayers: Record<string, MaPlayerState> = {}): Tile[] {
   return display.entities.map((e) =>
-    isMaPlayerId(e) ? maTile(e, maPlayers[e], display.entityNames[e]) : toTile(e, entities[e], display.entityNames[e], display.garageDoors.includes(e)),
+    isMaPlayerId(e)
+      ? maTile(e, maPlayers[e], display.entityNames[e])
+      : toTile(e, entities[e], display.entityNames[e], display.garageDoors.includes(e), display.entityAttributes?.[e]),
   );
 }
 

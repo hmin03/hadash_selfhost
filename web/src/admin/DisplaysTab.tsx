@@ -392,7 +392,7 @@ function DisplayEditor(props: {
               {d.areaId && !props.catalog?.areas.some((a) => a.area_id === d.areaId) && <option value={d.areaId}>{d.areaId}</option>}
             </select>
           </Field>
-          <p class="muted">Type a display name next to a control to rename it on this dashboard. Leave it blank to use the Home Assistant name. Tick "Garage door" on a cover, such as a ratgdo, to open garage door controls when it's tapped.{!isHub && " Media players come from Music Assistant: set this display's token under Music Assistant below, then add its players here."}</p>
+          <p class="muted">Type a display name next to a control to rename it on this dashboard, or choose an attribute to show instead of its default state (leave blank for default). Tick "Garage door" on a cover, such as a ratgdo, to open garage door controls when it's tapped.{!isHub && " Media players come from Music Assistant: set this display's token under Music Assistant below, then add its players here."}</p>
           {ma.error && <p class="muted bad">Music Assistant: {ma.error}</p>}
           <EntityPicker
             catalog={props.catalog}
@@ -401,6 +401,8 @@ function DisplayEditor(props: {
             onChange={(entities) => set({ entities })}
             names={d.entityNames}
             onNamesChange={(entityNames) => set({ entityNames })}
+            attributes={d.entityAttributes}
+            onAttributesChange={(entityAttributes) => set({ entityAttributes })}
             garageDoors={d.garageDoors}
             onGarageDoorsChange={(garageDoors) => set({ garageDoors })}
             maPlayers={isHub ? null : ma.players}

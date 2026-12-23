@@ -121,6 +121,11 @@ export interface DisplayConfig {
    */
   entityNames: Record<string, string>;
   /**
+   * Optional Home Assistant attribute name to display as a room-control
+   * tile's value instead of the entity's default state text, keyed by entity id.
+   */
+  entityAttributes: Record<string, string>;
+  /**
    * Room-control covers that are garage doors. Tapping one opens garage door
    * controls (laid out for a ratgdo) instead of toggling it.
    */
@@ -318,6 +323,7 @@ export function defaultDisplay(
     areaId: "",
     entities: [],
     entityNames: {},
+    entityAttributes: {},
     garageDoors: [],
     calendars: [],
     calendarFilters: {},
