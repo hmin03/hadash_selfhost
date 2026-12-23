@@ -233,3 +233,11 @@ export function useTasks(displayId: string, enabled: boolean) {
 
   return { tasks, error, toggle };
 }
+
+/** The display's task list, off when no Vikunja project is chosen for it. */
+export function useDisplayTasks(displayId: string, config: PublicDisplayConfig) {
+  const enabled = config.hasVikunja && config.display.vikunjaProjectIds.length > 0;
+  return { enabled, ...useTasks(displayId, enabled) };
+}
+
+export type DisplayTasks = ReturnType<typeof useDisplayTasks>;

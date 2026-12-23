@@ -4,6 +4,7 @@ import { agendaDayLabel, type AgendaDay } from "../../../../shared/calendar.js";
 import { dashboardTitle, type PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon, type ForecastDay } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, tileValue, type Tile } from "../../display/controls.js";
+import { CatsNewTasks } from "./NewTasks.js";
 import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { CoverButtons } from "../../display/CoverButtons.js";
@@ -12,7 +13,8 @@ import { useLongPress } from "../../display/longPress.js";
 import { TaskDetails, useTaskDetails } from "../../display/TaskDetails.js";
 import { WeatherAlertDetails, useWeatherAlertDetails, type WeatherAlertTap } from "../../display/WeatherAlertDetails.js";
 import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
-import { useAgenda, useForecast, useNow, useTasks, type Task } from "../../display/data.js";
+import { useAgenda, useForecast, useDisplayTasks, useNow, type DisplayTasks, type Task } from "../../display/data.js";
+import { useNewTasks } from "../../display/NewTasks.js";
 import type { ThemeProps } from "../../display/theme.js";
 import { ControlIcon, Fish, Heart, Mascot, Paw, PeekCat, WeatherIconArt } from "./art.js";
 import { Bursts, CatWorld, Purrfect, type Burst } from "./effects.js";
@@ -132,9 +134,8 @@ function WeatherCard(props: { config: PublicDisplayConfig; conn: Connection | nu
   );
 }
 
-function TaskCard(props: { id: string; config: PublicDisplayConfig; onComplete: (el: HTMLElement, all: boolean) => void }) {
-  const enabled = props.config.hasVikunja && props.config.display.vikunjaProjectIds.length > 0;
-  const { tasks, error, toggle } = useTasks(props.id, enabled);
+function TaskCard(props: { list: DisplayTasks; onComplete: (el: HTMLElement, all: boolean) => void }) {
+  const { enabled, tasks, error, toggle } = props.list;
   const details = useTaskDetails();
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -320,6 +321,8 @@ export function CatsDashboard(props: ThemeProps) {
   const now = useNow();
   const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch, config.display.calendarFilters);
   const eventDetails = useEventDetails();
+  const list = useDisplayTasks(props.id, config);
+  const { fresh, confirm } = useNewTasks(props.id, list.tasks);
   const weatherAlerts = parseWeatherAlerts(config.display.weatherAlertsEntity ? entities[config.display.weatherAlertsEntity] : undefined);
   const alertDetails = useWeatherAlertDetails(weatherAlerts);
   const sheet = useControlSheet();
@@ -339,6 +342,16 @@ export function CatsDashboard(props: ThemeProps) {
   };
   const time = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const [hh, mm] = time.split(":");
+
+  const banners = props.alerts.length > 0 && (
+    <div class="cats-alerts" role="alert">
+      {props.alerts.map((a) => (
+        <p key={a.ruleId} class={`cats-alert cats-alert--${a.severity}`}>
+          <Heart size="1.3rem" color={a.severity === "critical" ? "#ff5a6e" : "#ffd54a"} /> {a.message}
+        </p>
+      ))}
+    </div>
+  );
 
   return (
     <div class={`cats ${props.dark ? "cats--dark" : ""} ${hop ? "is-hopping" : ""}`} onAnimationEnd={(e) => e.target === e.currentTarget && setHop(0)}>
@@ -362,19 +375,11 @@ export function CatsDashboard(props: ThemeProps) {
         <div class="cats-date">{now.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })}</div>
       </header>
 
-      {props.alerts.length > 0 && (
-        <div class="cats-alerts" role="alert">
-          {props.alerts.map((a) => (
-            <p key={a.ruleId} class={`cats-alert cats-alert--${a.severity}`}>
-              <Heart size="1.3rem" color={a.severity === "critical" ? "#ff5a6e" : "#ffd54a"} /> {a.message}
-            </p>
-          ))}
-        </div>
-      )}
+      {banners}
 
       <main class="cats-main">
         <WeatherCard config={config} conn={conn} entities={entities} alertTap={alertDetails.tap} />
-        <TaskCard id={props.id} config={config} onComplete={onComplete} />
+        <TaskCard list={list} onComplete={onComplete} />
         <ScheduleCard
           agenda={agenda}
           hasCalendars={config.display.calendars.length > 0}
@@ -397,6 +402,8 @@ export function CatsDashboard(props: ThemeProps) {
       {sheet.open && <ControlSheet displayId={props.id} entityId={sheet.open} tiles={tiles} entities={entities} maPlayers={props.maPlayers} conn={conn} onClose={sheet.close} />}
       <Bursts bursts={bursts} />
       {party && <Purrfect onDone={() => setParty(false)} />}
+
+      {fresh.length > 0 && <CatsNewTasks tasks={fresh} onConfirm={confirm} alerts={banners} />}
 
       {status.state !== "connected" && (
         <div class="cats-conn">{status.state === "connecting" ? "Connecting..." : status.message}</div>

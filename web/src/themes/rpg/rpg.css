@@ -170,7 +170,7 @@
 }
 
 /* ---------- Dark-world animations (all original) ---------- */
-.rpg > :not(.rpg-world, .rpg-conn, .rpg-bursts, .rpg-levelup, .ev-backdrop) { position: relative; z-index: 1; }
+.rpg > :not(.rpg-world, .rpg-conn, .rpg-bursts, .rpg-levelup, .ev-backdrop, .nt) { position: relative; z-index: 1; }
 .rpg-conn { z-index: 2; }
 .rpg > .rpg-world { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .rpg-box, .rpg-alert, .rpg-ctl { background: var(--rpg-bg); }

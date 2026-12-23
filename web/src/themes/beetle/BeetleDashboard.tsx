@@ -4,6 +4,7 @@ import { agendaDayLabel, type AgendaDay } from "../../../../shared/calendar.js";
 import { dashboardTitle, type PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, tileValue, type Tile } from "../../display/controls.js";
+import { BeetleNewTasks } from "./NewTasks.js";
 import { DueChip } from "../../display/DueChip.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { CoverButtons } from "../../display/CoverButtons.js";
@@ -12,8 +13,9 @@ import { useLongPress } from "../../display/longPress.js";
 import { TaskDetails, useTaskDetails } from "../../display/TaskDetails.js";
 import { WeatherAlertDetails, useWeatherAlertDetails, type WeatherAlertTap } from "../../display/WeatherAlertDetails.js";
 import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
-import { useAgenda, useForecast, useNow, useTasks } from "../../display/data.js";
+import { useAgenda, useForecast, useDisplayTasks, useNow, type DisplayTasks } from "../../display/data.js";
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
+import { useNewTasks } from "../../display/NewTasks.js";
 import type { ThemeProps } from "../../display/theme.js";
 import { BeetleArt, StageArt, stageFor } from "./art.js";
 import { beetleOfTheDay, type BeetleFact, type DailyBeetle } from "./facts.js";
@@ -107,9 +109,8 @@ function BeetleDetails({ beetle, onClose }: { beetle: BeetleFact; onClose: () =>
   );
 }
 
-function Specimens(props: { id: string; config: PublicDisplayConfig; beetle: BeetleFact }) {
-  const enabled = props.config.hasVikunja && props.config.display.vikunjaProjectIds.length > 0;
-  const { tasks, error, toggle } = useTasks(props.id, enabled);
+function Specimens(props: { list: DisplayTasks; config: PublicDisplayConfig; beetle: BeetleFact }) {
+  const { enabled, tasks, error, toggle } = props.list;
   const details = useTaskDetails();
   const sorted = useMemo(() => [...(tasks ?? [])].sort((a, b) => Number(a.done) - Number(b.done)), [tasks]);
   const openTask = details.openId === null ? undefined : sorted.find((t) => t.id === details.openId);
@@ -344,11 +345,23 @@ export function BeetleDashboard(props: ThemeProps) {
   const closeDetails = useMemo(() => () => setDetails(false), []);
   const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch, config.display.calendarFilters);
   const eventDetails = useEventDetails();
+  const list = useDisplayTasks(props.id, config);
+  const { fresh, confirm } = useNewTasks(props.id, list.tasks);
   const weatherAlerts = parseWeatherAlerts(config.display.weatherAlertsEntity ? entities[config.display.weatherAlertsEntity] : undefined);
   const alertDetails = useWeatherAlertDetails(weatherAlerts);
   const sheet = useControlSheet();
   const media: MediaContext = { displayId: props.id, entities, maPlayers: props.maPlayers, conn };
   const tiles = displayTiles(config.display, entities, props.maPlayers);
+
+  const banners = props.alerts.length > 0 && (
+    <div class="bt-banners" role="alert">
+      {props.alerts.map((a) => (
+        <div key={a.ruleId} class={`bt-banner bt-banner--${a.severity}`}>
+          Specimen alert: {a.message}
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <div class={`bt ${props.dark ? "bt--dark" : ""}`}>
@@ -358,19 +371,11 @@ export function BeetleDashboard(props: ThemeProps) {
         <div class="bt-date">{now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>
       </header>
 
-      {props.alerts.length > 0 && (
-        <div class="bt-banners" role="alert">
-          {props.alerts.map((a) => (
-            <div key={a.ruleId} class={`bt-banner bt-banner--${a.severity}`}>
-              Specimen alert: {a.message}
-            </div>
-          ))}
-        </div>
-      )}
+      {banners}
 
       <main class="bt-main">
         <BeetleOfTheDay daily={daily} onOpen={() => setDetails(true)} />
-        <Specimens id={props.id} config={config} beetle={beetle} />
+        <Specimens list={list} config={config} beetle={beetle} />
         <div class="bt-col">
           <FieldConditions conn={conn} entities={entities} config={config} alertTap={alertDetails.tap} />
           <Expeditions
@@ -395,6 +400,8 @@ export function BeetleDashboard(props: ThemeProps) {
       {alertDetails.open && <WeatherAlertDetails alert={alertDetails.open} onClose={alertDetails.close} />}
       {sheet.open && <ControlSheet displayId={props.id} entityId={sheet.open} tiles={tiles} entities={entities} maPlayers={props.maPlayers} conn={conn} onClose={sheet.close} />}
       {details && <BeetleDetails beetle={beetle} onClose={closeDetails} />}
+
+      {fresh.length > 0 && <BeetleNewTasks beetle={beetle} tasks={fresh} onConfirm={confirm} alerts={banners} />}
 
       {status.state !== "connected" && <div class="bt-conn">{status.state === "connecting" ? "Connecting…" : status.message}</div>}
     </div>
