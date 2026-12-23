@@ -67,11 +67,28 @@ export function useHa(id: string) {
   return { conn, status, entities, epoch };
 }
 
+/**
+ * How long until the clock next reaches a multiple of `intervalMs`. Intervals
+ * that divide a minute therefore always include the moment the minute changes.
+ */
+export function msUntilNextTick(nowMs: number, intervalMs: number): number {
+  return intervalMs - (nowMs % intervalMs);
+}
+
+/** The current time, refreshed on the clock's own boundaries so the minute flips on time. */
 export function useNow(intervalMs = 15_000) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), intervalMs);
-    return () => clearInterval(t);
+    let t: ReturnType<typeof setTimeout>;
+    // Re-aimed after every tick, so a late or early timer never adds up.
+    const schedule = () => {
+      t = setTimeout(() => {
+        setNow(new Date());
+        schedule();
+      }, msUntilNextTick(Date.now(), intervalMs));
+    };
+    schedule();
+    return () => clearTimeout(t);
   }, [intervalMs]);
   return now;
 }
