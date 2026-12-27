@@ -1,6 +1,7 @@
 import type { MaPlayerChoice } from "../../../shared/media.js";
 import type { LogEntry, LogFileInfo, LogFileSettings, LogLevel } from "../../../shared/logs.js";
 import type { AppConfig } from "../../../shared/types.js";
+import type { UptimeMonitor } from "../../../shared/uptime.js";
 
 export interface CatalogEntity {
   entity_id: string;
@@ -57,13 +58,15 @@ export const api = {
   logout: () => request("POST", "/api/admin/logout", {}),
   getConfig: () => request<AppConfig>("GET", "/api/admin/config"),
   saveConfig: (c: AppConfig) => request<AppConfig>("PUT", "/api/admin/config", c),
-  test: (service: "ha" | "vikunja" | "go2rtc" | "musicassistant", body: { url: string; token?: string; displayId?: string }) =>
+  test: (service: "ha" | "vikunja" | "go2rtc" | "musicassistant" | "uptimekuma", body: { url: string; token?: string; displayId?: string }) =>
     request<{ ok: boolean; message: string }>("POST", `/api/admin/test/${service}`, body),
   catalog: () => request<Catalog>("GET", "/api/admin/ha/catalog"),
   maPlayers: (body: { url: string; token: string; displayId: string }) =>
     request<MaPlayerChoice[]>("POST", "/api/admin/musicassistant/players", body),
   vikunjaProjects: (body: { url: string; token: string; displayId: string }) =>
     request<VikunjaProject[]>("POST", "/api/admin/vikunja/projects", body),
+  uptimeMonitors: (body: { url: string; token: string }) =>
+    request<UptimeMonitor[]>("POST", "/api/admin/uptimekuma/monitors", body),
   go2rtcStreams: () => request<string[]>("GET", "/api/admin/go2rtc/streams"),
   logs: () => request<{ level: LogLevel; files: LogFileSettings; entries: LogEntry[] }>("GET", "/api/admin/logs"),
   logFiles: () => request<{ files: LogFileSettings; list: LogFileInfo[] }>("GET", "/api/admin/logs/files"),

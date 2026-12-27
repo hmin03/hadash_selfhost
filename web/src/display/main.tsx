@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { useEffect, useMemo } from "preact/hooks";
-import { evaluateAlerts } from "../../../shared/alerts.js";
+import { evaluateAlerts, sortAlerts } from "../../../shared/alerts.js";
 import { isDark } from "../../../shared/sun.js";
 import { dashboardTitle } from "../../../shared/types.js";
 import { displayIdFromPath } from "../lib/ha.js";
@@ -14,7 +14,7 @@ import type { ThemeProps } from "./theme.js";
 import { useMaPlayers } from "./media.js";
 import { AlertBanner } from "./AlertBanner.js";
 import { AlertSoundControls, useAlertSounds } from "./AlertSounds.js";
-import { useDisplayConfig, useHa, useNow } from "./data.js";
+import { useDisplayConfig, useHa, useNow, useUptimeAlerts } from "./data.js";
 import "./display.css";
 
 /**
@@ -41,9 +41,10 @@ function Display({ id }: { id: string }) {
     document.documentElement.dataset.mode = dark ? "dark" : "light";
   }, [dark]);
 
+  const uptimeAlerts = useUptimeAlerts(id, config?.alertRules);
   const alerts = useMemo(
-    () => (config ? evaluateAlerts(config.alertRules, id, ha.entities) : []),
-    [config, ha.entities, id],
+    () => (config ? sortAlerts([...evaluateAlerts(config.alertRules, id, ha.entities), ...uptimeAlerts]) : []),
+    [config, ha.entities, id, uptimeAlerts],
   );
 
   const wantsSound = useMemo(

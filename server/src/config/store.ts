@@ -47,6 +47,7 @@ export class ConfigStore {
     const prev = this.config.connections;
     if (next.connections.ha.token === SECRET_MASK) next.connections.ha.token = prev.ha.token;
     if (next.connections.carto.apiKey === SECRET_MASK) next.connections.carto.apiKey = prev.carto.apiKey;
+    if (next.connections.uptimeKuma.apiKey === SECRET_MASK) next.connections.uptimeKuma.apiKey = prev.uptimeKuma.apiKey;
     for (const d of next.displays) {
       const was = this.config.displays.find((p) => p.id === d.id);
       if (d.musicAssistantToken === SECRET_MASK) d.musicAssistantToken = was?.musicAssistantToken ?? "";
@@ -91,6 +92,7 @@ export function maskSecrets(config: AppConfig): AppConfig {
   const copy: AppConfig = structuredClone(config);
   if (copy.connections.ha.token) copy.connections.ha.token = SECRET_MASK;
   if (copy.connections.carto.apiKey) copy.connections.carto.apiKey = SECRET_MASK;
+  if (copy.connections.uptimeKuma.apiKey) copy.connections.uptimeKuma.apiKey = SECRET_MASK;
   for (const d of copy.displays) {
     if (d.musicAssistantToken) d.musicAssistantToken = SECRET_MASK;
     if (d.vikunjaToken) d.vikunjaToken = SECRET_MASK;

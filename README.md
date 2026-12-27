@@ -33,6 +33,7 @@ You can add more displays from the admin page, including a **Smart display (Thin
   - **Vikunja**, for the kids' tasks.
   - **Frigate with go2rtc**, for the doorbell camera. go2rtc's API is on port 1984, so publish that port in Frigate's compose file (`"1984:1984"`).
   - **Immich Kiosk**, for the Frame TV photos.
+  - **Uptime Kuma** (1.21 or later), for alerts when a service or device it monitors goes down.
   - **A CARTO basemaps API key**, for the street map under the Frame TV rain radar. It is free for non-commercial use (up to 5M tiles a month): sign up at [carto.com/basemaps/apikey](https://carto.com/basemaps/apikey). Since September 2026 CARTO shows "API KEY REQUIRED" tiles without one.
 
 ### 2. Get the code and create the data folder
@@ -84,6 +85,7 @@ Open `http://<host>:8080/admin`.
    - **Vikunja:** its URL. The API tokens go on each display (next step).
    - **go2rtc:** Frigate's go2rtc URL, for example `http://192.168.1.10:1984`.
    - **Immich Kiosk:** the full kiosk URL the Frame TV should show, including any query options you use.
+   - **Uptime Kuma:** its URL, for example `http://192.168.1.10:3001`, and an API key (see [Uptime Kuma alerts](#uptime-kuma-alerts)).
    - **Music Assistant:** its URL, for example `http://192.168.1.10:8095`. The tokens go on each display (next step).
    - **CARTO basemaps:** your CARTO API key. Like the tokens, it stays on the server and shows as "Saved" once stored.
 3. Under **Displays**, set each display's dashboard title (blank keeps the theme's default), HA area, room-control entities, calendars and how far ahead they look, weather and weather alerts entities (and whether to show the hourly forecast, on by default), Vikunja projects and task look-ahead by due date, doorbell settings and theme schedule.
@@ -93,6 +95,7 @@ Open `http://<host>:8080/admin`.
    - **Names and attributes:** each control under **Room controls** has two optional boxes. The first renames it on this dashboard. The second picks a Home Assistant attribute to show in place of its usual value, for example `current_humidity` on a thermostat or `battery_level` on a vacuum; the suggestions list what that entity has, `state` shows its plain state, and `last_changed` shows how long ago that state last changed, such as "5 min ago". Common units (%, °, K) are added, and an unavailable entity still says "Offline". Music Assistant players only have the name box.
    - **Lights:** tapping a light's button turns it on or off. Press and hold it (or right-click with a mouse) for a sheet with more controls, showing only what that light supports: brightness, warmth (colour temperature) with Warm / Neutral / Daylight presets, a colour wheel with quick colours, pure white for RGBW lights with a white channel, and the light's effects.
 4. Under **Alerts**, add smart home alert rules, for example "Roborock error is not `none`", and tick which displays show each one. Each rule can play a sound (chime, ding-dong, bell, marimba, beep, triple beep, sonar, two-tone alarm, siren or klaxon) with its own volume, once or repeating until someone taps **Silence** on the display. Setting a rule to **Critical** turns on the alarm sound, repeating every 30 seconds, unless you already picked a sound. **Preview** plays the sound in your browser. The sounds are generated in the browser, so there are no audio files.
+   - **Uptime Kuma:** press **+ Add Uptime Kuma alert** to show an alert while a monitor is down, with the same severity, sound and display choices. See [Uptime Kuma alerts](#uptime-kuma-alerts).
 5. Press **Save**. Displays pick up the changes within a minute, without a reload.
 
 ### 6. Set up the tablets
@@ -151,6 +154,17 @@ Each kid display has its own token. In Vikunja, go to **Settings > API Tokens**,
 
 Nothing else is needed. The server only ever reads or updates tasks in the projects chosen for each display. If a Vikunja upgrade renames a permission and you get a 401 or 403, compare the list above with the checkboxes on the API token page. Set the token to expire far in the future, or remember to replace it on that display's page under **Displays** when it expires. Tokens from separate Vikunja users let each child see only their own projects.
 
+### Uptime Kuma alerts
+
+1. In Uptime Kuma, go to **Settings > API Keys** and add a key. From the first key on, Uptime Kuma's `/metrics` page accepts only API keys, so update anything that reads it with your login, such as Prometheus.
+2. On Uptime Kuma 3 (in beta as of December 2026), also turn on **Prometheus API** under **Settings > General**.
+3. On the HADash admin page, add the URL and key under **Connections** and press **Test connection**.
+4. Under **Alerts**, press **+ Add Uptime Kuma alert**. Choose any monitor or only some, and tick the displays that should show it.
+
+Each monitor that is down gets its own banner, such as "NAS is down", which clears when Uptime Kuma sees it up again. If more than three are down under one rule, the rest share a banner. Pending, paused and maintenance monitors don't alert, so use a monitor's **Retries** in Uptime Kuma to ignore short blips. "Any monitor" skips monitor groups, because a group is down whenever something in it is; you can still pick a group by name.
+
+HADash checks about every 20 seconds while a display is open. If Uptime Kuma doesn't answer for 90 seconds, the displays say so (you can turn this off per rule) and keep the last known alerts. The key stays on the server.
+
 ### Doorbell, Frame TV and backups
 
 Doorbell: enable it per display under **Displays**, pick Frigate's person sensor and the go2rtc stream. Open `/d/<id>?doorbell=test` to preview the pop-up. Stream format defaults to MJPEG, which passes go2rtc's `/api/stream.mjpeg` straight through so the display never decodes video; pick MSE for H.264/H.265 streams. Either way, if the live view fails it falls back to a snapshot each second and retries a minute later.
@@ -187,7 +201,7 @@ npm run typecheck
 
 Layout:
 
-- `server/` is the Fastify server: config store, admin auth, HA proxy, and Vikunja and go2rtc clients.
+- `server/` is the Fastify server: config store, admin auth, HA proxy, and Vikunja, go2rtc and Uptime Kuma clients.
 - `web/` is the Preact frontend: landing page, admin page, and display pages.
 - `shared/` holds the config types and the alert rule engine, used by both the server and the frontend.
 - `tests/` has the Vitest tests, including a fake HA WebSocket server.
