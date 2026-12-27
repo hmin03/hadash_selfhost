@@ -1,3 +1,4 @@
+import { useEffect, useState } from "preact/hooks";
 import {
   ALERT_REPEATS,
   ALERT_SOUNDS,
@@ -7,9 +8,12 @@ import {
   type AlertSeverity,
   type AlertSound,
   type DisplayConfig,
+  type UptimeKumaConnection,
+  type UptimeKumaWatch,
 } from "../../../shared/types.js";
+import { sameMonitor, type UptimeMonitor } from "../../../shared/uptime.js";
 import { playSound, SOUND_LABELS, unlockAudio } from "../lib/sounds.js";
-import type { Catalog } from "./api.js";
+import { api, type Catalog } from "./api.js";
 import { EntitySelect } from "./EntityPicker.js";
 
 const OPERATORS: Record<AlertOperator, string> = {
@@ -43,11 +47,12 @@ function withSeverity(r: AlertRule, severity: AlertSeverity): Partial<AlertRule>
   return { severity };
 }
 
-function newRule(displays: DisplayConfig[]): AlertRule {
+function newRule(displays: DisplayConfig[], uptimeKuma: UptimeKumaWatch | null = null): AlertRule {
   return {
     id: `rule_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
     name: "",
     enabled: true,
+    uptimeKuma,
     entityId: "",
     attribute: "",
     operator: "neq",
@@ -61,7 +66,88 @@ function newRule(displays: DisplayConfig[]): AlertRule {
   };
 }
 
+type Monitors = { list: UptimeMonitor[] | null; error: string };
+
+/** Uptime Kuma's monitors, read with the connection as it's typed on the Connections tab. */
+function useMonitors(conn: UptimeKumaConnection, enabled: boolean): Monitors {
+  const [state, setState] = useState<Monitors>({ list: null, error: "" });
+  useEffect(() => {
+    if (!enabled) return;
+    if (!conn.url) {
+      setState({ list: null, error: "Uptime Kuma isn't set up yet. Add it under Connections." });
+      return;
+    }
+    let cancelled = false;
+    setState({ list: null, error: "" });
+    api
+      .uptimeMonitors({ url: conn.url, token: conn.apiKey })
+      .then((list) => !cancelled && setState({ list, error: "" }))
+      .catch((e: Error) => !cancelled && setState({ list: null, error: e.message }));
+    return () => {
+      cancelled = true;
+    };
+  }, [conn.url, conn.apiKey, enabled]);
+  return state;
+}
+
+/** Which Uptime Kuma monitors a rule watches. */
+function MonitorPicker(props: { watch: UptimeKumaWatch; monitors: Monitors; onChange: (w: UptimeKumaWatch) => void }) {
+  const w = props.watch;
+  const { list, error } = props.monitors;
+  const set = (patch: Partial<UptimeKumaWatch>) => props.onChange({ ...w, ...patch });
+  const missing = list ? w.monitors.filter((p) => !list.some((m) => sameMonitor(p, m))) : w.monitors;
+  return (
+    <div class="field">
+      <div class="rule-when">
+        <span>When</span>
+        <select value={w.allMonitors ? "all" : "some"} onChange={(e) => set({ allMonitors: (e.target as HTMLSelectElement).value === "all" })}>
+          <option value="all">any Uptime Kuma monitor</option>
+          <option value="some">one of these Uptime Kuma monitors</option>
+        </select>
+        <span>is down</span>
+      </div>
+      {error && <span class="bad">{error}</span>}
+      {!w.allMonitors && (
+        <div class="checks">
+          {list?.map((m) => (
+            <label key={m.id || m.name} class="check">
+              <input
+                type="checkbox"
+                checked={w.monitors.some((p) => sameMonitor(p, m))}
+                onChange={(e) =>
+                  set({
+                    monitors: (e.target as HTMLInputElement).checked
+                      ? [...w.monitors, { id: m.id, name: m.name }]
+                      : w.monitors.filter((p) => !sameMonitor(p, m)),
+                  })
+                }
+              />
+              {m.name}
+              {m.type === "group" && <span class="muted">group</span>}
+              {m.status !== "up" && <span class={m.status === "down" ? "bad" : "muted"}>{m.status}</span>}
+            </label>
+          ))}
+          {/* Picks the list doesn't have: deleted or paused in Uptime Kuma, or the list didn't load. */}
+          {missing.map((p) => (
+            <label key={`missing:${p.id || p.name}`} class="check">
+              <input type="checkbox" checked onChange={() => set({ monitors: w.monitors.filter((x) => x !== p) })} />
+              {p.name}
+              {list && <span class="muted">not found or paused</span>}
+            </label>
+          ))}
+          {list?.length === 0 && missing.length === 0 && <span class="muted">Uptime Kuma has no active monitors.</span>}
+        </div>
+      )}
+      <label class="check">
+        <input type="checkbox" checked={w.alertUnreachable} onChange={(e) => set({ alertUnreachable: (e.target as HTMLInputElement).checked })} />
+        Also alert when Uptime Kuma itself can't be reached
+      </label>
+    </div>
+  );
+}
+
 function RuleEditor(props: {
+  monitors: Monitors;
   rule: AlertRule;
   displays: DisplayConfig[];
   catalog: Catalog | null;
@@ -73,7 +159,7 @@ function RuleEditor(props: {
   return (
     <section class={`card rule ${r.enabled ? "" : "rule--off"}`}>
       <div class="rule-head">
-        <input class="rule-name" placeholder="Rule name, e.g. Roborock error" value={r.name} onInput={(e) => set({ name: (e.target as HTMLInputElement).value })} />
+        <input class="rule-name" placeholder={r.uptimeKuma ? "Rule name, e.g. Servers down" : "Rule name, e.g. Roborock error"} value={r.name} onInput={(e) => set({ name: (e.target as HTMLInputElement).value })} />
         <label class="check">
           <input type="checkbox" checked={r.enabled} onChange={(e) => set({ enabled: (e.target as HTMLInputElement).checked })} />
           Enabled
@@ -81,7 +167,9 @@ function RuleEditor(props: {
         <button type="button" class="btn-danger" onClick={props.onDelete}>Delete</button>
       </div>
 
-      <div class="rule-when">
+      {r.uptimeKuma ? (
+        <MonitorPicker watch={r.uptimeKuma} monitors={props.monitors} onChange={(uptimeKuma) => set({ uptimeKuma })} />
+      ) : <div class="rule-when">
         <span>When</span>
         <EntitySelect catalog={props.catalog} value={r.entityId} onChange={(entityId) => set({ entityId })} placeholder="sensor.roborock_vacuum_error" />
         <input class="narrow" placeholder="attribute (optional)" value={r.attribute} onInput={(e) => set({ attribute: (e.target as HTMLInputElement).value })} />
@@ -97,13 +185,13 @@ function RuleEditor(props: {
             onInput={(e) => set({ value: (e.target as HTMLInputElement).value })}
           />
         )}
-      </div>
+      </div>}
 
       <div class="grid2">
         <label class="field">
           <span class="field-label">Message</span>
-          <input placeholder="{name}: {state}" value={r.message} onInput={(e) => set({ message: (e.target as HTMLInputElement).value })} />
-          <span class="muted">Placeholders: {"{name}"}, {"{state}"}, {"{entity_id}"}</span>
+          <input placeholder={r.uptimeKuma ? "{name} is down" : "{name}: {state}"} value={r.message} onInput={(e) => set({ message: (e.target as HTMLInputElement).value })} />
+          <span class="muted">Placeholders: {"{name}"}, {"{state}"}{!r.uptimeKuma && <>, {"{entity_id}"}</>}</span>
         </label>
         <label class="field">
           <span class="field-label">Severity</span>
@@ -184,8 +272,11 @@ export function AlertsTab(props: {
   rules: AlertRule[];
   displays: DisplayConfig[];
   catalog: Catalog | null;
+  uptimeKuma: UptimeKumaConnection;
   onChange: (r: AlertRule[]) => void;
 }) {
+  const monitors = useMonitors(props.uptimeKuma, props.rules.some((r) => r.uptimeKuma));
+  const add = (rule: AlertRule) => props.onChange([...props.rules, rule]);
   return (
     <div class="cards">
       <p class="muted">
@@ -197,15 +288,25 @@ export function AlertsTab(props: {
         <RuleEditor
           key={r.id}
           rule={r}
+          monitors={monitors}
           displays={props.displays}
           catalog={props.catalog}
           onChange={(nr) => props.onChange(props.rules.map((x) => (x.id === nr.id ? nr : x)))}
           onDelete={() => props.onChange(props.rules.filter((x) => x.id !== r.id))}
         />
       ))}
-      <button type="button" class="add-rule" onClick={() => props.onChange([...props.rules, newRule(props.displays)])}>
-        + Add alert rule
-      </button>
+      <div class="inline">
+        <button type="button" class="add-rule" onClick={() => add(newRule(props.displays))}>
+          + Add alert rule
+        </button>
+        <button
+          type="button"
+          class="add-rule"
+          onClick={() => add(newRule(props.displays, { allMonitors: true, monitors: [], alertUnreachable: true }))}
+        >
+          + Add Uptime Kuma alert
+        </button>
+      </div>
     </div>
   );
 }

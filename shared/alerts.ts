@@ -8,6 +8,7 @@ export interface EntityStateLike {
 }
 
 export interface ActiveAlert {
+  /** The rule's id, plus the monitor for Uptime Kuma rules, which can have several alerts on. */
   ruleId: string;
   severity: AlertSeverity;
   message: string;
@@ -84,7 +85,15 @@ const SEVERITY_ORDER: Record<AlertSeverity, number> = {
   info: 2,
 };
 
-/** Evaluate the enabled rules for one display, most severe first. */
+/** Most severe first; equal severities keep their order. */
+export function sortAlerts(alerts: ActiveAlert[]): ActiveAlert[] {
+  return [...alerts].sort((x, y) => SEVERITY_ORDER[x.severity] - SEVERITY_ORDER[y.severity]);
+}
+
+/**
+ * Evaluate the enabled Home Assistant rules for one display, most severe
+ * first. Uptime Kuma rules are evaluated on the server (see uptime.ts).
+ */
 export function evaluateAlerts(
   rules: AlertRule[],
   displayId: string,
@@ -92,7 +101,7 @@ export function evaluateAlerts(
 ): ActiveAlert[] {
   const active: ActiveAlert[] = [];
   for (const rule of rules) {
-    if (!rule.enabled || !rule.entityId || !rule.displays.includes(displayId)) continue;
+    if (rule.uptimeKuma || !rule.enabled || !rule.entityId || !rule.displays.includes(displayId)) continue;
     const entity = states[rule.entityId];
     if (ruleMatches(rule, entity)) {
       active.push({
@@ -105,5 +114,5 @@ export function evaluateAlerts(
       });
     }
   }
-  return active.sort((x, y) => SEVERITY_ORDER[x.severity] - SEVERITY_ORDER[y.severity]);
+  return sortAlerts(active);
 }

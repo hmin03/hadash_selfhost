@@ -1,7 +1,8 @@
 import { subscribeEntities, type Connection, type HassEntities } from "home-assistant-js-websocket";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { buildAgenda, type AgendaDay, type CalendarFilter } from "../../../shared/calendar.js";
-import type { PublicDisplayConfig } from "../../../shared/types.js";
+import type { ActiveAlert } from "../../../shared/alerts.js";
+import type { AlertRule, PublicDisplayConfig } from "../../../shared/types.js";
 import type { ForecastDay } from "../../../shared/weather.js";
 import { connectDisplay, type ConnectionStatus } from "../lib/ha.js";
 
@@ -33,6 +34,42 @@ export function useDisplayConfig(id: string) {
     };
   }, [id]);
   return { config, error };
+}
+
+/**
+ * Uptime Kuma alerts for this display, worked out by the server. If the server
+ * can't be reached, the last ones stay up.
+ */
+export function useUptimeAlerts(id: string, rules: AlertRule[] | undefined) {
+  const [alerts, setAlerts] = useState<ActiveAlert[]>([]);
+  // Re-read right away when the rules change.
+  const key = JSON.stringify(rules?.filter((r) => r.uptimeKuma) ?? []);
+  useEffect(() => {
+    if (key === "[]") {
+      setAlerts([]);
+      return;
+    }
+    let cancelled = false;
+    const load = () =>
+      fetch(`/api/displays/${encodeURIComponent(id)}/uptime-alerts`)
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json() as Promise<ActiveAlert[]>;
+        })
+        .then((next) => {
+          if (!cancelled) setAlerts((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+        })
+        .catch(() => {
+          /* keep the last alerts; try again on the next tick */
+        });
+    load();
+    const timer = setInterval(load, 15_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [id, key]);
+  return alerts;
 }
 
 /** Live HA connection and entity states through the proxy. */

@@ -18,6 +18,7 @@ import {
   type DisplayConfig,
   type DisplayKind,
   type ThemeMode,
+  type UptimeKumaWatch,
 } from "../../../shared/types.js";
 
 /**
@@ -178,15 +179,33 @@ function normalizeDisplay(v: unknown, legacy: boolean): DisplayConfig | null {
   };
 }
 
+export const MAX_RULE_MONITORS = 500;
+
+function uptimeKumaWatch(v: unknown): UptimeKumaWatch | null {
+  if (!isObj(v)) return null;
+  const monitors = (Array.isArray(v.monitors) ? v.monitors : [])
+    .filter(isObj)
+    .map((m) => ({ id: str(m.id).slice(0, 40), name: label(m.name, 200) }))
+    .filter((m) => m.name)
+    .slice(0, MAX_RULE_MONITORS);
+  return {
+    allMonitors: bool(v.allMonitors, true),
+    monitors,
+    alertUnreachable: bool(v.alertUnreachable, true),
+  };
+}
+
 function normalizeRule(v: unknown, displayIds: Set<string>): AlertRule | null {
   if (!isObj(v)) return null;
   const id = str(v.id);
   if (!id || id.length > 64) return null;
+  const uptimeKuma = uptimeKumaWatch(v.uptimeKuma);
   return {
     id,
     name: str(v.name),
     enabled: bool(v.enabled, true),
-    entityId: entity(v.entityId),
+    uptimeKuma,
+    entityId: uptimeKuma ? "" : entity(v.entityId),
     attribute: str(v.attribute),
     operator: oneOf(v.operator, OPERATORS, "eq"),
     value: str(v.value),
@@ -208,6 +227,7 @@ export function normalizeConfig(input: unknown): AppConfig {
   const go2rtc = isObj(c.go2rtc) ? c.go2rtc : {};
   const immich = isObj(c.immichKiosk) ? c.immichKiosk : {};
   const carto = isObj(c.carto) ? c.carto : {};
+  const kuma = isObj(c.uptimeKuma) ? c.uptimeKuma : {};
   const ma = isObj(c.musicAssistant) ? c.musicAssistant : {};
 
   const displays: DisplayConfig[] = [];
@@ -248,6 +268,7 @@ export function normalizeConfig(input: unknown): AppConfig {
       go2rtc: { url: normalizeUrl(go2rtc.url) },
       immichKiosk: { url: normalizeUrl(immich.url) },
       carto: { apiKey: str(carto.apiKey).trim() },
+      uptimeKuma: { url: normalizeUrl(kuma.url), apiKey: str(kuma.apiKey) },
     },
     displays,
     alertRules: rules,

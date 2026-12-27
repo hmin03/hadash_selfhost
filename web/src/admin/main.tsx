@@ -152,7 +152,13 @@ function Admin(props: { onLoggedOut: () => void }) {
           />
         )}
         {tab === "alerts" && (
-          <AlertsTab rules={draft.alertRules} displays={draft.displays} catalog={catalog} onChange={(alertRules) => setDraft({ ...draft, alertRules })} />
+          <AlertsTab
+            rules={draft.alertRules}
+            displays={draft.displays}
+            catalog={catalog}
+            uptimeKuma={draft.connections.uptimeKuma}
+            onChange={(alertRules) => setDraft({ ...draft, alertRules })}
+          />
         )}
         {tab === "logging" && <LoggingTab onError={handle} />}
       </main>

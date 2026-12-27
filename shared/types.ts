@@ -62,6 +62,13 @@ export interface MusicAssistantConnection {
   url: string;
 }
 
+export interface UptimeKumaConnection {
+  /** Base URL of Uptime Kuma, e.g. http://192.168.1.10:3001 */
+  url: string;
+  /** API key from Uptime Kuma's settings. Blank only when its login is turned off. */
+  apiKey: string;
+}
+
 export interface Connections {
   ha: HaConnection;
   musicAssistant: MusicAssistantConnection;
@@ -69,6 +76,7 @@ export interface Connections {
   go2rtc: Go2rtcConnection;
   immichKiosk: ImmichKioskConnection;
   carto: CartoConnection;
+  uptimeKuma: UptimeKumaConnection;
 }
 
 export interface DoorbellSettings {
@@ -203,17 +211,36 @@ export const ALERT_REPEATS = [0, 15, 30, 60, 300] as const;
 /** The sound a rule gets when it is switched to Critical without one. */
 export const DEFAULT_CRITICAL_SOUND: AlertSound = "alarm";
 
+export interface UptimeKumaMonitorRef {
+  /** Uptime Kuma's monitor id. Blank from version 1.x, which doesn't report it. */
+  id: string;
+  name: string;
+}
+
+export interface UptimeKumaWatch {
+  /** Every monitor, including ones added later. Otherwise only `monitors`. */
+  allMonitors: boolean;
+  monitors: UptimeKumaMonitorRef[];
+  /** Also alert when Uptime Kuma itself stops answering. */
+  alertUnreachable: boolean;
+}
+
 export interface AlertRule {
   id: string;
   name: string;
   enabled: boolean;
+  /**
+   * Set on rules that alert when Uptime Kuma monitors go down. They don't use
+   * entityId, attribute, operator or value. Null on Home Assistant rules.
+   */
+  uptimeKuma: UptimeKumaWatch | null;
   entityId: string;
   /** Compare an attribute instead of the state, when set. */
   attribute: string;
   operator: AlertOperator;
   /** Comparison value. For in/not_in, a comma-separated list. */
   value: string;
-  /** Message; supports {name}, {state} and {entity_id} placeholders. */
+  /** Message; supports {name}, {state} and (Home Assistant rules) {entity_id} placeholders. */
   message: string;
   severity: AlertSeverity;
   /** Played when the alert comes on. "none" is silent. */
@@ -360,6 +387,7 @@ export function defaultConfig(): AppConfig {
       go2rtc: { url: "" },
       immichKiosk: { url: "" },
       carto: { apiKey: "" },
+      uptimeKuma: { url: "", apiKey: "" },
     },
     displays: [
       defaultDisplay("kidS", "kidS", "kid", "cats"),

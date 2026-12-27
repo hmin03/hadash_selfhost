@@ -4,6 +4,7 @@ import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { filterTasksByDue } from "../../shared/tasks.js";
+import { evaluateUptimeAlerts } from "../../shared/uptime.js";
 import { displayEntityAllowlist, displayWatchList, SECRET_MASK } from "../../shared/types.js";
 import { AdminAuth, readCookie, SESSION_COOKIE } from "./auth.js";
 import { normalizeUrl, DISPLAY_ID_RE } from "./config/normalize.js";
@@ -25,6 +26,7 @@ import {
 } from "./integrations/music-assistant.js";
 import { isMaPlayerId, isMediaKind, LIBRARY_KINDS } from "../../shared/media.js";
 import { listProjectsTasks, listVikunjaProjects, setTaskDone } from "./integrations/vikunja.js";
+import { listMonitors, UptimeKuma, type UptimeKumaOptions } from "./integrations/uptime-kuma.js";
 import { LogFiles } from "./log-files.js";
 import { isLogLevel, LogBuffer, loadLogSettings, normalizeLogFileSettings, saveLogSettings } from "./logs.js";
 import type { LogLevel } from "../../shared/logs.js";
@@ -42,6 +44,8 @@ export interface AppOptions {
   logLevel?: LogLevel;
   /** CARTO basemaps host. Tests point it at a fake server. */
   cartoBaseUrl?: string;
+  /** Uptime Kuma check timing. Tests shorten it. */
+  uptimeKuma?: UptimeKumaOptions;
 }
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
@@ -111,6 +115,24 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       }
     },
   );
+
+  // Uptime Kuma alerts showing on a display. They are worked out here, so the
+  // API key and the full monitor list stay on the server.
+  const uptimeKuma = new UptimeKuma(() => store.get().connections.uptimeKuma, (m) => app.log.warn(m), opts.uptimeKuma);
+  let kumaKey = JSON.stringify(store.get().connections.uptimeKuma);
+  store.onChange((c) => {
+    const next = JSON.stringify(c.connections.uptimeKuma);
+    if (next !== kumaKey) uptimeKuma.reset();
+    kumaKey = next;
+  });
+
+  app.get<{ Params: { id: string } }>("/api/displays/:id/uptime-alerts", async (req, reply) => {
+    const { id } = req.params;
+    if (!store.publicDisplay(id)) return reply.code(404).send({ error: "Unknown display" });
+    if (!store.get().alertRules.some((r) => r.uptimeKuma && r.enabled && r.displays.includes(id))) return [];
+    const snapshot = await uptimeKuma.snapshot();
+    return evaluateUptimeAlerts(store.get().alertRules, id, snapshot);
+  });
 
   // Doorbell camera for a display, from Frigate's go2rtc. The stream name is
   // taken from config so a tablet can't open other cameras.
@@ -520,6 +542,28 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         return { ok: true, message: `Connected. ${projects.length} projects found.` };
       } catch (err) {
         return reply.code(502).send({ ok: false, message: (err as Error).message });
+      }
+    });
+
+    // Uptime Kuma's monitors, for the alert rule picker and the connection test.
+    const kumaMonitors = (body: { url?: unknown; token?: unknown } | undefined) =>
+      listMonitors(normalizeUrl(body?.url), resolveToken(body?.token, store.get().connections.uptimeKuma.apiKey));
+
+    admin.post<{ Body: { url?: unknown; token?: unknown } }>("/api/admin/test/uptimekuma", async (req, reply) => {
+      try {
+        const monitors = await kumaMonitors(req.body);
+        const down = monitors.filter((m) => m.status === "down").length;
+        return { ok: true, message: `Connected. ${monitors.length} monitors, ${down} down.` };
+      } catch (err) {
+        return reply.code(502).send({ ok: false, message: (err as Error).message });
+      }
+    });
+
+    admin.post<{ Body: { url?: unknown; token?: unknown } }>("/api/admin/uptimekuma/monitors", async (req, reply) => {
+      try {
+        return await kumaMonitors(req.body);
+      } catch (err) {
+        return reply.code(502).send({ error: (err as Error).message });
       }
     });
 

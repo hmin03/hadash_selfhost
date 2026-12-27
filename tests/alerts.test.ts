@@ -6,6 +6,7 @@ const rule = (patch: Partial<AlertRule>): AlertRule => ({
   id: "r1",
   name: "Roborock error",
   enabled: true,
+  uptimeKuma: null,
   entityId: "sensor.roborock_error",
   attribute: "",
   operator: "not_in",

@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import { SECRET_MASK, type Connections } from "../../../shared/types.js";
 import { api } from "./api.js";
 
-type Service = "ha" | "vikunja" | "go2rtc" | "musicassistant";
+type Service = "ha" | "vikunja" | "go2rtc" | "musicassistant" | "uptimekuma";
 
 export function SecretInput(props: { value: string; onChange: (v: string) => void; placeholder: string }) {
   const isSet = props.value === SECRET_MASK;
@@ -99,6 +99,22 @@ export function ConnectionsTab(props: {
         </label>
         <p class="muted">Used for the doorbell pop-up. This is go2rtc's own API port (1984 by default), not Frigate's UI port.</p>
         <TestButton service="go2rtc" body={{ url: c.go2rtc.url }} />
+      </section>
+
+      <section class="card">
+        <h2>Uptime Kuma</h2>
+        <label>
+          URL
+          <input type="url" placeholder="http://192.168.1.10:3001" value={c.uptimeKuma.url} onInput={(e) => set("uptimeKuma", { url: (e.target as HTMLInputElement).value })} />
+        </label>
+        <label>
+          API key
+          <SecretInput value={c.uptimeKuma.apiKey} placeholder="Settings → API Keys → Add API Key" onChange={(apiKey) => set("uptimeKuma", { apiKey })} />
+        </label>
+        <p class="muted">
+          Shows an alert when a monitor goes down. Pick the monitors and displays under <strong>Alerts</strong>. From Uptime Kuma 3, also turn on <strong>Prometheus API</strong> in its settings under General.
+        </p>
+        <TestButton service="uptimekuma" body={{ url: c.uptimeKuma.url, token: c.uptimeKuma.apiKey }} />
       </section>
 
       <section class="card">
