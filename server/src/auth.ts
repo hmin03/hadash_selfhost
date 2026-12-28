@@ -13,6 +13,8 @@ import path from "node:path";
 export const SESSION_COOKIE = "hadash_admin";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MIN_PASSWORD_LENGTH = 8;
+/** Failure entries idle longer than this are dropped, so the map stays bounded. */
+const FAILURE_TTL_MS = 10 * 60_000;
 
 interface AuthFile {
   sessionSecret: string;
@@ -39,7 +41,7 @@ function safeEqualStrings(a: string, b: string): boolean {
 }
 
 export class AdminAuth {
-  private failures = new Map<string, { count: number; until: number }>();
+  private failures = new Map<string, { count: number; until: number; last: number }>();
 
   private constructor(
     private readonly file: string,
@@ -83,6 +85,10 @@ export class AdminAuth {
 
   /** Check a login attempt. Locks out an address for a while after repeated failures. */
   checkPassword(password: string, clientKey: string, now = Date.now()): "ok" | "bad" | "locked" {
+    // Drop entries idle for longer than the failure window. Without this, keys
+    // that never log in successfully (e.g. spoofed X-Forwarded-For values)
+    // accumulate forever.
+    for (const [key, f] of this.failures) if (now - f.last > FAILURE_TTL_MS) this.failures.delete(key);
     const f = this.failures.get(clientKey);
     if (f && f.until > now) return "locked";
 
@@ -97,7 +103,7 @@ export class AdminAuth {
       return "ok";
     }
     const count = (f?.count ?? 0) + 1;
-    this.failures.set(clientKey, { count, until: count >= 5 ? now + 60_000 : 0 });
+    this.failures.set(clientKey, { count, until: count >= 5 ? now + 60_000 : 0, last: now });
     return "bad";
   }
 

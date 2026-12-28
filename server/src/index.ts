@@ -13,6 +13,7 @@ const app = await buildApp({
   webDir: process.env.WEB_DIR ?? path.join(repoRoot, "dist", "web"),
   adminPassword: process.env.ADMIN_PASSWORD,
   secureCookies: process.env.SECURE_COOKIES === "true",
+  trustProxy: process.env.TRUST_PROXY === "true",
   logger: true,
   logLevel: isLogLevel(process.env.LOG_LEVEL) ? process.env.LOG_LEVEL : undefined,
 });

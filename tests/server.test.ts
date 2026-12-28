@@ -7,6 +7,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { buildApp } from "../server/src/app.js";
+import { AdminAuth } from "../server/src/auth.js";
 import { SECRET_MASK, type AppConfig } from "../shared/types.js";
 import { startFakeHa } from "./fake-ha.js";
 import { startFakeMa } from "./fake-ma.js";
@@ -443,5 +444,87 @@ describe("logging", () => {
     abort.abort();
     expect(text).toMatch(/^id: \d+\ndata: \{/m);
     expect(text).toContain("/api/displays/nope");
+  });
+});
+
+describe("admin login rate limiting", () => {
+  let rlApp: FastifyInstance;
+  let rlBase: string;
+
+  beforeAll(async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "hadash-rl-"));
+    rlApp = await buildApp({ dataDir: dir });
+    await rlApp.listen({ port: 0, host: "127.0.0.1" });
+    rlBase = `http://127.0.0.1:${(rlApp.server.address() as AddressInfo).port}`;
+    // Login is refused with 409 until a password exists.
+    await fetch(`${rlBase}/api/admin/setup`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password: "correct horse" }),
+    });
+  });
+
+  afterAll(async () => {
+    await rlApp.close();
+  });
+
+  async function login(password: string, headers: Record<string, string> = {}) {
+    const res = await fetch(`${rlBase}/api/admin/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify({ password }),
+    });
+    return res.status;
+  }
+
+  it("ignores spoofed X-Forwarded-For by default", async () => {
+    // Every attempt claims a different client address; the lockout must still
+    // engage, because req.ip is the socket address unless trustProxy is on.
+    for (let i = 0; i < 5; i++) {
+      expect(await login("nope", { "x-forwarded-for": `203.0.113.${i + 1}` })).toBe(401);
+    }
+    // Locked out: even the correct password from a "new" address is refused.
+    expect(await login("correct horse", { "x-forwarded-for": "203.0.113.99" })).toBe(429);
+  });
+
+  it("honours X-Forwarded-For when trustProxy is on", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "hadash-rl2-"));
+    const proxyApp = await buildApp({ dataDir: dir, trustProxy: true });
+    await proxyApp.listen({ port: 0, host: "127.0.0.1" });
+    try {
+      const proxyBase = `http://127.0.0.1:${(proxyApp.server.address() as AddressInfo).port}`;
+      await fetch(`${proxyBase}/api/admin/setup`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ password: "correct horse" }),
+      });
+      // With a trusted XFF every value is its own rate-limit key, so no single
+      // address ever reaches the lockout. This is the documented opt-in for
+      // deployments behind a proxy that strips client-supplied XFF.
+      for (let i = 0; i < 6; i++) {
+        const res = await fetch(`${proxyBase}/api/admin/login`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": `198.51.100.${i}` },
+          body: JSON.stringify({ password: "nope" }),
+        });
+        expect(res.status).toBe(401);
+      }
+    } finally {
+      await proxyApp.close();
+    }
+  });
+});
+
+describe("AdminAuth failure map", () => {
+  it("prunes entries idle longer than the failure window", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "hadash-auth-"));
+    const auth = await AdminAuth.open(dir);
+    const internals = auth as unknown as { failures: Map<string, unknown> };
+    const now = Date.now();
+    for (let i = 0; i < 1000; i++) auth.checkPassword("nope", `key-${i}`, now);
+    expect(internals.failures.size).toBe(1000);
+    // Once the window passes with no further failures, stale entries are dropped.
+    auth.checkPassword("nope", "probe", now + 11 * 60_000);
+    expect(internals.failures.size).toBe(1);
   });
 });

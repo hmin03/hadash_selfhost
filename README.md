@@ -56,6 +56,7 @@ The defaults work for most setups:
 - **`ADMIN_PASSWORD`:** optional. Without it, the admin page asks you to choose a password on your first visit.
 - **`LOG_LEVEL`:** optional starting log level (`trace`, `debug`, `info`, `warn`, `error` or `fatal`; default `info`). Once you pick a level on the admin page's Logging tab, that choice wins and is kept in `data/logging.json`.
 - **`SECURE_COOKIES: "true"`:** set this only if you serve the site over HTTPS behind a reverse proxy.
+- **`TRUST_PROXY: "true"`:** optional. Set this only when the app runs behind a reverse proxy that strips client-supplied `X-Forwarded-For`, so login rate limiting sees real client IPs instead of the proxy's. Left off by default, because clients can spoof that header to bypass the login lockout.
 - **Reaching HA from the container:** if HA runs with `network_mode: host`, use the host's LAN IP in the admin page (for example `http://192.168.1.10:8123`). Don't use `localhost`, because inside the container that means the container itself. To use a name instead, add this under the `hadash` service and use `http://host.docker.internal:8123`:
 
   ```yaml
