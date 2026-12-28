@@ -7,6 +7,8 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { buildApp } from "../server/src/app.js";
+import { AdminAuth, MAX_FAILURE_KEYS } from "../server/src/auth.js";
+import { parseTrustProxy } from "../server/src/trust-proxy.js";
 import { SECRET_MASK, type AppConfig } from "../shared/types.js";
 import { startFakeHa } from "./fake-ha.js";
 import { startFakeMa } from "./fake-ma.js";
@@ -443,5 +445,105 @@ describe("logging", () => {
     abort.abort();
     expect(text).toMatch(/^id: \d+\ndata: \{/m);
     expect(text).toContain("/api/displays/nope");
+  });
+});
+
+describe("admin login rate limiting", () => {
+  let rlApp: FastifyInstance;
+  let rlBase: string;
+
+  beforeAll(async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "hadash-rl-"));
+    rlApp = await buildApp({ dataDir: dir });
+    await rlApp.listen({ port: 0, host: "127.0.0.1" });
+    rlBase = `http://127.0.0.1:${(rlApp.server.address() as AddressInfo).port}`;
+    // Login is refused with 409 until a password exists.
+    await fetch(`${rlBase}/api/admin/setup`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password: "correct horse" }),
+    });
+  });
+
+  afterAll(async () => {
+    await rlApp.close();
+  });
+
+  async function login(password: string, headers: Record<string, string> = {}) {
+    const res = await fetch(`${rlBase}/api/admin/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify({ password }),
+    });
+    return res.status;
+  }
+
+  it("ignores spoofed X-Forwarded-For by default", async () => {
+    // Every attempt claims a different client address; the lockout must still
+    // engage, because req.ip is the socket address unless trustProxy is on.
+    for (let i = 0; i < 5; i++) {
+      expect(await login("nope", { "x-forwarded-for": `203.0.113.${i + 1}` })).toBe(401);
+    }
+    // Locked out: even the correct password from a "new" address is refused.
+    expect(await login("correct horse", { "x-forwarded-for": "203.0.113.99" })).toBe(429);
+  });
+
+  it("tells clients apart behind a trusted proxy, and ignores addresses they made up", async () => {
+    const proxyApp = await buildApp({
+      dataDir: await mkdtemp(path.join(tmpdir(), "hadash-rl2-")),
+      adminPassword: "correct horse",
+      trustProxy: ["10.0.0.2"],
+    });
+    const attempt = async (password: string, remoteAddress: string, xff: string) =>
+      (await proxyApp.inject({ method: "POST", url: "/api/admin/login", remoteAddress, headers: { "x-forwarded-for": xff }, payload: { password } }))
+        .statusCode;
+    try {
+      // The proxy appends the real address to whatever the client sent.
+      for (let i = 0; i < 5; i++) expect(await attempt("nope", "10.0.0.2", `203.0.113.${i}, 192.168.1.50`)).toBe(401);
+      expect(await attempt("correct horse", "10.0.0.2", "203.0.113.99, 192.168.1.50")).toBe(429);
+      // Someone else behind the same proxy isn't locked out.
+      expect(await attempt("correct horse", "10.0.0.2", "192.168.1.51")).toBe(200);
+      // Going around the proxy doesn't make the header believable.
+      for (let i = 0; i < 5; i++) expect(await attempt("nope", "192.168.1.66", `203.0.113.${i}`)).toBe(401);
+      expect(await attempt("correct horse", "192.168.1.66", "203.0.113.99")).toBe(429);
+    } finally {
+      await proxyApp.close();
+    }
+  });
+
+  it("accepts only addresses and ranges in TRUST_PROXY", () => {
+    for (const off of [undefined, "", " ", "false"]) expect(parseTrustProxy(off)).toEqual([]);
+    expect(parseTrustProxy("172.18.0.5, 10.0.0.0/8,fd00::/8")).toEqual(["172.18.0.5", "10.0.0.0/8", "fd00::/8"]);
+    for (const bad of ["true", "1", "nginx", "0.0.0.0/0", "::/0", "10.0.0.0/33", "10.0.0.0/", "10.0.0.0/8/8"]) {
+      expect(() => parseTrustProxy(bad), bad).toThrow("TRUST_PROXY");
+    }
+  });
+});
+
+describe("AdminAuth failure map", () => {
+  it("prunes entries idle longer than the failure window", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "hadash-auth-"));
+    const auth = await AdminAuth.open(dir);
+    const internals = auth as unknown as { failures: Map<string, unknown> };
+    const now = Date.now();
+    for (let i = 0; i < 1000; i++) auth.checkPassword("nope", `key-${i}`, now);
+    expect(internals.failures.size).toBe(1000);
+    // Once the window passes with no further failures, stale entries are dropped.
+    auth.checkPassword("nope", "probe", now + 11 * 60_000);
+    expect(internals.failures.size).toBe(1);
+  });
+
+  it("caps how many addresses it remembers, dropping the one idle longest", async () => {
+    const auth = await AdminAuth.open(await mkdtemp(path.join(tmpdir(), "hadash-auth-")), "correct horse");
+    const { failures } = auth as unknown as { failures: Map<string, unknown> };
+    const now = Date.now();
+    auth.checkPassword("nope", "idle", now);
+    for (let i = 0; i < 4; i++) auth.checkPassword("nope", "busy", now);
+    for (let i = 0; i < MAX_FAILURE_KEYS - 2; i++) auth.checkPassword("nope", `key-${i}`, now);
+    auth.checkPassword("nope", "busy", now);
+    for (let i = 0; i < 100; i++) auth.checkPassword("nope", `more-${i}`, now);
+    expect(failures.size).toBe(MAX_FAILURE_KEYS);
+    expect(failures.has("idle")).toBe(false);
+    expect(auth.checkPassword("correct horse", "busy", now)).toBe("locked");
   });
 });
