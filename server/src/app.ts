@@ -44,8 +44,11 @@ export interface AppOptions {
   logLevel?: LogLevel;
   /** CARTO basemaps host. Tests point it at a fake server. */
   cartoBaseUrl?: string;
-  /** Trust X-Forwarded-For for client IPs. Off by default: clients can spoof it. */
-  trustProxy?: boolean;
+  /**
+   * Addresses of reverse proxies whose X-Forwarded-For is believed. None by
+   * default: anyone else could use the header to pose as another client.
+   */
+  trustProxy?: string[];
   /** Uptime Kuma check timing. Tests shorten it. */
   uptimeKuma?: UptimeKumaOptions;
 }
@@ -55,7 +58,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const logSettings = await loadLogSettings(opts.dataDir, opts.logLevel ?? "info");
   const logFiles = new LogFiles(path.join(opts.dataDir, "logs"), logSettings.files);
   logs.sink = (line) => logFiles.write(line);
-  const app = Fastify({ logger: { level: logSettings.level, stream: logs }, trustProxy: opts.trustProxy ?? false, bodyLimit: 1024 * 1024 });
+  const app = Fastify({ logger: { level: logSettings.level, stream: logs }, trustProxy: opts.trustProxy?.length ? opts.trustProxy : false, bodyLimit: 1024 * 1024 });
   app.addHook("onClose", async () => logFiles.close());
   const store = await ConfigStore.open(opts.dataDir);
   const auth = await AdminAuth.open(opts.dataDir, opts.adminPassword);

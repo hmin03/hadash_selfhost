@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildApp } from "./app.js";
 import { isLogLevel } from "./logs.js";
+import { parseTrustProxy } from "./trust-proxy.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = here.includes(`${path.sep}dist${path.sep}`)
@@ -13,7 +14,7 @@ const app = await buildApp({
   webDir: process.env.WEB_DIR ?? path.join(repoRoot, "dist", "web"),
   adminPassword: process.env.ADMIN_PASSWORD,
   secureCookies: process.env.SECURE_COOKIES === "true",
-  trustProxy: process.env.TRUST_PROXY === "true",
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   logger: true,
   logLevel: isLogLevel(process.env.LOG_LEVEL) ? process.env.LOG_LEVEL : undefined,
 });

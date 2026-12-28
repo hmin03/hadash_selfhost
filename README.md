@@ -56,7 +56,7 @@ The defaults work for most setups:
 - **`ADMIN_PASSWORD`:** optional. Without it, the admin page asks you to choose a password on your first visit.
 - **`LOG_LEVEL`:** optional starting log level (`trace`, `debug`, `info`, `warn`, `error` or `fatal`; default `info`). Once you pick a level on the admin page's Logging tab, that choice wins and is kept in `data/logging.json`.
 - **`SECURE_COOKIES: "true"`:** set this only if you serve the site over HTTPS behind a reverse proxy.
-- **`TRUST_PROXY: "true"`:** optional. Set this only when the app runs behind a reverse proxy that strips client-supplied `X-Forwarded-For`, so login rate limiting sees real client IPs instead of the proxy's. Left off by default, because clients can spoof that header to bypass the login lockout.
+- **`TRUST_PROXY`:** set this only behind a reverse proxy, to the proxy's IP address (see [Behind a reverse proxy](#behind-a-reverse-proxy-optional)).
 - **Reaching HA from the container:** if HA runs with `network_mode: host`, use the host's LAN IP in the admin page (for example `http://192.168.1.10:8123`). Don't use `localhost`, because inside the container that means the container itself. To use a name instead, add this under the `hadash` service and use `http://host.docker.internal:8123`:
 
   ```yaml
@@ -141,6 +141,10 @@ Your settings in `./data` are kept. Reload each tablet afterwards so it gets the
 ### Behind a reverse proxy (optional)
 
 Proxy everything to port 8080, and make sure WebSocket upgrades are passed through, because `/api/ha/ws` and `/api/go2rtc/ws` need them. If the site is served over HTTPS, set `SECURE_COOKIES: "true"`. Don't expose the admin page to the internet.
+
+Five wrong passwords lock admin logins from that address for a minute. Behind a proxy, every visitor appears to come from the proxy's address, so one person's wrong passwords lock everyone out. To tell visitors apart, set `TRUST_PROXY` to the proxy's IP address as HADash sees it, for example `TRUST_PROXY: "172.18.0.5"`, or to a range such as `"172.18.0.0/16"`. Separate several with commas. HADash then believes the `X-Forwarded-For` header on requests from those addresses only, so your proxy must send it. To find the address, open HADash through the proxy without `TRUST_PROXY` set and look for `remoteAddress` in the logs. HADash won't start if the value isn't an address or range.
+
+Keep the range as small as you can: any device inside it can fake its address and get around the lockout.
 
 ### Vikunja API token
 

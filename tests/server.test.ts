@@ -7,7 +7,8 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { buildApp } from "../server/src/app.js";
-import { AdminAuth } from "../server/src/auth.js";
+import { AdminAuth, MAX_FAILURE_KEYS } from "../server/src/auth.js";
+import { parseTrustProxy } from "../server/src/trust-proxy.js";
 import { SECRET_MASK, type AppConfig } from "../shared/types.js";
 import { startFakeHa } from "./fake-ha.js";
 import { startFakeMa } from "./fake-ma.js";
@@ -487,30 +488,34 @@ describe("admin login rate limiting", () => {
     expect(await login("correct horse", { "x-forwarded-for": "203.0.113.99" })).toBe(429);
   });
 
-  it("honours X-Forwarded-For when trustProxy is on", async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), "hadash-rl2-"));
-    const proxyApp = await buildApp({ dataDir: dir, trustProxy: true });
-    await proxyApp.listen({ port: 0, host: "127.0.0.1" });
+  it("tells clients apart behind a trusted proxy, and ignores addresses they made up", async () => {
+    const proxyApp = await buildApp({
+      dataDir: await mkdtemp(path.join(tmpdir(), "hadash-rl2-")),
+      adminPassword: "correct horse",
+      trustProxy: ["10.0.0.2"],
+    });
+    const attempt = async (password: string, remoteAddress: string, xff: string) =>
+      (await proxyApp.inject({ method: "POST", url: "/api/admin/login", remoteAddress, headers: { "x-forwarded-for": xff }, payload: { password } }))
+        .statusCode;
     try {
-      const proxyBase = `http://127.0.0.1:${(proxyApp.server.address() as AddressInfo).port}`;
-      await fetch(`${proxyBase}/api/admin/setup`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ password: "correct horse" }),
-      });
-      // With a trusted XFF every value is its own rate-limit key, so no single
-      // address ever reaches the lockout. This is the documented opt-in for
-      // deployments behind a proxy that strips client-supplied XFF.
-      for (let i = 0; i < 6; i++) {
-        const res = await fetch(`${proxyBase}/api/admin/login`, {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-forwarded-for": `198.51.100.${i}` },
-          body: JSON.stringify({ password: "nope" }),
-        });
-        expect(res.status).toBe(401);
-      }
+      // The proxy appends the real address to whatever the client sent.
+      for (let i = 0; i < 5; i++) expect(await attempt("nope", "10.0.0.2", `203.0.113.${i}, 192.168.1.50`)).toBe(401);
+      expect(await attempt("correct horse", "10.0.0.2", "203.0.113.99, 192.168.1.50")).toBe(429);
+      // Someone else behind the same proxy isn't locked out.
+      expect(await attempt("correct horse", "10.0.0.2", "192.168.1.51")).toBe(200);
+      // Going around the proxy doesn't make the header believable.
+      for (let i = 0; i < 5; i++) expect(await attempt("nope", "192.168.1.66", `203.0.113.${i}`)).toBe(401);
+      expect(await attempt("correct horse", "192.168.1.66", "203.0.113.99")).toBe(429);
     } finally {
       await proxyApp.close();
+    }
+  });
+
+  it("accepts only addresses and ranges in TRUST_PROXY", () => {
+    for (const off of [undefined, "", " ", "false"]) expect(parseTrustProxy(off)).toEqual([]);
+    expect(parseTrustProxy("172.18.0.5, 10.0.0.0/8,fd00::/8")).toEqual(["172.18.0.5", "10.0.0.0/8", "fd00::/8"]);
+    for (const bad of ["true", "1", "nginx", "0.0.0.0/0", "::/0", "10.0.0.0/33", "10.0.0.0/", "10.0.0.0/8/8"]) {
+      expect(() => parseTrustProxy(bad), bad).toThrow("TRUST_PROXY");
     }
   });
 });
@@ -526,5 +531,19 @@ describe("AdminAuth failure map", () => {
     // Once the window passes with no further failures, stale entries are dropped.
     auth.checkPassword("nope", "probe", now + 11 * 60_000);
     expect(internals.failures.size).toBe(1);
+  });
+
+  it("caps how many addresses it remembers, dropping the one idle longest", async () => {
+    const auth = await AdminAuth.open(await mkdtemp(path.join(tmpdir(), "hadash-auth-")), "correct horse");
+    const { failures } = auth as unknown as { failures: Map<string, unknown> };
+    const now = Date.now();
+    auth.checkPassword("nope", "idle", now);
+    for (let i = 0; i < 4; i++) auth.checkPassword("nope", "busy", now);
+    for (let i = 0; i < MAX_FAILURE_KEYS - 2; i++) auth.checkPassword("nope", `key-${i}`, now);
+    auth.checkPassword("nope", "busy", now);
+    for (let i = 0; i < 100; i++) auth.checkPassword("nope", `more-${i}`, now);
+    expect(failures.size).toBe(MAX_FAILURE_KEYS);
+    expect(failures.has("idle")).toBe(false);
+    expect(auth.checkPassword("correct horse", "busy", now)).toBe("locked");
   });
 });
