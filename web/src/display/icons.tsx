@@ -74,3 +74,13 @@ export function WeatherGlyph(props: { icon: WeatherIcon; class?: string }) {
 export function ControlGlyph(props: { domain: string; class?: string }) {
   return <Stroke paths={CONTROL[DOMAIN_ICON[props.domain] ?? "sensor"]!} class={props.class} />;
 }
+
+export function CarIcon() {
+  return (
+    <svg class="ev-car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 17v-4l2.2-6h13.6L21 13v4z" />
+      <path d="M3.5 12.5h17" />
+      <path d="M5 17v2M19 17v2M7 15h.01M17 15h.01" />
+    </svg>
+  );
+}

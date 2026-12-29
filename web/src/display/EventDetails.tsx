@@ -1,6 +1,8 @@
 import type { HassEntities } from "home-assistant-js-websocket";
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { describeWhen, type AgendaEvent } from "../../../shared/calendar.js";
+import { formatDrive, TRAVEL_PROVIDER_NAME } from "../../../shared/travel.js";
+import { CarIcon } from "./icons.js";
 import "./event-details.css";
 
 export interface TapProps {
@@ -34,13 +36,18 @@ export function useEventDetails(): { open: AgendaEvent | null; close: () => void
   };
 }
 
-/** An event title with its location under it, when shown and known. */
+/** An event title with its location and drive time under it, when shown and known. */
 export function EventLabel(props: { event: AgendaEvent; showLocation: boolean; class?: string }) {
   const { event } = props;
   return (
     <span class={`ev-label ${props.class ?? ""}`}>
       <span class="ev-title">{event.title}</span>
       {props.showLocation && event.location && <span class="ev-loc">{event.location}</span>}
+      {event.drive && (
+        <span class="ev-drive">
+          <CarIcon /> {formatDrive(event.drive.minutes)} drive
+        </span>
+      )}
     </span>
   );
 }
@@ -75,6 +82,14 @@ export function EventDetails(props: { event: AgendaEvent; entities: HassEntities
             <>
               <dt>Where</dt>
               <dd>{event.location}</dd>
+            </>
+          )}
+          {event.drive && (
+            <>
+              <dt>Drive</dt>
+              <dd>
+                {formatDrive(event.drive.minutes)} from home in current traffic ({TRAVEL_PROVIDER_NAME[event.drive.provider]})
+              </dd>
             </>
           )}
           {typeof calendarName === "string" && calendarName && (

@@ -1,8 +1,9 @@
 import { subscribeEntities, type Connection, type HassEntities } from "home-assistant-js-websocket";
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { buildAgenda, type AgendaDay, type CalendarFilter } from "../../../shared/calendar.js";
 import type { ActiveAlert } from "../../../shared/alerts.js";
 import type { AlertRule, PublicDisplayConfig } from "../../../shared/types.js";
+import { travelKey, type TravelTime } from "../../../shared/travel.js";
 import type { ForecastDay } from "../../../shared/weather.js";
 import { connectDisplay, type ConnectionStatus } from "../lib/ha.js";
 
@@ -163,8 +164,62 @@ export function useForecast(conn: Connection | null, entityId: string, type: "da
   return forecast;
 }
 
+/** Drive times for this display's events that start soon, worked out by the server. */
+function useTravelTimes(displayId: string, calendars: string[]) {
+  const [times, setTimes] = useState<TravelTime[]>([]);
+  const key = calendars.join(",");
+  useEffect(() => {
+    if (!key) {
+      setTimes([]);
+      return;
+    }
+    let cancelled = false;
+    const load = () =>
+      fetch(`/api/displays/${encodeURIComponent(displayId)}/travel-times`)
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json() as Promise<TravelTime[]>;
+        })
+        .then((next) => {
+          if (!cancelled) setTimes((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+        })
+        .catch(() => {
+          // An old drive time could make someone late, so show none.
+          if (!cancelled) setTimes([]);
+        });
+    load();
+    const timer = setInterval(load, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [displayId, key]);
+  return times;
+}
+
+const NO_CALENDARS: string[] = [];
+
+/** The display's agenda, with drive times on the events that have one. The smart display shows no calendar. */
+export function useDisplayAgenda(conn: Connection | null, config: PublicDisplayConfig, epoch: number): AgendaDay[] | null {
+  const { display } = config;
+  const hub = display.kind === "hub";
+  const agenda = useAgenda(conn, hub ? NO_CALENDARS : display.calendars, display.calendarDays, epoch, display.calendarFilters);
+  const times = useTravelTimes(display.id, hub ? NO_CALENDARS : display.calendarTravel);
+  return useMemo(() => {
+    if (!agenda || times.length === 0) return agenda;
+    const byKey = new Map(times.map((t) => [t.key, t]));
+    return agenda.map((d) => ({
+      ...d,
+      events: d.events.map((e) => {
+        const drive = e.allDay ? undefined : byKey.get(travelKey(e.title, e.start.getTime()));
+        return drive ? { ...e, drive } : e;
+      }),
+    }));
+  }, [agenda, times]);
+}
+
 /** Title-only agenda for the next `days` days, refreshed every 10 minutes. */
-export function useAgenda(
+function useAgenda(
   conn: Connection | null,
   calendars: string[],
   days: number,

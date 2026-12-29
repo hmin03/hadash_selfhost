@@ -13,7 +13,7 @@ import { useLongPress } from "../../display/longPress.js";
 import { TaskDetails, useTaskDetails } from "../../display/TaskDetails.js";
 import { WeatherAlertDetails, useWeatherAlertDetails, type WeatherAlertTap } from "../../display/WeatherAlertDetails.js";
 import { MiniArt, MiniProgress, MiniTransport, miniText, useMini, type MediaContext } from "../../display/MiniPlayer.js";
-import { useAgenda, useForecast, useDisplayTasks, useNow, type DisplayTasks } from "../../display/data.js";
+import { useDisplayAgenda, useForecast, useDisplayTasks, useNow, type DisplayTasks } from "../../display/data.js";
 import { ControlGlyph, WeatherGlyph } from "../../display/icons.js";
 import { useNewTasks } from "../../display/NewTasks.js";
 import type { ThemeProps } from "../../display/theme.js";
@@ -343,7 +343,7 @@ export function BeetleDashboard(props: ThemeProps) {
   const beetle = daily.beetle;
   const [details, setDetails] = useState(false);
   const closeDetails = useMemo(() => () => setDetails(false), []);
-  const agenda = useAgenda(conn, config.display.calendars, config.display.calendarDays, epoch, config.display.calendarFilters);
+  const agenda = useDisplayAgenda(conn, config, epoch);
   const eventDetails = useEventDetails();
   const list = useDisplayTasks(props.id, config);
   const { fresh, confirm } = useNewTasks(props.id, list.tasks);

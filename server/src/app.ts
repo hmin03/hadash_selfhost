@@ -7,7 +7,7 @@ import { filterTasksByDue } from "../../shared/tasks.js";
 import { evaluateUptimeAlerts } from "../../shared/uptime.js";
 import { displayEntityAllowlist, displayWatchList, SECRET_MASK } from "../../shared/types.js";
 import { AdminAuth, readCookie, SESSION_COOKIE } from "./auth.js";
-import { normalizeUrl, DISPLAY_ID_RE } from "./config/normalize.js";
+import { normalizeConfig, normalizeUrl, DISPLAY_ID_RE } from "./config/normalize.js";
 import { ConfigStore } from "./config/store.js";
 import { fetchCatalog, haCommands, HaError } from "./ha/client.js";
 import { relayToHa } from "./ha/proxy.js";
@@ -27,6 +27,8 @@ import {
 import { isMaPlayerId, isMediaKind, LIBRARY_KINDS } from "../../shared/media.js";
 import { listProjectsTasks, listVikunjaProjects, setTaskDone } from "./integrations/vikunja.js";
 import { listMonitors, UptimeKuma, type UptimeKumaOptions } from "./integrations/uptime-kuma.js";
+import { TravelTimes, type TravelTimeOptions } from "./integrations/travel-time.js";
+import { formatDrive, TRAVEL_PROVIDER_NAME } from "../../shared/travel.js";
 import { LogFiles } from "./log-files.js";
 import { isLogLevel, LogBuffer, loadLogSettings, normalizeLogFileSettings, saveLogSettings } from "./logs.js";
 import type { LogLevel } from "../../shared/logs.js";
@@ -51,6 +53,8 @@ export interface AppOptions {
   trustProxy?: string[];
   /** Uptime Kuma check timing. Tests shorten it. */
   uptimeKuma?: UptimeKumaOptions;
+  /** Drive time lookups. Tests shorten the timing and use a fake Google. */
+  travelTimes?: TravelTimeOptions;
 }
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
@@ -137,6 +141,22 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     if (!store.get().alertRules.some((r) => r.uptimeKuma && r.enabled && r.displays.includes(id))) return [];
     const snapshot = await uptimeKuma.snapshot();
     return evaluateUptimeAlerts(store.get().alertRules, id, snapshot);
+  });
+
+  // Drive times to a display's events that start soon. The events, the home
+  // location and the Google key are all read here, never taken from the display.
+  const travelTimes = new TravelTimes(() => store.get(), (m) => app.log.warn(m), opts.travelTimes);
+  store.onChange(() => travelTimes.reset());
+
+  app.get<{ Params: { id: string } }>("/api/displays/:id/travel-times", async (req, reply) => {
+    const display = store.get().displays.find((d) => d.id === req.params.id);
+    if (!display) return reply.code(404).send({ error: "Unknown display" });
+    try {
+      return await travelTimes.forDisplay(display);
+    } catch (err) {
+      reply.log.warn(`Drive times failed: ${(err as Error).message}`);
+      return reply.code(502).send({ error: (err as Error).message });
+    }
   });
 
   // Doorbell camera for a display, from Frigate's go2rtc. The stream name is
@@ -569,6 +589,20 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         return await kumaMonitors(req.body);
       } catch (err) {
         return reply.code(502).send({ error: (err as Error).message });
+      }
+    });
+
+    // Look up one drive from home, with the settings as they are on the form.
+    admin.post<{ Body: { travel?: unknown; address?: unknown } }>("/api/admin/test/travel", async (req, reply) => {
+      const { travel } = normalizeConfig({ connections: { travel: req.body?.travel } }).connections;
+      travel.googleApiKey = resolveToken(travel.googleApiKey, store.get().connections.travel.googleApiKey);
+      const address = typeof req.body?.address === "string" ? req.body.address.trim().slice(0, 300) : "";
+      if (!address) return reply.code(400).send({ ok: false, message: "Enter an address to test with" });
+      try {
+        const minutes = Math.round(await travelTimes.test(travel, address));
+        return { ok: true, message: `${formatDrive(minutes)} from home, says ${TRAVEL_PROVIDER_NAME[travel.provider]}` };
+      } catch (err) {
+        return reply.code(502).send({ ok: false, message: (err as Error).message });
       }
     });
 

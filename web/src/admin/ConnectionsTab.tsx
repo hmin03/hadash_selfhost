@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { SECRET_MASK, type Connections } from "../../../shared/types.js";
+import { type TravelProvider, type WazeRegion } from "../../../shared/travel.js";
 import { api } from "./api.js";
 
 type Service = "ha" | "vikunja" | "go2rtc" | "musicassistant" | "uptimekuma";
@@ -23,13 +24,17 @@ export function SecretInput(props: { value: string; onChange: (v: string) => voi
 }
 
 export function TestButton(props: { service: Service; body: { url: string; token?: string; displayId?: string } }) {
+  return <RunTest label="Test connection" disabled={!props.body.url} test={() => api.test(props.service, props.body)} />;
+}
+
+function RunTest(props: { label: string; disabled: boolean; test: () => Promise<{ ok: boolean; message: string }> }) {
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async () => {
     setBusy(true);
     setResult(null);
     try {
-      setResult(await api.test(props.service, props.body));
+      setResult(await props.test());
     } catch (e) {
       setResult({ ok: false, message: (e as Error).message });
     } finally {
@@ -38,8 +43,8 @@ export function TestButton(props: { service: Service; body: { url: string; token
   };
   return (
     <div class="test-row">
-      <button type="button" onClick={run} disabled={busy || !props.body.url}>
-        {busy ? "Testing…" : "Test connection"}
+      <button type="button" onClick={run} disabled={busy || props.disabled}>
+        {busy ? "Testing…" : props.label}
       </button>
       {result && <span class={result.ok ? "ok" : "bad"}>{result.message}</span>}
     </div>
@@ -51,6 +56,7 @@ export function ConnectionsTab(props: {
   onChange: (c: Connections) => void;
 }) {
   const c = props.value;
+  const [address, setAddress] = useState("");
   const set = <K extends keyof Connections>(key: K, patch: Partial<Connections[K]>) =>
     props.onChange({ ...c, [key]: { ...c[key], ...patch } });
 
@@ -115,6 +121,45 @@ export function ConnectionsTab(props: {
           Shows an alert when a monitor goes down. Pick the monitors and displays under <strong>Alerts</strong>. From Uptime Kuma 3, also turn on <strong>Prometheus API</strong> in its settings under General.
         </p>
         <TestButton service="uptimekuma" body={{ url: c.uptimeKuma.url, token: c.uptimeKuma.apiKey }} />
+      </section>
+
+      <section class="card">
+        <h2>Drive times</h2>
+        <label>
+          Provider
+          <select value={c.travel.provider} onChange={(e) => set("travel", { provider: (e.target as HTMLSelectElement).value as TravelProvider })}>
+            <option value="waze">Waze (through Home Assistant, no key)</option>
+            <option value="google">Google Maps (needs an API key)</option>
+          </select>
+        </label>
+        {c.travel.provider === "waze" ? (
+          <label>
+            Waze region
+            <select value={c.travel.wazeRegion} onChange={(e) => set("travel", { wazeRegion: (e.target as HTMLSelectElement).value as WazeRegion })}>
+              <option value="us">US</option>
+              <option value="na">North America</option>
+              <option value="eu">Europe</option>
+              <option value="il">Israel</option>
+              <option value="au">Australia</option>
+            </select>
+          </label>
+        ) : (
+          <label>
+            Google Maps API key
+            <SecretInput value={c.travel.googleApiKey} placeholder="Key with the Routes API enabled" onChange={(googleApiKey) => set("travel", { googleApiKey })} />
+          </label>
+        )}
+        <p class="muted">
+          The drive from your Home Assistant home location to an event. Turn it on per calendar under <strong>Displays</strong>.{" "}
+          {c.travel.provider === "waze"
+            ? "Add the Waze Travel Time integration in Home Assistant first."
+            : "The key stays on the server."}
+        </p>
+        <label>
+          Try an address
+          <input value={address} placeholder="An address from one of your events" onInput={(e) => setAddress((e.target as HTMLInputElement).value)} />
+        </label>
+        <RunTest label="Test drive time" disabled={!address.trim()} test={() => api.testTravel({ travel: c.travel, address })} />
       </section>
 
       <section class="card">

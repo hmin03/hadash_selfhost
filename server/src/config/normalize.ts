@@ -5,6 +5,7 @@ import {
   type CalendarFilter,
 } from "../../../shared/calendar.js";
 import { MA_ROOM_ID_RE } from "../../../shared/media.js";
+import { TRAVEL_PROVIDERS, WAZE_REGIONS } from "../../../shared/travel.js";
 import {
   ALERT_REPEATS,
   ALERT_SOUNDS,
@@ -151,6 +152,7 @@ function normalizeDisplay(v: unknown, legacy: boolean): DisplayConfig | null {
     garageDoors: [...new Set(entityList(v.garageDoors))].filter((e) => e.startsWith("cover.") && entities.includes(e)),
     calendars,
     calendarFilters: calendarFilters(v.calendarFilters, calendars),
+    calendarTravel: entityList(v.calendarTravel).filter((e) => calendars.includes(e)),
     showEventLocation: bool(v.showEventLocation, base.showEventLocation),
     calendarDays: Math.min(MAX_LOOKAHEAD_DAYS, Math.max(1, Math.round(num(v.calendarDays, base.calendarDays)))),
     weatherEntity: entity(v.weatherEntity),
@@ -228,6 +230,7 @@ export function normalizeConfig(input: unknown): AppConfig {
   const immich = isObj(c.immichKiosk) ? c.immichKiosk : {};
   const carto = isObj(c.carto) ? c.carto : {};
   const kuma = isObj(c.uptimeKuma) ? c.uptimeKuma : {};
+  const travel = isObj(c.travel) ? c.travel : {};
   const ma = isObj(c.musicAssistant) ? c.musicAssistant : {};
 
   const displays: DisplayConfig[] = [];
@@ -269,6 +272,11 @@ export function normalizeConfig(input: unknown): AppConfig {
       immichKiosk: { url: normalizeUrl(immich.url) },
       carto: { apiKey: str(carto.apiKey).trim() },
       uptimeKuma: { url: normalizeUrl(kuma.url), apiKey: str(kuma.apiKey) },
+      travel: {
+        provider: oneOf(travel.provider, TRAVEL_PROVIDERS, defaults.connections.travel.provider),
+        googleApiKey: str(travel.googleApiKey),
+        wazeRegion: oneOf(travel.wazeRegion, WAZE_REGIONS, defaults.connections.travel.wazeRegion),
+      },
     },
     displays,
     alertRules: rules,

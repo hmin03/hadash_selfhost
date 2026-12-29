@@ -4,7 +4,7 @@ import { dashboardTitle } from "../../../../shared/types.js";
 import { agendaDayLabel } from "../../../../shared/calendar.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
 import { EventLabel } from "../../display/EventDetails.js";
-import { useAgenda, useForecast, useNow } from "../../display/data.js";
+import { useDisplayAgenda, useForecast, useNow } from "../../display/data.js";
 import { DoorbellVideo } from "../../display/Doorbell.js";
 import { WeatherGlyph } from "../../display/icons.js";
 import type { ThemeProps } from "../../display/theme.js";
@@ -40,7 +40,7 @@ export function FrameDashboard(props: ThemeProps) {
   const forecast = useForecast(conn, weatherEntity);
   const hourly = useForecast(conn, config.display.showHourly ? weatherEntity : "", "hourly");
   const hours = upcomingHours(hourly, now, 6);
-  const agenda = useAgenda(conn, calendars, config.display.calendarDays, epoch, config.display.calendarFilters);
+  const agenda = useDisplayAgenda(conn, config, epoch);
   const home = useHomeLocation(conn, epoch);
   const nws = parseWeatherAlerts(weatherAlertsEntity ? entities[weatherAlertsEntity] : undefined);
   const today = agenda?.[0]?.events ?? [];

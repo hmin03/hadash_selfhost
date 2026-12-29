@@ -1,6 +1,6 @@
 import type { MaPlayerChoice } from "../../../shared/media.js";
 import type { LogEntry, LogFileInfo, LogFileSettings, LogLevel } from "../../../shared/logs.js";
-import type { AppConfig } from "../../../shared/types.js";
+import type { AppConfig, TravelConnection } from "../../../shared/types.js";
 import type { UptimeMonitor } from "../../../shared/uptime.js";
 
 export interface CatalogEntity {
@@ -60,6 +60,8 @@ export const api = {
   saveConfig: (c: AppConfig) => request<AppConfig>("PUT", "/api/admin/config", c),
   test: (service: "ha" | "vikunja" | "go2rtc" | "musicassistant" | "uptimekuma", body: { url: string; token?: string; displayId?: string }) =>
     request<{ ok: boolean; message: string }>("POST", `/api/admin/test/${service}`, body),
+  testTravel: (body: { travel: TravelConnection; address: string }) =>
+    request<{ ok: boolean; message: string }>("POST", "/api/admin/test/travel", body),
   catalog: () => request<Catalog>("GET", "/api/admin/ha/catalog"),
   maPlayers: (body: { url: string; token: string; displayId: string }) =>
     request<MaPlayerChoice[]>("POST", "/api/admin/musicassistant/players", body),
