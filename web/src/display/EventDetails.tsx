@@ -44,7 +44,7 @@ export function EventLabel(props: { event: AgendaEvent; showLocation: boolean; c
       <span class="ev-title">{event.title}</span>
       {props.showLocation && event.location && <span class="ev-loc">{event.location}</span>}
       {event.drive && (
-        <span class="ev-drive">
+        <span class={`ev-drive ${event.drive.traffic ? `ev-drive--${event.drive.traffic}` : ""}`}>
           <CarIcon /> {formatDrive(event.drive.minutes)} drive
         </span>
       )}
@@ -88,7 +88,7 @@ export function EventDetails(props: { event: AgendaEvent; entities: HassEntities
             <>
               <dt>Drive</dt>
               <dd>
-                {formatDrive(event.drive.minutes)} from home in current traffic ({TRAVEL_PROVIDER_NAME[event.drive.provider]})
+                {formatDrive(event.drive.minutes)} from home in {event.drive.traffic ?? "current"} traffic ({TRAVEL_PROVIDER_NAME[event.drive.provider]})
               </dd>
             </>
           )}

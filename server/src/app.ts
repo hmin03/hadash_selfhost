@@ -599,8 +599,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       const address = typeof req.body?.address === "string" ? req.body.address.trim().slice(0, 300) : "";
       if (!address) return reply.code(400).send({ ok: false, message: "Enter an address to test with" });
       try {
-        const minutes = Math.round(await travelTimes.test(travel, address));
-        return { ok: true, message: `${formatDrive(minutes)} from home, says ${TRAVEL_PROVIDER_NAME[travel.provider]}` };
+        const { minutes, traffic } = await travelTimes.test(travel, address);
+        return { ok: true, message: `${formatDrive(minutes)} from home${traffic ? ` in ${traffic} traffic` : ""}, says ${TRAVEL_PROVIDER_NAME[travel.provider]}` };
       } catch (err) {
         return reply.code(502).send({ ok: false, message: (err as Error).message });
       }
