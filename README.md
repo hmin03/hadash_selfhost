@@ -88,9 +88,11 @@ Open `http://<host>:8080/admin`.
    - **Immich Kiosk:** the full kiosk URL the Frame TV should show, including any query options you use.
    - **Uptime Kuma:** its URL, for example `http://192.168.1.10:3001`, and an API key (see [Uptime Kuma alerts](#uptime-kuma-alerts)).
    - **Music Assistant:** its URL, for example `http://192.168.1.10:8095`. The tokens go on each display (next step).
+   - **Drive times:** Waze or Google Maps (see [Drive times to events](#drive-times-to-events)).
    - **CARTO basemaps:** your CARTO API key. Like the tokens, it stays on the server and shows as "Saved" once stored.
 3. Under **Displays**, set each display's dashboard title (blank keeps the theme's default), HA area, room-control entities, calendars and how far ahead they look, weather and weather alerts entities (and whether to show the hourly forecast, on by default), Vikunja projects and task look-ahead by due date, doorbell settings and theme schedule.
    - **Event filters:** under **Calendars**, each ticked calendar has its own **Show only events matching** and **Hide events matching** lists, one pattern per line. A plain word or phrase matches anywhere in an event's title; `/pattern/` is a regular expression, for example `/^(swim|piano) lesson/`. Both ignore case. With any show-only patterns, only matching events from that calendar appear, and a hide pattern always wins. An event hidden on one calendar still shows if another ticked calendar has it.
+   - **Drive times:** under **Calendars**, tick a calendar to show the drive to its events (see [Drive times to events](#drive-times-to-events)).
    - **Tasks:** on a kid display, paste the tablet's own Vikunja API token (permissions below) under **Tasks (Vikunja)** and press **Test connection**. The projects that token can see then appear under **Task lists**; tick as many as you like, and their tasks show together on the dashboard. Upgrading from a single shared token? It's copied onto each display that already had a task list, so nothing stops working; replace it there with a token per tablet when you're ready.
    - **Media players:** paste the tablet's own Music Assistant token under **Music Assistant** and press **Test connection**. Music Assistant's players then appear under **Room controls** to add like any other control. (Home Assistant `media_player` entities are no longer offered there; one that's already on a display keeps working with basic playback controls.) Tapping a player opens cover art, playback, volume, shuffle and repeat, plus the queue, your playlists, albums, artists and radio stations (with a favorites filter), and search across your library and music services. Tap an item to play it now, or **+** to add it to the end of the queue. While a player is playing (or paused mid-track), its button grows into a mini player with cover art, the track and artist, a progress bar and previous / play-pause / next; the other buttons shrink to make room, and tapping the art or title opens the full player.
    - **Names and attributes:** each control under **Room controls** has two optional boxes. The first renames it on this dashboard. The second picks a Home Assistant attribute to show in place of its usual value, for example `current_humidity` on a thermostat or `battery_level` on a vacuum; the suggestions list what that entity has, `state` shows its plain state, and `last_changed` shows how long ago that state last changed, such as "5 min ago". Common units (%, °, K) are added, and an unavailable entity still says "Offline". Music Assistant players only have the name box.
@@ -169,6 +171,19 @@ Nothing else is needed. The server only ever reads or updates tasks in the proje
 Each monitor that is down gets its own banner, such as "NAS is down", which clears when Uptime Kuma sees it up again. If more than three are down under one rule, the rest share a banner. Pending, paused and maintenance monitors don't alert, so use a monitor's **Retries** in Uptime Kuma to ignore short blips. "Any monitor" skips monitor groups, because a group is down whenever something in it is; you can still pick a group by name.
 
 HADash checks about every 20 seconds while a display is open. If Uptime Kuma doesn't answer for 90 seconds, the displays say so (you can turn this off per rule) and keep the last known alerts. The key stays on the server.
+
+### Drive times to events
+
+An event with a location can show how long the drive there takes, such as "25 min drive", in its block on the calendar. Turn it on for each calendar on each display, under **Displays > Calendars > Drive times**. Choose who works it out under **Connections > Drive times**:
+
+- **Waze** (the default) needs no key. Add the **Waze Travel Time** integration in Home Assistant, then pick your region.
+- **Google Maps** needs an API key from the [Google Cloud console](https://console.cloud.google.com/), in a project with billing and the **Routes API** turned on. Limit the key to that API. Google includes 5,000 traffic-aware lookups a month free (as of December 2026); past that they cost money, so set a quota in the console if you want a hard stop.
+
+Enter an address and press **Test drive time** to check it.
+
+Nothing is looked up until 2 hours before an event. From then until it starts, the drive is refreshed about every 10 minutes, for leaving at that moment in current traffic. That is at most about 12 lookups per event, shared by all displays. The drive starts at the home location set in Home Assistant.
+
+All-day events and video call links are skipped. A result over 4 hours is hidden, because it usually means a short location such as "Gym" matched a place in another city; use a full address in the event. Only the locations of events on ticked calendars are sent to Waze or Google.
 
 ### Doorbell, Frame TV and backups
 

@@ -273,6 +273,34 @@ function DisplayEditor(props: {
           </div>
         )}
         {calendars.some((cal) => d.calendars.includes(cal.entity_id)) && (
+          <>
+          <div class="field">
+            <span class="field-label">Drive times</span>
+            <div class="checks">
+              {calendars
+                .filter((cal) => d.calendars.includes(cal.entity_id))
+                .map((cal) => (
+                  <label key={cal.entity_id} class="check">
+                    <input
+                      type="checkbox"
+                      checked={d.calendarTravel.includes(cal.entity_id)}
+                      onChange={(e) =>
+                        set({
+                          calendarTravel: (e.target as HTMLInputElement).checked
+                            ? [...d.calendarTravel, cal.entity_id]
+                            : d.calendarTravel.filter((x) => x !== cal.entity_id),
+                        })
+                      }
+                    />
+                    {cal.name}
+                  </label>
+                ))}
+            </div>
+            <span class="muted">
+              Shows the drive from home on events that have a location, starting 2 hours before each one. Their locations are sent
+              to the provider chosen under Connections.
+            </span>
+          </div>
           <div class="cal-filters">
             <div class="field-label">Event filters</div>
             <p class="muted">
@@ -291,6 +319,7 @@ function DisplayEditor(props: {
                 />
               ))}
           </div>
+          </>
         )}
         <Field
           label="Look ahead"

@@ -1,3 +1,5 @@
+import type { TravelTime } from "./travel.js";
+
 /** Turn HA calendar.get_events responses into an agenda for the dashboards. */
 
 export interface AgendaEvent {
@@ -11,6 +13,8 @@ export interface AgendaEvent {
   location: string;
   /** Empty when the calendar has no description for the event. */
   description: string;
+  /** How long the drive there takes. Only set shortly before the event. */
+  drive?: TravelTime;
 }
 
 export interface AgendaDay {

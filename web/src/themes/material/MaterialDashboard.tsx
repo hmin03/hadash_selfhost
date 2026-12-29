@@ -3,7 +3,7 @@ import { useState } from "preact/hooks";
 import type { AgendaDay } from "../../../../shared/calendar.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, tileValue, type Tile } from "../../display/controls.js";
-import { useAgenda, useForecast, useNow } from "../../display/data.js";
+import { useDisplayAgenda, useForecast, useNow } from "../../display/data.js";
 import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { WeatherAlertDetails, useWeatherAlertDetails, type WeatherAlertTap } from "../../display/WeatherAlertDetails.js";
 import { CoverButtons } from "../../display/CoverButtons.js";
@@ -19,7 +19,6 @@ import "@fontsource/roboto/300.css";
 import "./material.css";
 import { WeatherFx, isNightFromSun } from "../../display/WeatherFx.js";
 
-const NO_CALENDARS: string[] = [];
 const round = (n: unknown) => (typeof n === "number" ? Math.round(n) : null);
 
 function WeatherCard(props: { conn: Connection | null; entities: HassEntities; weatherEntity: string; alertsEntity: string; showHourly: boolean; alertTap: WeatherAlertTap }) {
@@ -223,7 +222,7 @@ export function MaterialDashboard(props: ThemeProps) {
   const { config, conn, entities, epoch, status } = props;
   const now = useNow(10_000);
   const { dark } = props;
-  const agenda = useAgenda(conn, config.display.kind === "hub" ? NO_CALENDARS : config.display.calendars, config.display.calendarDays, epoch, config.display.calendarFilters);
+  const agenda = useDisplayAgenda(conn, config, epoch);
   const eventDetails = useEventDetails();
   const weatherAlerts = parseWeatherAlerts(config.display.weatherAlertsEntity ? entities[config.display.weatherAlertsEntity] : undefined);
   const alertDetails = useWeatherAlertDetails(weatherAlerts);

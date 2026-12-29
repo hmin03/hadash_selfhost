@@ -24,6 +24,12 @@ export async function startFakeHa(token: string) {
   await new Promise<void>((r) => http.listen(0, "127.0.0.1", () => r()));
   const base = `http://127.0.0.1:${(http.address() as AddressInfo).port}`;
   const received: Record<string, unknown>[] = [];
+  const fake = {
+    /** calendar.get_events answer, by calendar entity id. */
+    calendarEvents: {} as Record<string, { events: Record<string, string>[] }>,
+    /** Waze's routes. Null when the integration isn't set up. */
+    wazeRoutes: null as { duration: number }[] | null,
+  };
 
   wss.on("connection", (ws: WebSocket) => {
     let authed = false;
@@ -69,6 +75,11 @@ export async function startFakeHa(token: string) {
             }),
           );
         case "call_service":
+          if (msg.domain === "calendar" && msg.service === "get_events") return result({ response: fake.calendarEvents });
+          if (msg.domain === "waze_travel_time") {
+            if (fake.wazeRoutes) return result({ response: { routes: fake.wazeRoutes } });
+            return ws.send(JSON.stringify({ id: msg.id, type: "result", success: false, error: { code: "not_found", message: "Action not found" } }));
+          }
           return result({ context: { id: "c" } });
         default:
           return ws.send(JSON.stringify({ id: msg.id, type: "result", success: false, error: { code: "unknown_command" } }));
@@ -78,6 +89,7 @@ export async function startFakeHa(token: string) {
 
   return {
     url: base,
+    fake,
     received,
     close: () =>
       new Promise<void>((r) => {
