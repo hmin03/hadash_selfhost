@@ -28,7 +28,9 @@ export async function startFakeHa(token: string) {
     /** calendar.get_events answer, by calendar entity id. */
     calendarEvents: {} as Record<string, { events: Record<string, string>[] }>,
     /** Waze's routes. Null when the integration isn't set up. */
-    wazeRoutes: null as { duration: number }[] | null,
+    wazeRoutes: null as { name?: string; duration: number }[] | null,
+    /** The same routes timed without current traffic. */
+    wazeUsual: [] as { name?: string; duration: number }[],
   };
 
   wss.on("connection", (ws: WebSocket) => {
@@ -77,7 +79,7 @@ export async function startFakeHa(token: string) {
         case "call_service":
           if (msg.domain === "calendar" && msg.service === "get_events") return result({ response: fake.calendarEvents });
           if (msg.domain === "waze_travel_time") {
-            if (fake.wazeRoutes) return result({ response: { routes: fake.wazeRoutes } });
+            if (fake.wazeRoutes) return result({ response: { routes: msg.service_data.realtime ? fake.wazeRoutes : fake.wazeUsual } });
             return ws.send(JSON.stringify({ id: msg.id, type: "result", success: false, error: { code: "not_found", message: "Action not found" } }));
           }
           return result({ context: { id: "c" } });

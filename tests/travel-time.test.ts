@@ -7,7 +7,7 @@ import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../server/src/app.js";
 import { normalizeConfig } from "../server/src/config/normalize.js";
-import { eventsNeedingTravel, formatDrive, isDrivable, travelKey } from "../shared/travel.js";
+import { eventsNeedingTravel, formatDrive, isDrivable, trafficLevel, travelKey } from "../shared/travel.js";
 import { SECRET_MASK, type AppConfig, type TravelConnection } from "../shared/types.js";
 import { startFakeHa } from "./fake-ha.js";
 
@@ -43,6 +43,12 @@ describe("which events need a drive time", () => {
   it("tells places from meeting links", () => {
     expect(["Zoom", "Microsoft Teams Meeting", "www.x.com"].some(isDrivable)).toBe(false);
     expect(["Zoom Trampoline Park", "Gym"].every(isDrivable)).toBe(true);
+  });
+
+  it("grades traffic by how much longer the drive is", () => {
+    expect([trafficLevel(21, 20), trafficLevel(24, 20), trafficLevel(28, 20), trafficLevel(6, 4), trafficLevel(20, null)]).toEqual([
+      "light", "moderate", "heavy", "light", null,
+    ]);
   });
 
   it("formats minutes", () => {
@@ -85,7 +91,7 @@ describe("travel times API", () => {
   beforeEach(async () => {
     ha = await startFakeHa("t");
     googleRequests = [];
-    googleAnswer = { status: 200, body: { routes: [{ duration: "1534s" }] } };
+    googleAnswer = { status: 200, body: { routes: [{ duration: "1534s", staticDuration: "900s" }] } };
     google = createServer(async (req, res) => {
       let body = "";
       for await (const chunk of req) body += chunk;
@@ -109,12 +115,13 @@ describe("travel times API", () => {
   it("gets Waze times through Home Assistant and shares them between displays", async () => {
     const start = at(90);
     ha.fake.calendarEvents = { "calendar.family": { events: [{ summary: "Dentist", start, location: "1 Main St" }] } };
-    ha.fake.wazeRoutes = [{ duration: 31.2 }, { duration: 24.6 }];
+    ha.fake.wazeRoutes = [{ name: "I-35", duration: 31.2 }, { name: "Main St", duration: 24.6 }];
+    ha.fake.wazeUsual = [{ name: "I-35", duration: 10 }, { name: "Main St", duration: 20 }];
     await configure({});
-    const expected = [{ key: travelKey("Dentist", Date.parse(start)), minutes: 25, provider: "waze" }];
+    const expected = [{ key: travelKey("Dentist", Date.parse(start)), minutes: 25, traffic: "moderate", provider: "waze" }];
     expect(await times("parentS")).toEqual(expected);
     expect(await times("parentH")).toEqual(expected);
-    expect(wazeCalls()).toHaveLength(1);
+    expect(wazeCalls()).toHaveLength(2); // current and usual times
     expect(wazeCalls()[0]!.service_data).toMatchObject({ origin: "30, -97", destination: "1 Main St", region: "us", realtime: true });
   });
 
@@ -123,7 +130,7 @@ describe("travel times API", () => {
     const saved = await configure({ provider: "google", googleApiKey: KEY });
     expect(saved.body.connections.travel.googleApiKey).toBe(SECRET_MASK);
     await configure({}); // saving the masked key again keeps it
-    expect(await times()).toMatchObject([{ minutes: 26, provider: "google" }]);
+    expect(await times()).toMatchObject([{ minutes: 26, traffic: "heavy", provider: "google" }]);
     expect(googleRequests).toHaveLength(1);
     expect(googleRequests[0]).toMatchObject({ key: KEY, body: { destination: { address: "1 Main St" }, travelMode: "DRIVE" } });
     expect((await app.inject("/api/displays/parentS")).body).not.toContain(KEY);

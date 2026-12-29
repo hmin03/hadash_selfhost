@@ -1,5 +1,5 @@
 import type { AppConfig, DisplayConfig, TravelConnection } from "../../../shared/types.js";
-import { eventsNeedingTravel, TRAVEL_PROVIDER_NAME, TRAVEL_WINDOW_MS, type TravelTime } from "../../../shared/travel.js";
+import { eventsNeedingTravel, trafficLevel, TRAVEL_PROVIDER_NAME, TRAVEL_WINDOW_MS, type TravelTime } from "../../../shared/travel.js";
 import { haCommands } from "../ha/client.js";
 
 /**
@@ -28,11 +28,22 @@ const homeOf = (config: { latitude?: unknown; longitude?: unknown } | undefined)
   return { latitude, longitude };
 };
 
-async function googleMinutes(baseUrl: string, apiKey: string, home: Home, destination: string): Promise<number> {
+interface Drive {
+  /** In current traffic. */
+  minutes: number;
+  /** What is usual for the same drive, from past traffic, when the provider says. */
+  baseline: number | null;
+}
+
+async function googleDrive(baseUrl: string, apiKey: string, home: Home, destination: string): Promise<Drive> {
   if (!apiKey) throw new Error("Enter a Google Maps API key");
   const res = await fetch(`${baseUrl}/directions/v2:computeRoutes`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": "routes.duration" },
+    headers: {
+      "Content-Type": "application/json",
+      "X-Goog-Api-Key": apiKey,
+      "X-Goog-FieldMask": "routes.duration,routes.staticDuration",
+    },
     body: JSON.stringify({
       origin: { location: { latLng: home } },
       destination: { address: destination },
@@ -41,47 +52,69 @@ async function googleMinutes(baseUrl: string, apiKey: string, home: Home, destin
     }),
     signal: AbortSignal.timeout(10_000),
   });
-  const body = (await res.json().catch(() => ({}))) as { routes?: { duration?: string }[]; error?: { message?: string } };
+  const body = (await res.json().catch(() => ({}))) as {
+    routes?: { duration?: string; staticDuration?: string }[];
+    error?: { message?: string };
+  };
   if (!res.ok) throw new Error(`Google Maps: ${body.error?.message ?? `HTTP ${res.status}`}`);
   // Durations look like "1534s". No route at all is an empty answer.
-  const seconds = Number.parseFloat(body.routes?.[0]?.duration ?? "");
-  if (!Number.isFinite(seconds)) throw new Error("Google Maps found no driving route there");
-  return seconds / 60;
+  const minutes = (d: string | undefined) => Number.parseFloat(d ?? "") / 60;
+  const route = body.routes?.[0];
+  const now = minutes(route?.duration);
+  if (!Number.isFinite(now)) throw new Error("Google Maps found no driving route there");
+  const baseline = minutes(route?.staticDuration);
+  return { minutes: now, baseline: Number.isFinite(baseline) ? baseline : null };
 }
 
-async function wazeMinutes(ha: Ha, region: string, home: Home, destination: string): Promise<number> {
-  let results: [{ response?: { routes?: { duration?: unknown }[] } }];
-  try {
-    ({ results } = await haCommands<typeof results>(
-      ha.url,
-      ha.token,
-      [
-        {
-          type: "call_service",
-          domain: "waze_travel_time",
-          service: "get_travel_times",
-          service_data: {
-            origin: `${home.latitude}, ${home.longitude}`,
-            destination,
-            region,
-            realtime: true,
-            // Prefer the match nearest home when an address fits several places.
-            base_coordinates: home,
-          },
-          return_response: true,
+interface WazeRoute {
+  name: string;
+  duration: number;
+}
+
+/** Waze's routes, timed in current traffic or, without `realtime`, by what is usual. */
+async function wazeRoutes(ha: Ha, region: string, home: Home, destination: string, realtime: boolean): Promise<WazeRoute[]> {
+  const { results } = await haCommands<[{ response?: { routes?: { name?: unknown; duration?: unknown }[] } }]>(
+    ha.url,
+    ha.token,
+    [
+      {
+        type: "call_service",
+        domain: "waze_travel_time",
+        service: "get_travel_times",
+        service_data: {
+          origin: `${home.latitude}, ${home.longitude}`,
+          destination,
+          region,
+          realtime,
+          // Prefer the match nearest home when an address fits several places.
+          base_coordinates: home,
         },
-      ],
-      20_000,
-    ));
+        return_response: true,
+      },
+    ],
+    20_000,
+  );
+  return (results[0]?.response?.routes ?? []).flatMap((r) =>
+    typeof r.duration === "number" ? [{ name: String(r.name ?? ""), duration: r.duration }] : [],
+  );
+}
+
+async function wazeDrive(ha: Ha, region: string, home: Home, destination: string): Promise<Drive> {
+  let routes: WazeRoute[];
+  try {
+    routes = await wazeRoutes(ha, region, home, destination, true);
   } catch (err) {
     if ((err as { code?: string }).code === "not_found") {
       throw new Error("Add the Waze Travel Time integration in Home Assistant first");
     }
     throw new Error(`Waze: ${(err as Error).message}`);
   }
-  const minutes = (results[0]?.response?.routes ?? []).map((r) => r.duration).filter((d): d is number => typeof d === "number");
-  if (minutes.length === 0) throw new Error("Waze found no driving route there");
-  return Math.min(...minutes);
+  const best = routes.sort((a, b) => a.duration - b.duration)[0];
+  if (!best) throw new Error("Waze found no driving route there");
+  // Only the colour needs the usual time, so the drive still shows without it.
+  // A different road's time would say nothing about this one's traffic.
+  const usual = await wazeRoutes(ha, region, home, destination, false).catch(() => []);
+  return { minutes: best.duration, baseline: usual.find((r) => r.name === best.name)?.duration ?? null };
 }
 
 export interface TravelTimeOptions {
@@ -93,8 +126,12 @@ export interface TravelTimeOptions {
   displayMaxAgeMs?: number;
 }
 
+type ShownDrive = Pick<TravelTime, "minutes" | "traffic">;
+
+const shown = (d: Drive): ShownDrive => ({ minutes: Math.round(d.minutes), traffic: trafficLevel(d.minutes, d.baseline) });
+
 export class TravelTimes {
-  private routes = new Map<string, { at: number; minutes: Promise<number | null> }>();
+  private routes = new Map<string, { at: number; drive: Promise<ShownDrive | null> }>();
   private displays = new Map<string, { at: number; times: Promise<TravelTime[]> }>();
   private readonly googleBaseUrl: string;
   private readonly routeMaxAgeMs: number;
@@ -126,16 +163,16 @@ export class TravelTimes {
   }
 
   /** One lookup that reports what went wrong, for the admin page's test. */
-  async test(travel: TravelConnection, destination: string): Promise<number> {
+  async test(travel: TravelConnection, destination: string): Promise<ShownDrive> {
     const { ha } = this.config().connections;
     const { results } = await haCommands<[Partial<Home>]>(ha.url, ha.token, [{ type: "get_config" }]);
-    return this.lookup(travel, homeOf(results[0]), destination);
+    return shown(await this.lookup(travel, homeOf(results[0]), destination));
   }
 
-  private lookup(travel: TravelConnection, home: Home, destination: string): Promise<number> {
+  private lookup(travel: TravelConnection, home: Home, destination: string): Promise<Drive> {
     return travel.provider === "google"
-      ? googleMinutes(this.googleBaseUrl, travel.googleApiKey, home, destination)
-      : wazeMinutes(this.config().connections.ha, travel.wazeRegion, home, destination);
+      ? googleDrive(this.googleBaseUrl, travel.googleApiKey, home, destination)
+      : wazeDrive(this.config().connections.ha, travel.wazeRegion, home, destination);
   }
 
   private async load(display: DisplayConfig): Promise<TravelTime[]> {
@@ -160,34 +197,37 @@ export class TravelTimes {
     if (events.length === 0) return [];
     const home = homeOf(results[0]);
     const times = await Promise.all(
-      events.map(async (e) => ({ key: e.key, minutes: await this.route(travel, home, e.destination), provider: travel.provider })),
+      events.map(async (e) => {
+        const drive = await this.route(travel, home, e.destination);
+        return drive && { key: e.key, ...drive, provider: travel.provider };
+      }),
     );
-    return times.filter((t): t is TravelTime => t.minutes !== null);
+    return times.filter((t) => t !== null);
   }
 
-  /** A drive time in whole minutes, shared by every display and event going there. Null when there is none to show. */
-  private route(travel: TravelConnection, home: Home, destination: string): Promise<number | null> {
+  /** A drive, shared by every display and event going there. Null when there is none to show. */
+  private route(travel: TravelConnection, home: Home, destination: string): Promise<ShownDrive | null> {
     const now = Date.now();
     for (const [key, r] of this.routes) if (now - r.at >= this.routeMaxAgeMs) this.routes.delete(key);
     const key = destination.toLowerCase();
     const cached = this.routes.get(key);
-    if (cached) return cached.minutes;
-    const minutes = this.lookup(travel, home, destination).then(
-      (m) => {
-        const rounded = Math.round(m);
-        if (rounded > MAX_MINUTES) {
-          this.log(`${TRAVEL_PROVIDER_NAME[travel.provider]} put an event ${rounded} minutes away, so its drive time is hidden. A fuller address may help.`);
+    if (cached) return cached.drive;
+    const drive = this.lookup(travel, home, destination).then(
+      (d) => {
+        const result = shown(d);
+        if (result.minutes > MAX_MINUTES) {
+          this.log(`${TRAVEL_PROVIDER_NAME[travel.provider]} put an event ${result.minutes} minutes away, so its drive time is hidden. A fuller address may help.`);
           return null;
         }
         // Under a minute means the event is at home.
-        return rounded >= 1 ? rounded : null;
+        return result.minutes >= 1 ? result : null;
       },
       (err: Error) => {
         this.log(`Drive time lookup failed: ${err.message}`);
         return null;
       },
     );
-    this.routes.set(key, { at: now, minutes });
-    return minutes;
+    this.routes.set(key, { at: now, drive });
+    return drive;
   }
 }

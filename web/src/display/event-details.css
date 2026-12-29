@@ -5,6 +5,13 @@
 .ev-label { display: flex; flex-direction: column; min-width: 0; }
 .ev-loc { font-size: 0.8em; opacity: 0.72; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev-drive { font-size: 0.85em; font-weight: 600; white-space: nowrap; }
+/* Traffic on the route: green, amber or red, readable on each mode's event rows. */
+.ev-drive--light { color: #17703a; }
+.ev-drive--moderate { color: #935400; }
+.ev-drive--heavy { color: #c0221a; }
+html[data-mode="dark"] .ev-drive--light { color: #7fe0a0; }
+html[data-mode="dark"] .ev-drive--moderate { color: #ffc45c; }
+html[data-mode="dark"] .ev-drive--heavy { color: #ff9288; }
 .ev-car { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 
 .ev-backdrop {

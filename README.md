@@ -183,6 +183,8 @@ Enter an address and press **Test drive time** to check it.
 
 Nothing is looked up until 2 hours before an event. From then until it starts, the drive is refreshed about every 10 minutes, for leaving at that moment in current traffic. That is at most about 12 lookups per event, shared by all displays. The drive starts at the home location set in Home Assistant.
 
+The text is colored by traffic on the route: green for light, amber for moderate (at least 15% longer than usual for that route) and red for heavy (at least 40% longer). A delay under 3 minutes stays green. When there is nothing to compare with, the text keeps the theme's color. Tap the event to see the level in words.
+
 All-day events and video call links are skipped. A result over 4 hours is hidden, because it usually means a short location such as "Gym" matched a place in another city; use a full address in the event. Only the locations of events on ticked calendars are sent to Waze or Google.
 
 ### Doorbell, Frame TV and backups

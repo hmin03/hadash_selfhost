@@ -14,10 +14,25 @@ export type WazeRegion = (typeof WAZE_REGIONS)[number];
 /** Drive times are looked up from this long before an event until it starts. */
 export const TRAVEL_WINDOW_MS = 2 * 60 * 60_000;
 
+export type TrafficLevel = "light" | "moderate" | "heavy";
+
+/**
+ * How busy the route is, from the drive now against what is usual for the
+ * same drive. Null when there is nothing to compare with. Delays under 3
+ * minutes count as light, so a short drive isn't red over one stop light.
+ */
+export function trafficLevel(minutes: number, baselineMinutes: number | null): TrafficLevel | null {
+  if (baselineMinutes === null || !(baselineMinutes > 0)) return null;
+  const ratio = minutes / baselineMinutes;
+  if (minutes - baselineMinutes < 3 || ratio < 1.15) return "light";
+  return ratio < 1.4 ? "moderate" : "heavy";
+}
+
 export interface TravelTime {
   /** Which event it is for (see travelKey). */
   key: string;
   minutes: number;
+  traffic: TrafficLevel | null;
   provider: TravelProvider;
 }
 
