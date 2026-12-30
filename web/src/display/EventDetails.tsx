@@ -1,6 +1,6 @@
 import type { HassEntities } from "home-assistant-js-websocket";
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { describeWhen, type AgendaEvent } from "../../../shared/calendar.js";
+import { describeWhen, spanLabel, type AgendaEvent } from "../../../shared/calendar.js";
 import { formatDrive, TRAVEL_PROVIDER_NAME } from "../../../shared/travel.js";
 import { CarIcon } from "./icons.js";
 import "./event-details.css";
@@ -49,6 +49,23 @@ export function EventLabel(props: { event: AgendaEvent; showLocation: boolean; c
         </span>
       )}
     </span>
+  );
+}
+
+/** Multi-day events, each once with its dates, for the top of a calendar panel. */
+export function EventSpans(props: { spans: AgendaEvent[]; showLocation: boolean; tap: EventTap; class: string; whenClass: string }) {
+  if (props.spans.length === 0) return null;
+  return (
+    <div class={`ev-spans ${props.class}`}>
+      <ul>
+        {props.spans.map((e) => (
+          <li key={`${e.title}-${e.start.getTime()}`} {...props.tap(e)} class="ev-tap is-allday">
+            <span class={`ev-span-when ${props.whenClass}`}>{spanLabel(e)}</span>
+            <EventLabel event={e} showLocation={props.showLocation} />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

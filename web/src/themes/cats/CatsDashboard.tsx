@@ -1,12 +1,12 @@
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { agendaDayLabel, type AgendaDay } from "../../../../shared/calendar.js";
+import { agendaDayLabel, agendaDaysToShow, type Agenda } from "../../../../shared/calendar.js";
 import { dashboardTitle, type PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon, type ForecastDay } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, tileValue, type Tile } from "../../display/controls.js";
 import { CatsNewTasks } from "./NewTasks.js";
 import { DueChip } from "../../display/DueChip.js";
-import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
+import { EventDetails, EventLabel, EventSpans, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { CoverButtons } from "../../display/CoverButtons.js";
 import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
 import { useLongPress } from "../../display/longPress.js";
@@ -207,13 +207,13 @@ function TaskCard(props: { list: DisplayTasks; onComplete: (el: HTMLElement, all
 }
 
 function ScheduleCard(props: {
-  agenda: AgendaDay[] | null;
+  agenda: Agenda | null;
   hasCalendars: boolean;
   now: Date;
   showLocation: boolean;
   tap: EventTap;
 }) {
-  const days = (props.agenda ?? []).filter((d, i) => i === 0 || d.events.length > 0);
+  const days = props.agenda ? agendaDaysToShow(props.agenda) : [];
   return (
     <Card title="Schedule" tone="lilac" class="cats-schedule">
       {!props.hasCalendars ? (
@@ -222,6 +222,7 @@ function ScheduleCard(props: {
         <p class="cats-dim">Checking the calendar...</p>
       ) : (
         <div class="cats-days">
+          <EventSpans spans={props.agenda.spans} showLocation={props.showLocation} tap={props.tap} class="cats-day" whenClass="cats-when" />
           {days.map((d) => (
           <div key={d.date.getTime()} class="cats-day">
             <h3>

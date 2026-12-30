@@ -305,6 +305,7 @@
 .cats-day ul { display: flex; flex-direction: column; gap: 0.2rem; }
 .cats-day li { display: flex; gap: 0.7rem; padding: 0.3rem 0.5rem; border-radius: 0.8rem; background: var(--cats-row); }
 .cats-when { flex: 0 0 4.8em; color: var(--cats-dim); font-weight: 600; }
+.cats-day.ev-spans li { color: #2a1c2e; background: var(--cats-lilac); border: var(--cats-line) solid var(--cats-ink); border-radius: 1rem; }
 
 /* Alerts */
 .cats-alerts { display: flex; flex-direction: column; gap: 0.4rem; }

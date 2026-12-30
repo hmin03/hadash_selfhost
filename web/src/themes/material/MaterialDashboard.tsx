@@ -1,10 +1,10 @@
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { useState } from "preact/hooks";
-import type { AgendaDay } from "../../../../shared/calendar.js";
+import { agendaDaysToShow, type Agenda } from "../../../../shared/calendar.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, tileValue, type Tile } from "../../display/controls.js";
 import { useDisplayAgenda, useForecast, useNow } from "../../display/data.js";
-import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
+import { EventDetails, EventLabel, EventSpans, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { WeatherAlertDetails, useWeatherAlertDetails, type WeatherAlertTap } from "../../display/WeatherAlertDetails.js";
 import { CoverButtons } from "../../display/CoverButtons.js";
 import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
@@ -98,13 +98,13 @@ function dayLabel(d: Date, now: Date) {
 }
 
 function AgendaCard(props: {
-  agenda: AgendaDay[] | null;
+  agenda: Agenda | null;
   hasCalendars: boolean;
   now: Date;
   showLocation: boolean;
   tap: EventTap;
 }) {
-  const days = (props.agenda ?? []).filter((d, i) => i === 0 || d.events.length > 0);
+  const days = props.agenda ? agendaDaysToShow(props.agenda) : [];
   return (
     <section class="m3-card m3-agenda">
       <h2 class="m3-title">Calendar</h2>
@@ -114,6 +114,7 @@ function AgendaCard(props: {
         <p class="m3-muted">Loading…</p>
       ) : (
         <div class="m3-agenda-days">
+          <EventSpans spans={props.agenda.spans} showLocation={props.showLocation} tap={props.tap} class="m3-agenda-day" whenClass="m3-agenda-time" />
           {days.map((d) => (
             <div key={d.date.getTime()} class="m3-agenda-day">
               <h3>{dayLabel(d.date, props.now)}</h3>

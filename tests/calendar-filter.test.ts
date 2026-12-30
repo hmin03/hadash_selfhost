@@ -37,7 +37,7 @@ describe("calendar filters", () => {
 
   it("filters each calendar's events in the agenda by its own lists", () => {
     const now = new Date(2026, 11, 18, 9, 0);
-    const days = buildAgenda(
+    const { days } = buildAgenda(
       {
         "calendar.school": { events: [{ start: "2026-12-18", summary: "Early release" }, { start: "2026-12-18", summary: "Staff meeting" }] },
         "calendar.family": { events: [{ start: "2026-12-18", summary: "Staff meeting" }, { start: "2026-12-18", summary: "Pizza night" }] },

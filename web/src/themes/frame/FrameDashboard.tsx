@@ -1,7 +1,7 @@
 import type { Connection } from "home-assistant-js-websocket";
 import { useEffect, useState } from "preact/hooks";
 import { dashboardTitle } from "../../../../shared/types.js";
-import { agendaDayLabel } from "../../../../shared/calendar.js";
+import { agendaDayLabel, spanLabel } from "../../../../shared/calendar.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
 import { EventLabel } from "../../display/EventDetails.js";
 import { useDisplayAgenda, useForecast, useNow } from "../../display/data.js";
@@ -43,9 +43,11 @@ export function FrameDashboard(props: ThemeProps) {
   const agenda = useDisplayAgenda(conn, config, epoch);
   const home = useHomeLocation(conn, epoch);
   const nws = parseWeatherAlerts(weatherAlertsEntity ? entities[weatherAlertsEntity] : undefined);
-  const today = agenda?.[0]?.events ?? [];
+  const today = agenda?.days[0]?.events ?? [];
+  // The TV has room for about four rows, so long events take at most two.
+  const spans = (agenda?.spans ?? []).slice(0, 2);
   // Events after today, each tagged with its day ("Tomorrow", "Fri", "Dec 28").
-  const later = (agenda ?? []).slice(1).flatMap((d) => d.events.map((e) => ({ e, day: agendaDayLabel(d.date, now, "short") })));
+  const later = (agenda?.days ?? []).slice(1).flatMap((d) => d.events.map((e) => ({ e, day: agendaDayLabel(d.date, now, "short") })));
   const { doorbell } = config.display;
   // The Frame TV shows no title unless one is set in admin.
   const title = dashboardTitle(config.display, "");
@@ -87,15 +89,21 @@ export function FrameDashboard(props: ThemeProps) {
         {title && <div class="fr-title">{title}</div>}
         <div class="fr-clock">{now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>
         <div class="fr-date">{now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>
-        {calendars.length > 0 && (upcoming.length > 0 || later.length > 0) && (
+        {calendars.length > 0 && (spans.length > 0 || upcoming.length > 0 || later.length > 0) && (
           <ul class="fr-events">
-            {upcoming.slice(0, 4).map((e) => (
+            {spans.map((e) => (
+              <li key={`s-${e.title}-${e.start.getTime()}`} class="fr-span">
+                <span class="fr-when">{spanLabel(e)}</span>
+                <EventLabel event={e} showLocation={config.display.showEventLocation} />
+              </li>
+            ))}
+            {upcoming.slice(0, 4 - spans.length).map((e) => (
               <li key={`t-${e.title}-${e.start.getTime()}`}>
                 <span class="fr-when">{e.allDay ? "Today" : e.start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>
                 <EventLabel event={e} showLocation={config.display.showEventLocation} />
               </li>
             ))}
-            {later.slice(0, Math.max(1, 4 - upcoming.length)).map(({ e, day }) => (
+            {later.slice(0, Math.max(1, 4 - spans.length - upcoming.length)).map(({ e, day }) => (
               <li key={`m-${e.title}-${e.start.getTime()}`} class="is-tomorrow">
                 <span class="fr-when">{day}</span>
                 <EventLabel event={e} showLocation={config.display.showEventLocation} />

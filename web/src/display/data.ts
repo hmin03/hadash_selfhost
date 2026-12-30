@@ -1,6 +1,6 @@
 import { subscribeEntities, type Connection, type HassEntities } from "home-assistant-js-websocket";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { buildAgenda, type AgendaDay, type CalendarFilter } from "../../../shared/calendar.js";
+import { buildAgenda, SPAN_PADDING_DAYS, type Agenda, type AgendaEvent, type CalendarFilter } from "../../../shared/calendar.js";
 import type { ActiveAlert } from "../../../shared/alerts.js";
 import type { AlertRule, PublicDisplayConfig } from "../../../shared/types.js";
 import { travelKey, type TravelTime } from "../../../shared/travel.js";
@@ -200,7 +200,7 @@ function useTravelTimes(displayId: string, calendars: string[]) {
 const NO_CALENDARS: string[] = [];
 
 /** The display's agenda, with drive times on the events that have one. The smart display shows no calendar. */
-export function useDisplayAgenda(conn: Connection | null, config: PublicDisplayConfig, epoch: number): AgendaDay[] | null {
+export function useDisplayAgenda(conn: Connection | null, config: PublicDisplayConfig, epoch: number): Agenda | null {
   const { display } = config;
   const hub = display.kind === "hub";
   const agenda = useAgenda(conn, hub ? NO_CALENDARS : display.calendars, display.calendarDays, epoch, display.calendarFilters);
@@ -208,13 +208,14 @@ export function useDisplayAgenda(conn: Connection | null, config: PublicDisplayC
   return useMemo(() => {
     if (!agenda || times.length === 0) return agenda;
     const byKey = new Map(times.map((t) => [t.key, t]));
-    return agenda.map((d) => ({
-      ...d,
-      events: d.events.map((e) => {
-        const drive = e.allDay ? undefined : byKey.get(travelKey(e.title, e.start.getTime()));
-        return drive ? { ...e, drive } : e;
-      }),
-    }));
+    const withDrive = (e: AgendaEvent) => {
+      const drive = e.allDay ? undefined : byKey.get(travelKey(e.title, e.start.getTime()));
+      return drive ? { ...e, drive } : e;
+    };
+    return {
+      spans: agenda.spans.map(withDrive),
+      days: agenda.days.map((d) => ({ ...d, events: d.events.map(withDrive) })),
+    };
   }, [agenda, times]);
 }
 
@@ -226,7 +227,7 @@ function useAgenda(
   epoch: number,
   filters: Record<string, CalendarFilter> = {},
 ) {
-  const [agenda, setAgenda] = useState<AgendaDay[] | null>(null);
+  const [agenda, setAgenda] = useState<Agenda | null>(null);
   const key = calendars.join(",");
   const filterKey = JSON.stringify(filters);
   useEffect(() => {
@@ -237,8 +238,8 @@ function useAgenda(
     let cancelled = false;
     const load = async () => {
       const now = new Date();
-      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + days);
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - SPAN_PADDING_DAYS);
+      const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days + SPAN_PADDING_DAYS);
       try {
         const result = await conn.sendMessagePromise<{ response: unknown }>({
           type: "call_service",

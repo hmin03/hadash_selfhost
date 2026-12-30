@@ -21,6 +21,12 @@
 .fr-events li { display: flex; gap: 1.2vw; }
 .fr-when { flex: 0 0 7.5vw; opacity: 0.75; font-variant-numeric: tabular-nums; }
 .fr-events li.is-tomorrow { opacity: 0.75; }
+/* Multi-day events: a solid pill that reads over any photo. */
+.fr-events li.fr-span { align-self: flex-start; max-width: 100%; margin-left: -0.9vw; padding: 0.35vw 0.9vw; border-radius: 0.6vw; font-weight: 500; color: #1b1c20; background: rgb(255 255 255 / 0.92); text-shadow: none; }
+.fr-events li.fr-span:first-child { margin-top: 0.7vw; }
+.fr-span .fr-when { flex: none; opacity: 1; white-space: nowrap; }
+.fr-span .ev-drive { color: inherit; }
+.fr--light .fr-events li.fr-span { color: #fff; background: rgb(27 28 32 / 0.9); }
 
 .fr-weather { display: flex; flex-direction: column; gap: 0.9vw; }
 .fr-now { display: flex; align-items: center; gap: 1vw; }

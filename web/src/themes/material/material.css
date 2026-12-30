@@ -178,6 +178,8 @@
 .m3-agenda-time { flex: 0 0 5.2em; color: var(--on-surface-variant); font-variant-numeric: tabular-nums; }
 .m3-agenda-day li.is-allday .m3-agenda-time { color: inherit; opacity: 0.8; }
 .m3-agenda-title { font-weight: 500; }
+.m3-agenda-day.ev-spans li.is-allday { color: var(--on-primary); background: var(--primary); }
+.m3-agenda-day.ev-spans li.is-allday .ev-span-when { color: inherit; opacity: 1; }
 
 .m3-tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; overflow-y: auto; align-content: start; }
 .m3-tile { display: flex; flex-direction: column; border-radius: 20px; background: var(--grad-day); border: 1px solid var(--card-edge); overflow: hidden; transition: background 0.25s ease, transform 0.1s ease; }
