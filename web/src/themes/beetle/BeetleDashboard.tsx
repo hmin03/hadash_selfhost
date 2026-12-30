@@ -1,12 +1,12 @@
 import type { Connection, HassEntities } from "home-assistant-js-websocket";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { agendaDayLabel, type AgendaDay } from "../../../../shared/calendar.js";
+import { agendaDayLabel, agendaDaysToShow, type Agenda } from "../../../../shared/calendar.js";
 import { dashboardTitle, type PublicDisplayConfig } from "../../../../shared/types.js";
 import { CONDITION_LABEL, hourLabel, parseWeatherAlerts, upcomingHours, weatherIcon } from "../../../../shared/weather.js";
 import { nudgeTemperature, setBrightness, opensSheet, rangeText, tapAction, displayTiles, tileValue, type Tile } from "../../display/controls.js";
 import { BeetleNewTasks } from "./NewTasks.js";
 import { DueChip } from "../../display/DueChip.js";
-import { EventDetails, EventLabel, useEventDetails, type EventTap } from "../../display/EventDetails.js";
+import { EventDetails, EventLabel, EventSpans, useEventDetails, type EventTap } from "../../display/EventDetails.js";
 import { CoverButtons } from "../../display/CoverButtons.js";
 import { ControlSheet, useControlSheet } from "../../display/ControlSheet.js";
 import { useLongPress } from "../../display/longPress.js";
@@ -230,13 +230,13 @@ function FieldConditions(props: { conn: Connection | null; entities: HassEntitie
 }
 
 function Expeditions(props: {
-  agenda: AgendaDay[] | null;
+  agenda: Agenda | null;
   hasCalendars: boolean;
   now: Date;
   showLocation: boolean;
   tap: EventTap;
 }) {
-  const days = (props.agenda ?? []).filter((d, i) => i === 0 || d.events.length > 0);
+  const days = props.agenda ? agendaDaysToShow(props.agenda) : [];
   return (
     <Page title="Expeditions" class="bt-cal">
       {!props.hasCalendars ? (
@@ -244,23 +244,26 @@ function Expeditions(props: {
       ) : props.agenda === null ? (
         <p class="bt-muted">Checking the calendar…</p>
       ) : (
-        days.map((d) => (
-          <div key={d.date.getTime()} class="bt-day">
-            <h3>{agendaDayLabel(d.date, props.now)}</h3>
-            {d.events.length === 0 ? (
-              <p class="bt-muted">Nothing planned</p>
-            ) : (
-              <ul>
-                {d.events.slice(0, 4).map((e) => (
-                  <li key={`${e.title}-${e.start.getTime()}`} {...props.tap(e)} class="ev-tap">
-                    <span class="bt-when">{e.allDay ? "all day" : e.start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>
-                    <EventLabel event={e} showLocation={props.showLocation} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ))
+        <>
+          <EventSpans spans={props.agenda.spans} showLocation={props.showLocation} tap={props.tap} class="bt-day" whenClass="bt-when" />
+          {days.map((d) => (
+            <div key={d.date.getTime()} class="bt-day">
+              <h3>{agendaDayLabel(d.date, props.now)}</h3>
+              {d.events.length === 0 ? (
+                <p class="bt-muted">Nothing planned</p>
+              ) : (
+                <ul>
+                  {d.events.slice(0, 4).map((e) => (
+                    <li key={`${e.title}-${e.start.getTime()}`} {...props.tap(e)} class="ev-tap">
+                      <span class="bt-when">{e.allDay ? "all day" : e.start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>
+                      <EventLabel event={e} showLocation={props.showLocation} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </>
       )}
     </Page>
   );

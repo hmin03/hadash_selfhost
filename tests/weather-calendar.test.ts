@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAgenda, describeWhen, plainText } from "../shared/calendar.js";
+import { agendaDaysToShow, buildAgenda, describeWhen, plainText, spanLabel } from "../shared/calendar.js";
 import { hourLabel, parseWeatherAlerts, reflowNwsText, upcomingHours, weatherIcon, weatherScene } from "../shared/weather.js";
 
 describe("parseWeatherAlerts", () => {
@@ -74,7 +74,7 @@ describe("parseWeatherAlerts", () => {
 describe("buildAgenda", () => {
   const now = new Date(2026, 11, 18, 9, 0);
   it("groups by day, all-day first, de-duplicated", () => {
-    const days = buildAgenda(
+    const { days } = buildAgenda(
       {
         "calendar.family": {
           events: [
@@ -99,7 +99,7 @@ describe("buildAgenda", () => {
 
   it("keeps end, location and a plain-text description, filling gaps from duplicates", () => {
     const start = new Date(2026, 11, 18, 15, 30);
-    const days = buildAgenda(
+    const { days } = buildAgenda(
       {
         "calendar.family": {
           events: [{ start: start.toISOString(), end: new Date(2026, 11, 18, 16, 30).toISOString(), summary: "Soccer" }],
@@ -128,13 +128,79 @@ describe("buildAgenda", () => {
   });
 
   it("leaves location and description empty when the calendar has none", () => {
-    const days = buildAgenda({ "calendar.x": { events: [{ start: "2026-12-18", summary: "Pajama day" }] } }, now, 1);
+    const { days } = buildAgenda({ "calendar.x": { events: [{ start: "2026-12-18", summary: "Pajama day" }] } }, now, 1);
     expect(days[0]?.events[0]).toMatchObject({ location: "", description: "", end: null });
   });
 
   it("shows events that started before today on today", () => {
-    const days = buildAgenda({ "calendar.x": { events: [{ start: "2026-12-16", summary: "Winter break" }] } }, now, 1);
+    const { days } = buildAgenda({ "calendar.x": { events: [{ start: "2026-12-16", summary: "Winter break" }] } }, now, 1);
     expect(days[0]?.events[0]).toMatchObject({ title: "Winter break", allDay: true });
+  });
+
+  const family = (...events: Record<string, string>[]) => ({ "calendar.family": { events } });
+  const titles = (events: { title: string }[] | undefined) => events?.map((e) => e.title);
+
+  it("lists a multi-day event once, apart from the days", () => {
+    const { spans, days } = buildAgenda(
+      family(
+        { start: "2026-12-19", end: "2026-12-22", summary: "Ski trip" },
+        { start: "2026-12-16", end: "2026-12-20", summary: "Winter break" },
+        { start: "2026-12-19", end: "2026-12-20", summary: "Pajama day" },
+      ),
+      now,
+      5,
+    );
+    expect(titles(spans)).toEqual(["Winter break", "Ski trip"]);
+    expect(days.map((d) => titles(d.events))).toEqual([[], ["Pajama day"], [], [], []]);
+  });
+
+  it("joins one-day entries on back-to-back days, with dates past the look-ahead", () => {
+    const day = (d: number) => ({ start: `2026-12-${d}`, end: `2026-12-${d + 1}`, summary: "Camp" });
+    const { spans, days } = buildAgenda(family(day(19), day(17), day(18), day(20), day(21), day(24)), now, 2);
+    expect(spans).toHaveLength(1);
+    expect(spans[0]).toMatchObject({ start: new Date(2026, 11, 17), end: new Date(2026, 11, 22) });
+    expect(days.flatMap((d) => d.events)).toEqual([]);
+  });
+
+  it("keeps daily timed events and events that only pass midnight under their day", () => {
+    const at = (d: number, h: number) => new Date(2026, 11, d, h).toISOString();
+    const { spans, days } = buildAgenda(
+      family(
+        { start: at(18, 15), end: at(18, 16), summary: "Practice" },
+        { start: at(19, 15), end: at(19, 16), summary: "Practice" },
+        { start: at(19, 20), end: at(20, 1), summary: "Party" },
+        { start: at(19, 17), end: at(21, 12), summary: "Cabin" },
+      ),
+      now,
+      3,
+    );
+    expect(titles(spans)).toEqual(["Cabin"]);
+    expect(days.map((d) => titles(d.events))).toEqual([["Practice"], ["Practice", "Party"], []]);
+  });
+
+  it("drops events that ended before today or start after the look-ahead", () => {
+    const { spans, days } = buildAgenda(
+      family(
+        { start: "2026-12-10", end: "2026-12-18", summary: "Over" },
+        { start: "2026-12-20", end: "2026-12-25", summary: "Later" },
+      ),
+      now,
+      2,
+    );
+    expect(spans).toEqual([]);
+    expect(days.flatMap((d) => d.events)).toEqual([]);
+  });
+
+  it("shows a free today only when no multi-day event covers it", () => {
+    const shown = (start: string) =>
+      agendaDaysToShow(buildAgenda(family({ start, end: "2026-12-23", summary: "Trip" }), now, 5)).length;
+    expect(shown("2026-12-17")).toBe(0);
+    expect(shown("2026-12-19")).toBe(1);
+  });
+
+  it("labels a span with its first and last day", () => {
+    expect(spanLabel({ start: new Date(2026, 11, 30), end: new Date(2027, 0, 4) }, "en-US")).toBe("Dec 30 – Jan 3");
+    expect(spanLabel({ start: new Date(2026, 11, 19, 17), end: new Date(2026, 11, 21, 12) }, "en-US")).toBe("Dec 19 – Dec 21");
   });
 });
 

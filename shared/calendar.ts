@@ -23,6 +23,12 @@ export interface AgendaDay {
   events: AgendaEvent[];
 }
 
+export interface Agenda {
+  /** Multi-day events, each listed once. They are not repeated under `days`. */
+  spans: AgendaEvent[];
+  days: AgendaDay[];
+}
+
 interface RawEvent {
   start?: string;
   end?: string;
@@ -116,6 +122,42 @@ function parseStart(s: string): { date: Date; allDay: boolean } | null {
 
 const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
+/** The same time of day, `n` days later. */
+const addDays = (d: Date, n: number) =>
+  new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), d.getMinutes(), d.getSeconds());
+
+/**
+ * How many days to fetch on each side of the look-ahead, so a run of one-day
+ * entries that crosses its edge still gets its real first and last day.
+ */
+export const SPAN_PADDING_DAYS = 14;
+
+/** Longer than a day. An event that only runs past midnight is not multi-day. */
+const isMultiDay = (e: AgendaEvent) => e.end !== null && e.end > addDays(e.start, 1);
+
+/**
+ * Some calendars hold a multi-day event as a separate all-day entry for each
+ * day. Join all-day events with the same title on back-to-back days into one.
+ */
+function joinRuns(events: AgendaEvent[]): AgendaEvent[] {
+  const out: AgendaEvent[] = [];
+  const last = new Map<string, AgendaEvent>();
+  for (const e of [...events].sort((a, b) => a.start.getTime() - b.start.getTime())) {
+    const end = e.end ?? addDays(e.start, 1);
+    const run = last.get(e.title);
+    const runEnd = run && (run.end ?? addDays(run.start, 1));
+    if (run && runEnd && e.start <= runEnd) {
+      run.end = end > runEnd ? end : runEnd;
+      run.location ||= e.location;
+      run.description ||= e.description;
+    } else {
+      last.set(e.title, e);
+      out.push(e);
+    }
+  }
+  return out;
+}
+
 /**
  * `response` is the `response` field of calendar.get_events:
  * { "calendar.x": { events: [{ start, end, summary, ... }] } }.
@@ -123,17 +165,20 @@ const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(
  * keeping the first location and description found. `filters` holds each
  * calendar's allow and block lists; an event one calendar filters out can
  * still show from another calendar that has it.
+ * Multi-day events come back once, in `spans`. The response may reach past
+ * the look-ahead on both sides (see SPAN_PADDING_DAYS).
  */
 export function buildAgenda(
   response: unknown,
   now: Date,
   days: number,
   filters: Record<string, CalendarFilter> = {},
-): AgendaDay[] {
-  const byDay = new Map<number, AgendaEvent[]>();
+): Agenda {
+  const allDay: AgendaEvent[] = [];
+  const timed: AgendaEvent[] = [];
   const seen = new Map<string, AgendaEvent>();
   const today = midnight(now);
-  if (typeof response !== "object" || response === null) return [];
+  if (typeof response !== "object" || response === null) return { spans: [], days: [] };
 
   for (const [calendar, value] of Object.entries(response as Record<string, { events?: RawEvent[] }>)) {
     const passes = compileFilter(filters[calendar]);
@@ -142,8 +187,6 @@ export function buildAgenda(
       if (!passes(ev.summary)) continue;
       const parsed = parseStart(ev.start);
       if (!parsed) continue;
-      // Multi-day events that started earlier show on today.
-      const day = parsed.date < today ? today : midnight(parsed.date);
       const key = `${ev.summary}|${parsed.date.getTime()}`;
       const location = text(ev.location);
       const description = plainText(ev.description);
@@ -159,16 +202,31 @@ export function buildAgenda(
         calendar,
         start: parsed.date,
         end,
-        allDay: parsed.allDay || parsed.date < today,
+        allDay: parsed.allDay,
         location,
         description,
       };
       seen.set(key, event);
-      const list = byDay.get(day.getTime()) ?? [];
-      list.push(event);
-      byDay.set(day.getTime(), list);
+      (parsed.allDay ? allDay : timed).push(event);
     }
   }
+
+  const until = addDays(today, days);
+  const spans: AgendaEvent[] = [];
+  const byDay = new Map<number, AgendaEvent[]>();
+  for (const event of [...joinRuns(allDay), ...timed]) {
+    const startedEarlier = event.start < today;
+    if (event.start >= until || (startedEarlier && event.end && event.end <= today)) continue;
+    // Events that started earlier have no start time to show today.
+    event.allDay ||= startedEarlier;
+    if (isMultiDay(event)) {
+      spans.push(event);
+      continue;
+    }
+    const day = (startedEarlier ? today : midnight(event.start)).getTime();
+    byDay.set(day, [...(byDay.get(day) ?? []), event]);
+  }
+  spans.sort((a, b) => a.start.getTime() - b.start.getTime());
 
   const out: AgendaDay[] = [];
   for (let i = 0; i < days; i++) {
@@ -178,13 +236,33 @@ export function buildAgenda(
     );
     out.push({ date, events });
   }
-  return out;
+  return { spans, days: out };
+}
+
+/**
+ * The days a calendar panel lists: those with events, plus today when it is
+ * free. Today isn't free while a multi-day event is on.
+ */
+export function agendaDaysToShow({ spans, days }: Agenda): AgendaDay[] {
+  return days.filter(
+    (d, i) => d.events.length > 0 || (i === 0 && !spans.some((s) => s.start < addDays(d.date, 1))),
+  );
 }
 
 const isMidnight = (d: Date) => d.getHours() === 0 && d.getMinutes() === 0;
 
 const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+/** The last day an event touches. An end at midnight belongs to the day before. */
+const lastDayOf = (e: Pick<AgendaEvent, "start" | "end">) =>
+  e.end && e.end > e.start ? midnight(new Date(e.end.getTime() - 1)) : midnight(e.start);
+
+/** The dates a multi-day event covers, e.g. "Dec 30 – Jan 3". */
+export function spanLabel(e: Pick<AgendaEvent, "start" | "end">, locale?: string): string {
+  const short = (d: Date) => d.toLocaleDateString(locale, { month: "short", day: "numeric" });
+  return `${short(e.start)} – ${short(lastDayOf(e))}`;
+}
 
 /**
  * When an event happens, for the details view, e.g. "Friday, December 18 ·
