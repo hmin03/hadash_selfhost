@@ -122,6 +122,7 @@
 .rpg-day h3 { margin: 0 0 0.3rem; font-size: 0.95em; color: var(--rpg-yellow); letter-spacing: 0.08em; }
 .rpg-day li { display: flex; gap: 0.7rem; padding: 0.15rem 0; }
 .rpg-when { flex: 0 0 5.2em; color: var(--rpg-dim); }
+.rpg-day.ev-spans li { color: var(--rpg-bg); background: var(--rpg-yellow); }
 .rpg-schedule { gap: 1rem; }
 /* A long look-ahead scrolls inside the box, below its title. */
 .rpg-days { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; }

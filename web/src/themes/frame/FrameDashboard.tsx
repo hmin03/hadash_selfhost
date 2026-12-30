@@ -92,8 +92,8 @@ export function FrameDashboard(props: ThemeProps) {
         {calendars.length > 0 && (spans.length > 0 || upcoming.length > 0 || later.length > 0) && (
           <ul class="fr-events">
             {spans.map((e) => (
-              <li key={`s-${e.title}-${e.start.getTime()}`} class="ev-spans">
-                <span class="fr-when ev-span-when">{spanLabel(e)}</span>
+              <li key={`s-${e.title}-${e.start.getTime()}`} class="fr-span">
+                <span class="fr-when">{spanLabel(e)}</span>
                 <EventLabel event={e} showLocation={config.display.showEventLocation} />
               </li>
             ))}

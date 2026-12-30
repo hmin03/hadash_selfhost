@@ -3,8 +3,14 @@
 .ev-tap:active { transform: scale(0.98); }
 .ev-tap:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .ev-label { display: flex; flex-direction: column; min-width: 0; }
-/* A date range is wider than the themes' time column, so it sets its own width. */
-.ev-spans .ev-span-when { flex: none; white-space: nowrap; }
+/* Multi-day events are solid bars, the title over its dates. Each theme sets the colors. */
+.ev-spans li.ev-tap { display: flex; flex-direction: column-reverse; gap: 0.05rem; padding: 0.45rem 0.8rem; }
+.ev-spans li.ev-tap + li { margin-top: 0.45rem; }
+.ev-spans .ev-span-when { flex: none; white-space: nowrap; font-size: 0.88em; color: inherit; opacity: 1; }
+.ev-spans .ev-title { font-size: 1.15em; font-weight: 700; line-height: 1.2; }
+/* The traffic colors are picked for plain rows and would be hard to read on a bar. */
+.ev-spans .ev-drive { color: inherit; }
+.ev-spans .ev-loc { opacity: 0.9; }
 .ev-loc { font-size: 0.8em; opacity: 0.72; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev-drive { font-size: 0.85em; font-weight: 600; white-space: nowrap; }
 /* Traffic on the route: green, amber or red, readable on each mode's event rows. */
